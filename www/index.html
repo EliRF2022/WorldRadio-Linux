@@ -621,7 +621,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1311</span>
+        <span id="ldBuild" class="ld-ver">v2.1340</span>
       </div>
     </div>
 
@@ -668,6 +668,7 @@
 
     <button class="ld-card wide" id="ldWebcams"><span class="ld-ico">&#128247;</span><div><b>Webcams</b><i>Live traffic &amp; city cameras — California, London</i></div></button>
 <button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
+<button class="ld-card wide" id="ldLogs"><span class="ld-ico">📋</span><div><b>Logs</b><i>Everything the app did — tuning, modes, connections, and every error</i></div></button>
     
     <p class="ld-foot">Tap a card to begin · map, weather and radio lists work offline</p>
     <p class="ld-credit">Created by <b>Eric · KA3KDL</b> <span>(EliRF2022)</span></p>
@@ -691,6 +692,7 @@
     <button id="viewSdr"   class="view">SDR</button>
     <button id="viewTv" class="view">TV</button>
     <button id="viewWebcam" class="view">Webcams</button>
+    <button id="viewLogs" class="view">Logs</button>
   </div>
   <div class="chips">
     <button id="chipRadio" class="chip on">📻 Radio <i id="cRadio">0</i></button>
@@ -760,6 +762,8 @@
   #sdrDecLog .dmsg{border-bottom:1px solid rgba(255,255,255,.05);padding:3px 2px}
   #sdrDecLog .dmsg .dlbl{color:var(--dim,#7a8494)}
   #sdrDecLog .dmsg .dbody{color:#ffd27a;white-space:pre-wrap}
+  .sdr-dec-cw{display:flex;align-items:center;gap:6px;padding:4px 2px 6px;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:4px;flex-wrap:wrap}
+  .sdr-dec-cw .sdr-cw-lbl{font-size:10px;color:var(--dim,#7a8494);letter-spacing:.05em;text-transform:uppercase;font-weight:700}
   .smode{background:transparent;border:1px solid transparent;color:#cfd8e3;font-size:.86rem;
     font-weight:600;letter-spacing:.5px;padding:8px 13px;border-radius:18px;cursor:pointer;}
   .smode.on{background:#00e5ff;border-color:#00e5ff;color:#04121a;font-weight:800;}
@@ -775,7 +779,7 @@
     background:#04070c;border:1px solid #2a2f3a;border-bottom:0;}
   .sdr-water{width:100%;height:240px;display:block;border-radius:0 0 8px 8px;
     background:#04070c;border:1px solid #2a2f3a;border-top:0;}
-  .sdr-meter{display:flex;align-items:center;gap:10px;margin:10px 0 0;
+  .sdr-meter{display:flex;align-items:center;gap:10px;margin:10px 0 8px;
     background:#101722;border:1px solid #2a2f3a;border-radius:10px;padding:8px 12px;}
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
   .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
@@ -788,6 +792,7 @@
     min-width:78px;text-align:right;}
   .sdr-status{font-size:.72rem;color:#8a8f98;padding:8px 2px 0;}
   .sdr-status.ok{color:#00ff88;} .sdr-status.bad{color:#ff7b7b;}
+  .sdr-streamstats{font-size:.66rem;font-family:ui-monospace,Consolas,monospace;color:#6fb3e0;padding:4px 2px 0;letter-spacing:.1px;text-align:center;}
   .sdr-logrow{display:flex;align-items:center;gap:8px;padding:6px 2px;}
   .sdr-logcount{font-size:.7rem;color:#8a8f98;}
   .sdr-log{background:#0b0f14;border:1px solid #23303c;border-radius:6px;margin:4px 0 8px;
@@ -805,6 +810,16 @@
                  max-height:70vh;background:#0b0f14;border:1px solid #23303c;border-radius:8px;}
   .sdr-logpgbtns{display:flex;gap:8px;justify-content:flex-end;padding:8px 4px 4px;}
   .sdr-logrow .mini{font-size:11px;padding:3px 8px;}
+  #logsView{background:#080c12;overflow-y:auto;padding:0 12px 16px;color:#c3ccd6}
+  #logsView .panel-head{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .logs-count{font-size:.7rem;color:var(--dim);margin-left:auto}
+  .logs-filters{display:flex;align-items:center;gap:6px;padding:10px 2px;flex-wrap:wrap}
+  .logs-fil{padding:4px 10px;font-size:11px}
+  .logs-fil.on{background:rgba(53,224,255,.18);color:#35e0ff;border-color:rgba(53,224,255,.5)}
+  .logs-body{font-family:ui-monospace,Consolas,monospace;font-size:.7rem;line-height:1.5;
+             white-space:pre-wrap;word-break:break-word;background:#0b1320;border:1px solid #1b2a38;border-radius:8px;padding:10px 12px;max-height:74vh;overflow-y:auto}
+  .logs-body .l-t{color:#5c6670}.logs-body .l-info{color:#8ebae0}.logs-body .l-warn{color:#ffcc55}
+  .logs-body .l-err{color:#ff7b7b}.logs-body .l-ok{color:#00ff88}
   .sdr-keypad,.sdr-sheet{position:fixed;left:10px;right:10px;bottom:10px;z-index:40;
     background:#101722;border:1px solid #3a3f4a;border-radius:14px;padding:12px;
     box-shadow:0 18px 50px rgba(0,0,0,.6);}
@@ -927,7 +942,25 @@
      A STATIC page: it drives an OpenWebRX/OpenWebRX+ receiver over the receiver's
      own websocket and draws the whole display itself. It never opens the
      receiver's web GUI, so the page stays put and these controls run the radio. -->
-<div id="sdrView" class="panel hide">
+     <div id="logsView" class="panel hide">
+     <div class="panel-head">
+     <button class="mini" id="logsHome">&#8592;</button>
+     <span class="ph-title">&#128203; Logs</span>
+     <span class="logs-count" id="logsCount"></span>
+     </div>
+     <div class="logs-filters">
+     <button class="mini logs-fil on" data-lf="all">All</button>
+     <button class="mini logs-fil" data-lf="info">Info</button>
+     <button class="mini logs-fil" data-lf="warn">Warn</button>
+     <button class="mini logs-fil" data-lf="err">Errors</button>
+     <span style="flex:1"></span>
+     <button class="mini" data-logs-copy>Copy</button>
+     <button class="mini" data-logs-clear>Clear</button>
+     </div>
+     <div id="logsBody" class="logs-body"></div>
+     </div>
+
+     <div id="sdrView" class="panel hide">
   <div class="panel-head sdr-head">
     <span class="ph-title">📻 SDR Receiver</span>
     <span id="sdrRcvName" class="ph-sub"></span>
@@ -955,7 +988,14 @@
 
   <div id="sdrDec" class="sdr-dec hide">
     <div class="sdr-dec-head"><span id="sdrDecTitle">Decoder</span><button class="mini" id="sdrDecClear" title="clear">✕</button></div>
+    <div class="sdr-dec-cw hide">
+      <span class="sdr-cw-lbl">CW tune</span>
+      <button class="mini" id="sdrCwDown" title="lower tone">−</button>
+      <button class="mini" id="sdrCwAuto" title="auto-find the beat tone (default)">Auto ✓</button>
+      <button class="mini" id="sdrCwUp" title="raise tone">+</button>
+    </div>
     <div id="sdrDecLog"></div>
+    <div id="sdrSstv" class="sdr-sstv" style="display:none;margin:6px 0;padding:0"></div>
   </div>
 
   <div class="sdr-scale">
@@ -973,35 +1013,7 @@
 
   <div id="sdrStatus" class="sdr-status">Not connected.</div>
 
-  <div class="sdr-logrow">
-    <button id="sdrLogBtn" class="mini" type="button">📋 Log</button>
-    <span id="sdrLogCount" class="sdr-logcount">0</span>
-  </div>
-  <div id="sdrLog" class="sdr-log hide">
-    <div class="sdr-loghead">
-      <b>Connection &amp; error log <span id="sdrLogHeadN"></span></b>
-      <span class="sdr-logbtns">
-        <button id="sdrLogCopy" class="mini" type="button">Copy</button>
-        <button id="sdrLogFull" class="mini" type="button">Full</button>
-        <button id="sdrLogClear" class="mini" type="button">Clear</button>
-        <button id="sdrLogClose" class="mini" type="button">Hide</button>
-      </span>
-      </div>
-      <div id="sdrLogBody" class="sdr-logbody"></div>
-      </div>
-
-      <!-- full-screen log page (press 🔍 in the log to open) -->
-      <div id="sdrLogPage" class="sdr-keypad hide">
-      <div class="sdr-keyhead">
-        <span>Full connection &amp; error log</span>
-        <button id="sdrLogPgClose" class="mini">✕</button>
-      </div>
-      <div class="sdr-logpgbtns">
-        <button id="sdrLogPgCopy" class="mini" type="button">Copy all</button>
-        <button id="sdrLogPgClear" class="mini" type="button">Clear</button>
-      </div>
-      <div id="sdrLogPgBody" class="sdr-logpgbody"></div>
-      </div>
+  <div id="sdrStreamStats" class="sdr-streamstats">0 B session · 0 B/s live · 0 B week · 0 B month</div>
 
   <div class="sdr-bottom">
     <button id="sdrMenuBtn2">☰ Menu</button>
@@ -1031,6 +1043,58 @@
     <div class="sdr-row"><label>Tuning step</label><select id="sdrStepSel"></select></div>
     <div class="sdr-row"><label>Volume</label><input id="sdrVol" type="range" min="0" max="150" value="80"></div>
     <div class="sdr-row"><label>Squelch</label><input id="sdrSquelch" type="range" min="-150" max="0" value="-150"></div>
+    <div class="sdr-row"><label>Noise blanker</label>
+      <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
+        <input id="sdrNb" type="checkbox" style="width:20px;height:20px;flex:0 0 auto">
+        <input id="sdrNbLevel" type="range" min="1" max="100" value="25" style="flex:1" title="impulse threshold - higher blanks louder crackles">
+        <b id="sdrNbLbl" style="min-width:34px;text-align:right;font-size:11px">25</b>
+      </span>
+    </div>
+    <div class="sdr-row"><label>CW filter</label>
+      <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
+        <input id="sdrCwFilt" type="checkbox" style="width:20px;height:20px;flex:0 0 auto">
+        <input id="sdrCwBw" type="range" min="20" max="400" value="120" style="flex:1" title="CW passband width - narrower kills more noise">
+        <b id="sdrCwBwLbl" style="min-width:34px;text-align:right;font-size:11px">120</b>
+      </span>
+    </div>
+    <div class="sdr-row"><label>Notch</label>
+      <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
+        <input id="sdrNotch" type="checkbox" style="width:20px;height:20px;flex:0 0 auto">
+        <input id="sdrNotchHz" type="range" min="400" max="3000" step="50" value="1000" style="flex:1" title="centre frequency of the tone to remove">
+        <b id="sdrNotchHzLbl" style="min-width:46px;text-align:right;font-size:11px">1000</b>
+      </span>
+      <span style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;margin-top:2px">
+        <label style="font-size:10px">width</label>
+        <input id="sdrNotchW" type="range" min="8" max="120" value="30" style="flex:1" title="notch width - narrower removes only the tone">
+        <b id="sdrNotchWLbl" style="min-width:34px;text-align:right;font-size:11px">30</b>
+      </span>
+    </div>
+    <div class="sdr-row"><label>Noise reduction</label>
+      <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
+        <input id="sdrNr" type="checkbox" style="width:20px;height:20px;flex:0 0 auto">
+        <span class="sdr-nr-depth" style="display:flex;align-items:center;gap:5px;flex:1;min-width:0">
+          <label style="font-size:10px;white-space:nowrap">level</label>
+          <input id="sdrNrLevel" type="range" min="-40" max="0" step="1" value="-20" style="flex:1" title="noise reduction strength (dB)">
+          <b id="sdrNrLbl" style="min-width:40px;text-align:right;font-size:11px">-20</b>
+        </span>
+      </span>
+    </div>
+    <div class="sdr-row"><label>Deep noise filter
+      <span style="font-size:9px;color:#888;display:block;line-height:1.15">RNNoise · voice-focused · any mode</span>
+    </label>
+      <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end">
+        <input id="sdrRn" type="checkbox" style="width:20px;height:20px;flex:0 0 auto" title="Deep neural noise reduction (RNNoise) - strips band noise, makes voice stand out">
+        <b id="sdrRnStat" style="min-width:44px;text-align:right;font-size:11px;color:#888">off</b>
+      </span>
+    </div>
+    <div class="sdr-row"><label>Noise filter strength
+      <span style="font-size:9px;color:#888;display:block;line-height:1.15">100% = only clean voice · lower = more original audio</span>
+    </label>
+      <span style="display:flex;align-items:center;gap:6px;flex:1;min-width:0">
+        <input id="sdrRnLevel" type="range" min="0" max="100" step="1" value="100" style="flex:1" title="how much of the denoised signal to keep vs original">
+        <b id="sdrRnLbl" style="min-width:36px;text-align:right;font-size:11px">100%</b>
+      </span>
+    </div>
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
     <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-71"></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
@@ -1199,9 +1263,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1311"></script>
-<script src="three.min.js?v=2.1311"></script>
-<script src="satellite.min.js?v=2.1311"></script>
+<script src="leaflet.js?v=2.1340"></script>
+<script src="three.min.js?v=2.1340"></script>
+<script src="satellite.min.js?v=2.1340"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -2852,13 +2916,15 @@ function setView(v){
   $('wxView').classList.toggle('hide', v !== 'wx');
   $('atcView').classList.toggle('hide', v !== 'atc');
   $('sdrView').classList.toggle('hide', v !== 'sdr');
+  if ($('logsView')) $('logsView').classList.toggle('hide', v !== 'logs');
   if ($('tvView')) $('tvView').classList.toggle('hide', v !== 'tv');
   if ($('wcView')) $('wcView').classList.toggle('hide', v !== 'webcam');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
   $('top').classList.toggle('bare', bare);
-  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewWebcam'].forEach(id =>
+  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewWebcam','viewLogs'].forEach(id =>
     $(id).classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1)));
+  if (v === 'logs') { try { window.__wrLogFilter('all'); } catch (e) {} try { var lb=document.getElementById('logsBody'); if(lb) lb.scrollTop=lb.scrollHeight; } catch(e){} }
   if (v === 'sdr') { try { sdrPage.onShow(); } catch (e) {} }
   if (v === 'map') { applyChips(); }
   if (v === 'atc' && !atcItems.length) requestAtc();
@@ -5328,6 +5394,7 @@ $('ldNews').onclick   = () => setView('news');
 $('ldWx').onclick     = () => setView('wx');
 $('ldAtc').onclick    = () => setView('atc');
 $('ldSdrPage').onclick = () => setView('sdr');
+$('ldLogs').onclick = () => setView('logs');
 $('ldRandom').onclick = () => { setView('map'); $('btnRandom').click(); };
 /* The owner's receiver, first card on the home page. openSdrViewer() is the
    page's own entry point for opening a receiver in the app's viewer (it calls
@@ -5757,7 +5824,8 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1311?v=2.1311"></script>
+<script src="sdr_page.js?v=2.1340"></script>
+<script src="rnnoise.js?v=2.1340"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -5986,7 +6054,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1311"></script>
+<script src="hls.min.js?v=2.1340"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
@@ -7351,6 +7419,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }
   $('wcShot').onclick  = function(){ if (cur) { $('wcImg').src = stamp(cur.img); } };
   $('viewWebcam').onclick = function(){ setView('webcam'); };
+  $('viewLogs').onclick = function(){ setView('logs'); };
   $('ldWebcams').onclick  = function(){ setView('webcam'); };
 })();
 </script>
@@ -7401,85 +7470,144 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }
   sync(typeof viewMode !== 'undefined' ? viewMode : 'home');
 })();
-/* ===================================================== connection log
-   In-memory ring buffer of connection/error events, time-stamped, shown in a
-   collapsible panel on the SDR page (📋 Log). Kept last ~300 lines of the session.
-   sdr_page.js calls window.wrLog(level, msg) with level in ok/err/warn/info. */
+/* ===================================================== app-wide log
+   EVERYTHING lands here: sdr_page.js calls window.wrLog(level, msg, src) and we
+   also capture uncaught errors, unhandled promise rejections and console output
+   so any mistake anywhere in the app shows up. Ring holds the last ~500 entries.
+   Rendered live into the SDR sheet (sdrLogBody), the full page (sdrLogPgBody)
+   and the app-wide "Logs" view (logsBody), with an All/Info/Warn/Errors filter. */
 (function () {
   var ring = [];
-  var MAX = 300;
+  var MAX = 500;
+  var filter = "all";
   function fmt(t) {
     var d = t ? new Date(t) : new Date();
     function p(n) { return (n < 10 ? "0" : "") + n; }
     return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
   }
-  function render() {
-    var body = document.getElementById("sdrLogBody");
-    var cnt = document.getElementById("sdrLogCount");
-    var head = document.getElementById("sdrLogHeadN");
-    if (body) {
-      body.innerHTML = rowsHtml();
-    }
-    if (cnt) cnt.textContent = ring.length;
-    if (head) head.textContent = ring.length ? ("· " + ring.length) : "";
-    var pg = document.getElementById("sdrLogPgBody");
-    if (pg && !pg.classList.contains("hide")) pg.innerHTML = rowsHtml();
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); }
+  function visible(e) {
+    if (filter === "all") return true;
+    if (filter === "err") return e.lvl === "err" || e.lvl === "warn";
+    if (filter === "warn") return e.lvl === "warn";
+    return true; /* info */
   }
   function rowsHtml() {
     var html = "";
     for (var i = 0; i < ring.length; i++) {
       var e = ring[i];
-      html += '<div><span class="l-t">' + e.t + "</span> <span class=\"l-" + e.lvl + '">' +
-              esc(e.m) + "</span></div>";
+      if (!visible(e)) continue;
+      var src = e.src ? ' <span class="l-src">[' + esc(e.src) + "]</span>" : "";
+      html += '<div><span class="l-t">' + e.t + "</span> <span class=\"l-" + e.lvl + '">' + esc(e.m) + "</span>" + src + "</div>";
     }
     return html || '<div class="l-info">(no events yet)</div>';
   }
-  function copyLog() {
-    try {
-      var txt = window.__wrLogText();
-      if (!txt) { try { window.__wrLogToClipboard("Log is empty."); } catch (e) {} return; }
-      window.__wrLogToClipboard(txt);
-    } catch (e) {}
+  function render() {
+    var html = rowsHtml();
+    ["sdrLogBody", "sdrLogPgBody", "logsBody"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.innerHTML = html;
+    });
+    var cnt = document.getElementById("sdrLogCount");
+    if (cnt) cnt.textContent = ring.length;
+    var lc = document.getElementById("logsCount");
+    if (lc) lc.textContent = ring.length + " events" + (filter !== "all" ? " (" + filter + ")" : "");
+    var head = document.getElementById("sdrLogHeadN");
+    if (head) head.textContent = ring.length ? ("· " + ring.length) : "";
   }
+  /* the ONE entry point everything funnels through */
+  window.wrLog = function (lvl, msg, src) {
+    ring.push({ t: fmt(), lvl: lvl || "info", m: String(msg), src: src || "" });
+    if (ring.length > MAX) ring.splice(0, ring.length - MAX);
+    render();
+    try { if (window.sdrDebug) { if (!window.sdrDebug.log) window.sdrDebug.log = []; if (window.sdrDebug.log.length > 500) window.sdrDebug.log.shift(); window.sdrDebug.log.push({ t: fmt(), lvl: lvl, m: String(msg), src: src }); } } catch (e) {}
+    return msg;
+  };
   window.__wrLogText = function () {
     var parts = [];
-    for (var i = 0; i < ring.length; i++) parts.push(ring[i].t + "  [" + ring[i].lvl + "]  " + ring[i].m);
+    for (var i = 0; i < ring.length; i++) {
+      var e = ring[i];
+      parts.push(e.t + "  [" + e.lvl + "]" + (e.src ? " [" + e.src + "]" : "") + "  " + e.m);
+    }
     return parts.join("\n");
   };
   window.__wrLogToClipboard = function (txt) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt); return; } } catch (e) {}
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt); return; }
-    } catch (e) {}
-    try {
-      var ta = document.createElement("textarea");
-      ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+      var ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
       try { document.execCommand("copy"); } catch (e2) {}
       document.body.removeChild(ta);
     } catch (e3) {}
   };
-  window.__wrLogFull = function () { var el = document.getElementById("sdrLogPage"); var body = document.getElementById("sdrLogPgBody"); if (body) body.innerHTML = rowsHtml(); if (el) el.classList.toggle("hide"); };
+  function copyLog() { try { var txt = window.__wrLogText(); window.__wrLogToClipboard(txt || "Log is empty."); } catch (e) {} }
+  window.__wrLogFull = function () { var el = document.getElementById("sdrLogPage"); if (el) el.classList.toggle("hide"); render(); };
   window.__wrLogToggle = function () { var el = document.getElementById("sdrLog"); if (el) el.classList.toggle("hide"); render(); };
   window.__wrLogClear = function () { ring.length = 0; render(); };
+  window.__wrLogFilter = function (f) { filter = f || "all"; render(); };
+  function autoScroll() {
+    ["sdrLogBody", "logsBody", "sdrLogPgBody"].forEach(function (id) {
+      var b = document.getElementById(id); if (b) b.scrollTop = b.scrollHeight;
+    });
+  }
+  /* ---- global error capture: ANY uncaught error / rejection / console output ---- */
+  window.addEventListener("error", function (e) {
+    window.wrLog("err", (e && e.message ? e.message : "uncaught error") + (e && e.filename ? " @ " + e.filename.split("/").pop() + ":" + e.lineno : ""), "app");
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    window.wrLog("err", "Unhandled promise rejection: " + (r && r.message ? r.message : r), "app");
+  });
+  (function hookCons(re, rw, w) {
+    /* mirror native console output so the log shows what the app printed */
+    var c = window.console;
+    if (!c) return;
+    function single(who, lvl) {
+      try {
+        var orig = c[who] && c[who].bind ? c[who].bind(c) : c[who];
+        c[who] = function () {
+          try {
+            var a = Array.prototype.slice.call(arguments).map(function (x) {
+              try { return typeof x === "string" ? x : JSON.stringify(x); } catch (e2) { return String(x); }
+            }).join(" ");
+            if (lvl === "warn" || lvl === "err") window.wrLog(lvl, a, "console." + who);
+          } catch (e3) {}
+          if (orig) orig.apply(c, arguments);
+        };
+      } catch (e) {}
+    }
+    single("warn", "warn"); single("error", "err");
+  })();
   function wire() {
-    var b = document.getElementById("sdrLogBtn");
-    var c = document.getElementById("sdrLogClear");
-    var x = document.getElementById("sdrLogClose");
-    var cp = document.getElementById("sdrLogCopy");
-    var fl = document.getElementById("sdrLogFull");
-    var pgc = document.getElementById("sdrLogPgClose");
-    var pgcp = document.getElementById("sdrLogPgCopy");
-    var pgcl = document.getElementById("sdrLogPgClear");
-    if (b) b.onclick = function () { window.__wrLogToggle(); };
-    if (c) c.onclick = function () { window.__wrLogClear(); };
-    if (x) x.onclick = function () { window.__wrLogToggle(); };
-    if (cp) cp.onclick = function () { copyLog(); };
-    if (fl) fl.onclick = function () { window.__wrLogFull(); };
-    if (pgc) pgc.onclick = function () { window.__wrLogFull(); };
-    if (pgcp) pgcp.onclick = function () { try { copyLog(); } catch (e) {} };
-    if (pgcl) pgcl.onclick = function () { window.__wrLogClear(); if (document.getElementById("sdrLogPgBody")) document.getElementById("sdrLogPgBody").innerHTML = ""; };
+    var ids = ["sdrLogBtn", "sdrLogClear", "sdrLogClose", "sdrLogCopy", "sdrLogFull",
+               "sdrLogPgClose", "sdrLogPgCopy", "sdrLogPgClear", "logsHome"];
+    var map = { sdrLogBtn: "__wrLogToggle", sdrLogClear: "__wrLogClear", sdrLogClose: "__wrLogToggle",
+                sdrLogCopy: "copy", sdrLogFull: "__wrLogFull", sdrLogPgClose: "__wrLogFull",
+                sdrLogPgCopy: "copy", sdrLogPgClear: "__wrLogClear", logsHome: "home" };
+    ids.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var fn = map[id];
+      el.onclick = function () {
+        if (fn === "copy") copyLog();
+        else if (fn === "__wrLogToggle") window.__wrLogToggle();
+        else if (fn === "__wrLogClear") window.__wrLogClear();
+        else if (fn === "__wrLogFull") window.__wrLogFull();
+        else if (fn === "home" && window.setView) window.setView("home");
+      };
+    });
+    document.querySelectorAll(".logs-fil").forEach(function (b) {
+      b.onclick = function () {
+        document.querySelectorAll(".logs-fil").forEach(function (x) { x.classList.remove("on"); });
+        b.classList.add("on"); window.__wrLogFilter(b.getAttribute("data-lf") || "all"); autoScroll();
+      };
+    });
+    var cp2 = document.querySelector("[data-logs-copy]"); if (cp2) cp2.onclick = copyLog;
+    var cl2 = document.querySelector("[data-logs-clear]"); if (cl2) cl2.onclick = function () { window.__wrLogClear(); };
+    for (var j = 0; j < 8; j++) setTimeout(autoScroll, 200 + j * 400);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
+  window.addEventListener("load", function () { for (var j = 0; j < 6; j++) setTimeout(autoScroll, 300 + j * 500); });
 })();
 </script>
 
