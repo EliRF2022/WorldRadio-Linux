@@ -1223,6 +1223,16 @@
         decHandle(j.value || j);
         break;
 
+      case "metadata":
+        /* RDS from the receiver's WFM/BCFM demods arrives as this message type
+           (OpenWebRX sends {\"type\":\"metadata\",\"value\":{ps,pi,prog_type,
+           radiotext,radiotext_plus,...}} for the client's metadata panels). The
+           app was only listening for secondary_demod, so RDS never surfaced -
+           the FM info card sat on \"waiting for station info\" forever even
+           while redsea was decoding. Feed it to the same RDS updater. */
+        rdsUpdate(j.value || j);
+        break;
+
       case "error":
         S.lastError = "Receiver said: " + (j.value || "error");
         status(S.lastError, "bad");
@@ -1732,7 +1742,7 @@
 
   /* modes are identified by the ID the receiver uses (nfm, wfm, lsb...), while
      the button shows the friendly name. */
-  var RDS_MODES = { wfm: 1, nfm: 1, am: 1 };      /* demods that can carry RDS/service text */
+  var RDS_MODES = { wfm: 1, nfm: 1 };      /* demods that carry RDS/service text. AM has NO RDS in practice (it's an FM subcarrier) - showing a forever-"waiting" card on AM just confused things, so AM is deliberately excluded. */
   /* Build a per-client dspcontrol payload tuned to a given offset from the current
      tuner centre, preserving the active mode/filter/secondary decoder. Used by the
      LIVE drag path (offset = dial - centre, so the audio follows the finger) and by
@@ -3748,7 +3758,29 @@
     var needs = !!(isCW || isDigi);
     S.cwAuto = isCW;          /* CW decoder only runs on the analog CW mode */
     try { decShow(needs); } catch (e) {}
+    try { syncRdsPanel(); } catch (e) {}   /* FM/AM broadcast info card */
     try { if (S._cwSync) S._cwSync(); } catch (e) {}
+  }
+
+  /* Show/hide the FM broadcast info (RDS) card to match the mode. It is a real
+     card, not a "spawn only when a station happens to send RDS" gadget: in a
+     broadcast FM mode it is VISIBLE with a waiting state (the receiver is
+     normally sending RDS/service text for these), then rdsUpdate() fills the
+     station / now-playing / radio-text lines live. AM has no RDS, so it is
+     excluded (RDS_MODES). Off FM modes it hides. */
+  function syncRdsPanel() {
+    var box = el("sdrRds");
+    if (!box) return;
+    var want = !!RDS_MODES[S.mode];
+    box.classList.toggle("hide", !want);
+    if (!want) return;
+    var a = el("rdsPs"), b = el("rdsNow"), c = el("rdsRt"), d = el("rdsMeta");
+    /* only stamp the waiting state if there is no live data yet (don't clobber
+       a station that is actively sending RDS) */
+    if (a && !a.getAttribute("data-live")) { a.textContent = S.rds && S.rds.ps ? S.rds.ps : "FM · " + (S.mode || "").toUpperCase(); }
+    if (d) { d.textContent = (S.rds && S.rds.meta) ? S.rds.meta : "waiting for station info…"; d.style.display = (S.rds && S.rds.meta) ? "" : "none"; }
+    if (b) b.style.display = (b.textContent = (S.rds && S.rds.now) ? S.rds.now : "") ? "" : "none";
+    if (c) c.style.display = (c.textContent = (S.rds && S.rds.rt) ? S.rds.rt : "") ? "" : "none";
   }
 
   function decShow(show) {
@@ -4066,8 +4098,11 @@
     var artist = g["item.artist"] || "", title = g["item.title"] || "";
     var now = artist && title ? (artist + " \u2013 " + title) : (artist || title || "");
     var rt = v.radiotext || "";
+    /* The meta line should show useful info, not diagnostics. Drop the raw PI
+       hex (0xD1F3... - cryptic). KEEP the program type ("Sports", "News", "Rock")
+       and "now playing" tag text - on many stations those are the ONLY RDS
+       fields they transmit, so showing them is what fills the card. */
     var parts = [];
-    if (v.pi) parts.push("PI " + v.pi);
     if (v.prog_type) parts.push(v.prog_type);
     if (g["programme.now"]) parts.push(g["programme.now"]);
     if (!ps && !now && !rt && !parts.length) return;      /* nothing worth showing */
@@ -4076,15 +4111,18 @@
     if (!box) return;
     box.classList.remove("hide");
     var a = el("rdsPs"), b = el("rdsNow"), c = el("rdsRt"), d = el("rdsMeta");
-    if (a) a.textContent = ps || "RDS";
+    if (a) { a.setAttribute("data-live", "1"); a.textContent = ps || "RDS"; }
     if (b) { b.textContent = now; b.style.display = now ? "" : "none"; }
     if (c) { c.textContent = rt; c.style.display = rt ? "" : "none"; }
-    if (d) d.textContent = S.rds.meta;
+    if (d) { d.textContent = S.rds.meta; d.style.display = S.rds.meta ? "" : "none"; }
   }
   function wireRds() {
     if (el("sdrRds")) return;
-    /* sits in the gap under the S-meter, above the connect/disconnect line */
-    var anchor = document.querySelector("#sdrView .sdr-meter") || document.querySelector(".sdr-meter") || el("sdrModes");
+    /* sits right BELOW the mode buttons (the owner wanted the FM info next to the
+       modes, not buried under the S-meter - and the strip vanished out of sight) */
+    var anchor = el("sdrModes") || el("sdrDec") ||
+                 document.querySelector("#sdrView .sdr-modes") ||
+                 document.querySelector(".sdr-meter") || el("sdrModes");
     if (!anchor || !anchor.parentNode) return;
     var box = document.createElement("div");
     box.id = "sdrRds";
@@ -4093,7 +4131,9 @@
                     '<span id="rdsMeta" class="rds-meta"></span></div>' +
                     '<div id="rdsNow" class="rds-now"></div>' +
                     '<div id="rdsRt" class="rds-rt"></div>';
-    anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    /* insert immediately after the mode row */
+    if (anchor.nextSibling) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    else anchor.parentNode.appendChild(box);
     var st = document.getElementById("sdrDigStyle");
     if (st && st.textContent.indexOf(".sdr-rds{") < 0) {
       st.textContent += ".sdr-rds{margin:6px 0 2px;padding:5px 8px;border:1px solid #1d3a52;" +
