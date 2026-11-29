@@ -508,7 +508,20 @@
   .place small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
   .wx-now{margin:2px 12px 12px;padding:16px;border-radius:16px;
     background:var(--panel);border:1px solid var(--line)}
-  .wx-top{display:flex;align-items:center;gap:12px}
+  .wx-favs{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px;align-items:center}
+  .wx-favs .wx-fav-empty{color:var(--dim);font-size:11px;font-style:italic}
+  .wx-fav{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:14px;
+    background:var(--panel);border:1px solid var(--line);color:var(--txt);
+    font-size:12px;font-weight:600;cursor:pointer;max-width:170px}
+  .wx-fav:hover{border-color:var(--cyan)}
+  .wx-fav.on{border-color:var(--cyan);background:rgba(53,224,255,.12)}
+  .wx-fav .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wx-fav .x{color:var(--dim);font-weight:700;padding:0 2px}
+  .wx-fav .x:hover{color:#e64545}
+  .wx-star{cursor:pointer;border:0;background:none;font-size:19px;line-height:1;
+    margin-left:8px;vertical-align:-2px;color:var(--dim);transition:color .15s,transform .15s}
+  .wx-star.on{color:#ffc700;transform:scale(1.08)}
+  .wx-top{display:flex;align-items:flex-start;gap:12px;width:100%}
   .wx-temp{font-size:40px;font-weight:800;line-height:1}
   .wx-cond{font-size:14px;font-weight:700}
   .wx-feel{color:var(--dim);font-size:11.5px;margin-top:3px}
@@ -517,7 +530,8 @@
     border-top:1px solid rgba(255,255,255,.07);color:var(--dim);font-size:11.5px}
   .wx-grid b{display:block;color:var(--txt);font-size:13px;margin-top:2px}
   .wx-name{padding:0 14px 9px;font-size:15px;font-weight:800}
-  .wx-daily{flex:1;overflow-y:auto;padding:0 12px calc(var(--safe-b) + 90px)}
+  #wxCurrentTab{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .wx-daily{flex:1;min-height:0;overflow-y:auto;padding:0 12px calc(var(--safe-b) + 90px)}
   .day{display:flex;align-items:center;gap:11px;padding:11px 14px;
     border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}
   .day .dn{flex:0 0 46px;font-weight:700}
@@ -536,9 +550,16 @@
   .temp-tip::before{display:none}
   .wx-legend{display:flex;align-items:center;gap:8px;padding:0 16px 12px;
     color:var(--dim);font-size:10.5px;letter-spacing:.06em}
-  .wx-legend .bar{flex:1;height:9px;border-radius:5px;
+  .wx-legend .bar{flex:1;height:9px;border-radius:5px;position:relative;
     background:linear-gradient(90deg,#2c6fe0,#35c0ff,#43e0b0,#ffd34d,#ff8a2b,#e6392f)}
   .wx-legend b{color:var(--txt);font-weight:700}
+  .wx-legend .wxmark{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;
+    background:#fff;border:2px solid #111;transform:translate(-50%,-50%);
+    box-shadow:0 0 0 1px rgba(255,255,255,.6),0 1px 4px rgba(0,0,0,.6)}
+  .wx-legend .wxread{position:absolute;top:-3px;transform:translate(-50%,-100%);
+    background:#0b0f16;border:1px solid var(--line);color:#fff;
+    font:800 12px/1 system-ui;padding:3px 6px;border-radius:7px;
+    white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.5)}
   /* the big "now" temperature picks up the same scale */
   #wxNow{border-left:5px solid var(--line)}
 
@@ -621,7 +642,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1340</span>
+        <span id="ldBuild" class="ld-ver">v2.1352</span>
       </div>
     </div>
 
@@ -1013,7 +1034,7 @@
 
   <div id="sdrStatus" class="sdr-status">Not connected.</div>
 
-  <div id="sdrStreamStats" class="sdr-streamstats">0 B session · 0 B/s live · 0 B week · 0 B month</div>
+  <div id="sdrStreamStats" class="sdr-streamstats">0 B session · 0 B/s live · 0 B today · 0 B week · 0 B month</div>
 
   <div class="sdr-bottom">
     <button id="sdrMenuBtn2">☰ Menu</button>
@@ -1140,6 +1161,7 @@
       <input id="wxQ" placeholder="Search a city…" autocomplete="off" autocorrect="off"/>
       <div id="wxPlaces" class="places hide"></div>
     </div>
+    <div id="wxFavs" class="wx-favs"></div>
     <div id="wxNow" class="wx-now"></div>
     <div id="wxLegend" class="wx-legend"></div>
     <div id="wxDaily" class="wx-daily"></div>
@@ -1263,9 +1285,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1340"></script>
-<script src="three.min.js?v=2.1340"></script>
-<script src="satellite.min.js?v=2.1340"></script>
+<script src="leaflet.js?v=2.1352"></script>
+<script src="three.min.js?v=2.1352"></script>
+<script src="satellite.min.js?v=2.1352"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -2772,6 +2794,7 @@ function windDir(deg){
 }
 
 function renderWeather(j){
+  try { renderWxFavs(); } catch (e) {}
   if (!j || !j.current){
     $('wxNow').innerHTML = '<div class="wx-fail">No forecast for this location.<br>Try another city.</div>';
     $('wxDaily').innerHTML = '';
@@ -2782,9 +2805,15 @@ function renderWeather(j){
   const code = c.weather_code;
   const col = tempColor(c.temperature_2m);
   $('wxNow').style.borderLeftColor = col;
+  /* show the city the current conditions belong to, with a star toggle */
+  const city = esc(wxPlace && wxPlace.name ? wxPlace.name : 'My Location');
+  const isFav = wxPlace && wxPlace.lat !== undefined && wxFavIndex() >= 0;
   $('wxNow').innerHTML = `
     <div class="wx-top">
       <div>
+        <div class="wx-name" style="padding:0;margin:0 0 5px;font-size:14px;line-height:1.2">${city}
+          <button class="wx-star${isFav ? ' on' : ''}" id="wxStar" title="Save / remove favourite">${isFav ? '★' : '☆'}</button>
+        </div>
         <div class="wx-temp" style="color:${col}">${fmtTemp(c.temperature_2m, false)}<small>${unitSym()}</small></div>
         <div class="wx-cond">${esc(WX_CODES[code] || '—')}</div>
         <div class="wx-feel">Feels <b style="color:${tempColor(c.apparent_temperature)}">${fmtTemp(c.apparent_temperature)}</b> · 💧 ${c.relative_humidity_2m}%</div>
@@ -2797,10 +2826,20 @@ function renderWeather(j){
       <span>Updated<b>${esc(String(c.time || '').slice(11, 16))}</b></span>
     </div>`;
 
-  /* the blue -> red scale, with its ends labelled in the current units */
+  /* the blue -> red scale, with its ends labelled in the current units, and a
+     marker sitting on the bar at the current temperature */
   const lo = wrUnits === 'f' ? -22 : -30, hi = wrUnits === 'f' ? 104 : 40;
+  let markPct = NaN;
+  const nowDisp = toDisp(c.temperature_2m);
+  if (nowDisp !== null && isFinite(nowDisp)) {
+    markPct = Math.max(0, Math.min(100, (nowDisp - lo) / (hi - lo) * 100));
+  }
+  /* temperature reading shown ON the bar, above the current-temp marker dot */
+  const markTxt = isFinite(markPct) ? fmtTemp(c.temperature_2m, false) + '°' : '';
   $('wxLegend').innerHTML =
-    `<span>❄ <b>${lo}${unitSym()}</b></span><span class="bar"></span><span><b>${hi}${unitSym()}</b> 🔥</span>`;
+    `<span>❄ <b>${lo}${unitSym()}</b></span><span class="bar">${isFinite(markPct) ?
+      `<i class="wxmark" style="left:${markPct.toFixed(1)}%"></i>` +
+      `<i class="wxread" style="left:${markPct.toFixed(1)}%">${esc(markTxt)}</i>` : ''}</span><span><b>${hi}${unitSym()}</b> 🔥</span>`;
 
   const times = d.time || [];
   $('wxDaily').innerHTML = times.map((t, i) => {
@@ -2839,6 +2878,56 @@ function setUnits(u){
   if (wxLast) renderWeather(wxLast);        // re-render instantly, no refetch
 }
 let wxLast = null;
+
+/* ---------------------------------------- weather favourites ----------------
+   Saved places live in localStorage under "wr_wx_favs" as an array of
+   {name, lat, lon}. The current card's star toggles one in/out; a pill strip
+   under the search box loads any saved place with one tap. */
+function wxFavLoad(){ try { return JSON.parse(localStorage.getItem('wr_wx_favs')||'[]')||[]; } catch(e){ return []; } }
+function wxFavSave(list){ try { localStorage.setItem('wr_wx_favs', JSON.stringify(list)); } catch(e){} }
+function wxFavIndex(){
+  if (!wxPlace || wxPlace.lat === undefined || wxPlace.lon === undefined) return -1;
+  const list = wxFavLoad();
+  for (let i=0;i<list.length;i++){
+    if (Math.abs(list[i].lat - wxPlace.lat) < 1e-4 && Math.abs(list[i].lon - wxPlace.lon) < 1e-4) return i;
+  }
+  return -1;
+}
+function wxFavToggle(){
+  const list = wxFavLoad();
+  const i = wxFavIndex();
+  if (i >= 0){ list.splice(i,1); }
+  else { if (wxPlace && wxPlace.name && wxPlace.lat !== undefined) list.push({name: wxPlace.name, lat: wxPlace.lat, lon: wxPlace.lon}); }
+  wxFavSave(list); renderWxFavs(); renderWeather(wxLast);
+}
+function renderWxFavs(){
+  const box = $('wxFavs'); if (!box) return;
+  const list = wxFavLoad();
+  if (!list.length){ box.innerHTML = '<span class="wx-fav-empty">No favourite places yet — ☆ the current city to save it.</span>'; return; }
+  box.innerHTML = list.map(function(f, i){
+    const active = wxPlace && Math.abs(f.lat - wxPlace.lat) < 1e-4 && Math.abs(f.lon - wxPlace.lon) < 1e-4;
+    return `<span class="wx-fav${active ? ' on' : ''}" data-i="${i}" role="button"><span class="nm">${esc(f.name)}</span><span class="x" data-xi="${i}" title="remove">✕</span></span>`;
+  }).join('');
+}
+document.addEventListener('click', function (e) {
+  const xi = e.target && e.target.getAttribute && e.target.getAttribute('data-xi');
+  if (xi !== null && xi !== undefined && xi !== '') {   // remove a favourite
+    const list = wxFavLoad(); list.splice(+xi, 1); wxFavSave(list);
+    renderWxFavs(); renderWeather(wxLast); return;
+  }
+  const fav = e.target && e.target.closest && e.target.closest('.wx-fav');
+  if (fav && fav.getAttribute('data-i')) {               // tap a favourite to load it
+    const f = wxFavLoad()[+fav.getAttribute('data-i')];
+    if (f && f.lat !== undefined && f.lon !== undefined){
+      wxPlace = {name: f.name, lat: f.lat, lon: f.lon};
+      if ($('wxQ')) $('wxQ').value = f.name;
+      wxLoaded = false; loadWeather();
+    }
+    return;
+  }
+  const star = e.target && e.target.closest && e.target.closest('#wxStar');
+  if (star){ wxFavToggle(); }
+});
 
 function loadWeather(){
   if (navigator.geolocation) {
@@ -2959,7 +3048,7 @@ function setView(v){
   } else {
     updateCam();
     if (v === 'news' && !newsItems.length) loadNews();
-    if (v === 'wx' && !wxLoaded) loadWeather();
+    if (v === 'wx'){ try { renderWxFavs(); } catch (e) {} if (!wxLoaded) loadWeather(); }
   }
 }
 /* kept for the existing callers */
@@ -5466,9 +5555,59 @@ $('wxQ').addEventListener('input', e => {
   const v = e.target.value.trim();
   if (v.length < 2){ $('wxPlaces').classList.add('hide'); return; }
   wxGeoTimer = setTimeout(() => {
-    if (typeof Bridge !== 'undefined' && Bridge.geocode) Bridge.geocode(v);
+    /* City lookup, in order of reachability. geocoding-api.open-meteo.com is
+       often unreachable/black-holed from some IPs, so we try Photon (komoot)
+       first - keyless, CORS-open (Access-Control-Allow-Origin: *), and fast.
+       Fallbacks: open-meteo geocoding, then the native/host Bridge.geocode. */
+    try {
+      fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(v) +
+            '&limit=10', { cache: 'no-store' })
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(txt => window.onPlaces(photonToPlaces(txt)))
+        .catch(() => {
+          try {
+            fetch('https://geocoding-api.open-meteo.com/v1/search?name=' +
+                  encodeURIComponent(v) + '&count=10&language=en&format=json',
+                  { cache: 'no-store' })
+              .then(r => r.text())
+              .then(txt => window.onPlaces(txt))
+              .catch(() => {
+                if (typeof Bridge !== 'undefined' && Bridge.geocode) Bridge.geocode(v);
+                else window.onPlaces('{"results":[]}');
+              });
+          } catch (e) {
+            if (typeof Bridge !== 'undefined' && Bridge.geocode) Bridge.geocode(v);
+            else window.onPlaces('{"results":[]}');
+          }
+        });
+    } catch (e) {
+      if (typeof Bridge !== 'undefined' && Bridge.geocode) Bridge.geocode(v);
+      else window.onPlaces('{"results":[]}');
+    }
   }, 450);
 });
+/* Convert Photon's /api/ response (GeoJSON features) into the same
+   {name, admin1, country, latitude, longitude} shape that window.onPlaces
+   and the existing search result rendering expect. */
+function photonToPlaces(txt) {
+  try {
+    const j = JSON.parse(txt);
+    const feats = (j && j.features) || [];
+    const out = [];
+    feats.forEach(function (f) {
+      const p = (f && f.properties) || {};
+      if (!p.name) return;
+      out.push({
+        name: p.name,
+        admin1: [p.city, p.state].filter(Boolean).join(', ') || null,
+        country: p.country || null,
+        latitude: (f.geometry && f.geometry.coordinates) ? f.geometry.coordinates[1] : null,
+        longitude: (f.geometry && f.geometry.coordinates) ? f.geometry.coordinates[0] : null
+      });
+    });
+    return JSON.stringify({ results: out });
+  } catch (e) { return '{"results":[]}'; }
+}
 $('wxQ').addEventListener('blur', () => setTimeout(() => $('wxPlaces').classList.add('hide'), 200));
 $('btnRandom').onclick = () => {
   const pool = [];
@@ -5719,7 +5858,7 @@ const BK_KEYS = ["sdr_freq","sdr_good","sdr_mode","sdr_off","sdr_pick","sdr_scan
   "sdr_step","sdr_wfmax","sdr_wfmin","sdr_zoom","sdr_favs","wr_favs","wr_hide_offline","wr_my_sdrs",
   "wr_offline_urls","wr_sdr_cov","wr_showMap","wr_showRadio","wr_showSat","wr_showSdr",
   "wr_tv_cache_v1","wr_tv_chfavs","wr_tv_countries","wr_tv_favs","wr_tv_src","wr_units",
-  "wr_windy_cache_v1","wr_windy_key"];
+  "wr_wx_favs","wr_windy_cache_v1","wr_windy_key"];
 /* Collect every stored setting we own. Values are stored raw (strings) so a
    restore is byte-for-byte identical, whatever the type the app expected. */
 function bkCollectAll(){
@@ -5824,8 +5963,8 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1340"></script>
-<script src="rnnoise.js?v=2.1340"></script>
+<script src="sdr_page.js?v=2.1352"></script>
+<script src="rnnoise.js?v=2.1352"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -6054,7 +6193,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1340"></script>
+<script src="hls.min.js?v=2.1352"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &

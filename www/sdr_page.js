@@ -122,6 +122,7 @@
     if (el0) {
       el0.textContent = sdrFmtBytes(SDRS.bytes) + " session \u00b7 " +
         sdrFmtBytes(Math.round(SDRS.rate)) + "/s live \u00b7 " +
+        sdrFmtBytes(sdrStatsRollup(1)) + " today \u00b7 " +
         sdrFmtBytes(sdrStatsRollup(7)) + " week \u00b7 " +
         sdrFmtBytes(sdrStatsRollup(30)) + " month";
     }
@@ -134,9 +135,10 @@
   var STEP_LBL = { 1: "1 Hz", 10: "10 Hz", 100: "100 Hz", 1000: "1 kHz", 5000: "5 kHz",
                    9000: "9 kHz", 10000: "10 kHz", 12500: "12.5 kHz", 25000: "25 kHz",
                    100000: "100 kHz", 1000000: "1 MHz" };
-  var BANDS = [["160m", 1840000], ["80m", 3700000], ["40m", 7100000], ["30m", 10125000],
+  var BANDS = [["160m", 1840000], ["80m", 3700000], ["60m", 5350000], ["40m", 7100000], ["30m", 10125000],
                ["20m", 14100000], ["17m", 18100000], ["15m", 21100000], ["12m", 24950000],
-               ["10m", 28400000], ["CB 11m", 27065000], ["6m", 50125000], ["2m", 144200000]];
+               ["10m", 28400000], ["CB 11m", 27065000], ["6m", 50125000], ["2m", 144200000],
+               ["70cm", 432000000], ["23cm", 1296000000]];
   /* [display name, modulation id]. The id is what the receiver wants, and it is
      NOT the display name: "FM" is really "nfm" on an OpenWebRX server, and
      sending "fm" is silently accepted but produces NO audio at all. */
@@ -155,6 +157,7 @@
     radios: [], pick: -1,
     freq: 27065000, mode: "AM", step: 1000, tuneAt: null, zoom: 1, lastFft: null,    visCenter: null, dragLive: false,
     drawC: 0,                                 /* centre the DISPLAYED frame was captured at - updated only on new FFT, never by the receiver echo. Decouples the draw from S.center so a tuner confirmation cannot flash the picture back. */
+    panHz: 0,                                 /* view-pan offset (Hz) added to frameHz(): slides the visible window across the buffered frame while zoomed in. Driven by dragging the TOP RULER. Clamped to the buffered pan room in clampPan(). */
     wfMin: -120, wfMax: -30, wfUser: false, centerKnown: 0,
     rateOf: { 2: 12000, 4: 48000, 6: 48000 }, estByType: {}, rulerLabels: [], rds: null,
     proto: "owrx", kiwi: null, kiwiTs: null, kiwiTimer: null, audioUnlocked: false,
@@ -307,6 +310,7 @@
     s.onmessage = function (ev) {
       wsBytes(ev, function (u8) {
       if (typeof ev.data === "string" || !u8) return;
+      sdrStatsHit(u8.byteLength);                /* count Kiwi audio/FFT bytes too */
       var tag = String.fromCharCode(u8[0], u8[1], u8[2]);
       if (tag === "MSG") {
         var txt = "";
@@ -366,6 +370,7 @@
     w.onmessage = function (ev) {
       wsBytes(ev, function (u8) {
       if (!u8) return;
+      sdrStatsHit(u8.byteLength);                  /* count Kiwi waterfall bytes too */
       if (String.fromCharCode(u8[0], u8[1], u8[2]) !== "W/F") return;
       S.kiwi.wfLines++;
       kiwiSpectrum(u8, 16);                      /* 16-byte header, then 1024 values */
@@ -908,8 +913,23 @@
     if (!isFinite(lo) || !isFinite(hi) || hi - lo < 50) return null;
     return { lo: lo, hi: hi, from: bp.from };
   }
-  function cutToPx(hz, W, span) { return ((hz + span / 2) / span) * W; }
-  function pxToCut(x, W, span) { return (x / W - 0.5) * span; }
+  /* Map a frequency to its pixel column in the CURRENT view. The picture is
+     anchored at frameHz() (receiver centre + pan); a frequency f sits at
+     W/2 + (f - viewCentre)/span*W. cutToPx's old absolute form ((hz+span/2)/span*W)
+     pretended the view was centred on 0 Hz, so the passband marker sat still
+     instead of riding the dial. */
+  function cutToPx(hz, W, span) {
+    var vc = frameHz() || 0;
+    return W / 2 + ((hz - vc) / (span || 1)) * W;
+  }
+  /* Inverse of cutToPx used while DRAGGING a bandwidth handle: given a pixel,
+     return the cut OFFSET relative to the dial. Matches drawBand (which draws
+     the marker at dialF + cut mapped against frameHz). Without the dial term the
+     handle jumps on the first grab whenever the dial isn't the view centre. */
+  function pxToCut(x, W, span) {
+    var vc = frameHz() || 0, dialF = visCenterHz() || (S.freq || 0);
+    return (vc - dialF) + (x / W - 0.5) * (span || 1);
+  }
   function drawBand(g, W, H) {
     var cuts = bandCuts();
     if (!cuts) { dbg.bandWhy = "no passband for mode " + S.mode +
@@ -917,7 +937,11 @@
     var span = visSpan();
     if (!span) { dbg.bandWhy = "visSpan 0 (bw " + S.bw + ")"; return; }
     dbg.bandWhy = "drawn";
-    var x1 = cutToPx(cuts.lo, W, span), x2 = cutToPx(cuts.hi, W, span);
+    /* cuts are offsets relative to the demodulator (they follow the dial, which is
+       why the passband marker has to ride the needle). Add the dial so they become
+       absolute frequencies, then map them into the view. */
+    var dialF = visCenterHz() || (S.freq || 0);
+    var x1 = cutToPx(dialF + cuts.lo, W, span), x2 = cutToPx(dialF + cuts.hi, W, span);
     if (x2 < x1) { var q = x1; x1 = x2; x2 = q; }
     dbg.band = { lo: Math.round(cuts.lo), hi: Math.round(cuts.hi), from: cuts.from,
                  xLo: Math.round(x1), xHi: Math.round(x2),
@@ -962,7 +986,14 @@
     var c = bandCuts();
     if (c) S.modeBp[bpKey(S.mode) || String(S.mode).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
     if (S.proto === "kiwi") { try { kiwiTune(); } catch (e) {} return; }
-    try { send({ type: "dspcontrol", params: dspParams() }); } catch (e) {}
+    /* Apply the new passband WITHOUT resetting the demodulator to 0. dspParams()
+       zeroes offset_freq = the tuner centre, so if the owner was tuned away from
+       centre (per-client offset) the audio would SNAP back to the old station -
+       that's the jump. dspAtOffset() carries the current dial offset and updates
+       the cut. low_cut/high_cut ride along in dspAtOffset() from S.modeBp. */
+    var cHz = (S.center || S.freq || 0);
+    var offHzb = Math.round((S.freq || 0) - cHz);
+    try { send({ type: "dspcontrol", params: dspAtOffset(offHzb) }); } catch (e) {}
   }
   function wireBand() {
     var sp = el("sdrSpectrum");
@@ -979,7 +1010,11 @@
       if (!cuts || !span || !sp.width) return null;
       var x = canvasX(ev);
       if (x === null) return null;
-      var xl = cutToPx(cuts.lo, sp.width, span), xh = cutToPx(cuts.hi, sp.width, span);
+      /* same dial-anchored mapping as drawBand: cuts are OFFSETS relative to the
+         dial, so add it before mapping into the view - otherwise the handles sit
+         (dial)/span*W pixels away from the drawn marker and can't be grabbed */
+      var dialF = visCenterHz() || (S.freq || 0);
+      var xl = cutToPx(dialF + cuts.lo, sp.width, span), xh = cutToPx(dialF + cuts.hi, sp.width, span);
       /* nearest handle wins: when the span is wide the two edges can sit only a few
          pixels apart, so "lo first" would make the right edge unreachable */
       var near = Math.max(12, sp.width * 0.04);
@@ -1127,12 +1162,13 @@
       var settling = (Date.now() - (S.userTuneAt || 0)) < 800;
       if (!settling || Math.abs(echoHz - (S.expectCenter || 0)) < 500) {
         S.center = echoHz;
+        S.panHz = 0;                          /* receiver moved: snap the view back to the fresh frame */
         if (userTuneQuiet()) S.visCenter = S.center;
       }
     }
     if (c.waterfall_colors) buildLut(c.waterfall_colors);
     packLut();
-    if (c.waterfall_levels && (!S.wfUser || bandMoved)) {   /* a new band brings new levels */
+    if (c.waterfall_levels && !S.wfUser) {   /* if the owner locked the window, keep it on EVERY receiver - the safety auto-refit in queueFft() re-fits any band whose real levels fall entirely outside it, so one range never leaves another server looking dead */
       if (c.waterfall_levels.min !== undefined) S.wfMin = +c.waterfall_levels.min;
       if (c.waterfall_levels.max !== undefined) S.wfMax = +c.waterfall_levels.max;
       wfShowLevels();
@@ -1665,27 +1701,26 @@
            the per-step dspcontrol (per-client, instant) or by the deferred
            setfrequency flush on pointer-up. */
         /* DURING A DRAG: tune this client's demodulator by offset (instant, private,
-           per-client) to carry the audio, and pan the display over the delivered
-           frame. AND chase the tuner at the frame EDGE so the band is continuous:
-           once the dial reaches / crosses the delivered frame's edge there is no
-           more data, so a throttled setfrequency re-delivers a fresh frame centred
-           on the dial and the waterfall keeps scrolling past the old "wall". The
-           throttle keeps it calm (no runaway thrash); the recoiled frame just moves
-           the picture along with the finger instead of hitting a dead end. */
+           per-client) to carry the audio - so within the delivered band every
+           listener keeps their OWN frequency and their needle does NOT move. BUT
+           when the dial reaches the edge of the delivered frame (there is no more
+           data / audio left there), a throttled setfrequency rolls the whole band
+           forward to the dial so the waterfall stays CONTINUOUS - hit the edge and
+           it keeps going into the next chunk, instead of stopping dead at the
+           frame wall. In-band tuning never yanks a neighbour; only leaving the
+           delivered band moves the shared tuner. */
         var centreHz = (S.center || S.freq || 0);
         var offHz = Math.round(S.freq - centreHz);
         send({ type: "dspcontrol", params: dspAtOffset(offHz) });
-        /* chase the tuner when the dial is about to run off the delivered frame -
-           at the edge (>= 25% of the frame out from centre already), throw a
-           throttled setfrequency to the dial so the frame recentres and the sweep
-           keeps going. 25% hysteresis: within the middle there's real room to pan,
-           no need to restart the stream; at the rim we pull the frame along. */
-        var edge = (S.center && S.bw) ? (S.bw * 0.25) : 0;
-        if (Math.abs(S.freq - centreHz) >= edge) {
-          var now = Date.now();
-          if ((now - (S.lastRetuneAt || 0) > 150) && (S.lastRetuneFreq === null || S.freq !== S.lastRetuneFreq)) {
-            S.lastRetuneAt = now; S.lastRetuneFreq = S.freq;
+        /* roll the band at the delivered-frame edge (throttled, ~ whole half-frame
+           before it fires so in-band tuning stays quiet) */
+        var bwHz = (S.bw || 0);
+        if (bwHz && Math.abs(offHz) >= (bwHz / 2) * 0.94) {
+          var tNow = Date.now();
+          if ((tNow - (S.lastEdgeRollAt || 0) > 200) && (S.lastEdgeRollFreq === null || S.freq !== S.lastEdgeRollFreq)) {
+            S.lastEdgeRollAt = tNow; S.lastEdgeRollFreq = S.freq;
             send({ type: "setfrequency", params: freqParams(S.freq) });
+            send({ type: "dspcontrol", params: dspParams(S.freq) });
           }
         }
         S.dragLive = true;
@@ -1915,6 +1950,45 @@
     setModeSel();
   }
 
+  /* OpenWebRX's own client sends selectprofile with just the id, and its profile
+     id already carries "sdr|profile". We send the id verbatim. When the server
+     omits center_freq, derive a dial centre from the band name so the display
+     still moves the moment you pick it. */
+  function bandHzFromName(nm) {
+    try {
+      var s = String(nm || "").toLowerCase();
+      var m2 = s.match(/(\d+(?:\.\d+)?)\s*([mghk]?hz)/i) || s.match(/(\d+(?:\.\d+)?)\s*m\b/) || s.match(/(\d+(?:\.\d+)?)\s*cm\b/);
+      var num;
+      if (m2) {
+        var v = parseFloat(m2[1]);
+        var u = (m2[2] || "").toLowerCase();
+        if (u.indexOf("cm") >= 0 || s.indexOf("cm") >= 0) num = v * 1296e6 / 23; /* rough cm->hz by 23cm ref */
+        else if (u) num = v < 100 ? v * 1e6 : v;                                /* Mhz or literal Hz */
+        else num = v * 1e6;                                                       /* bare metres -> Mhz */
+      } else {
+        var m3 = s.match(/(\d+)m/);
+        num = m3 ? parseFloat(m3[1]) * 1e6 : NaN;
+      }
+      if (!isFinite(num) || num <= 0) return 0;
+      /* snap to a plausible band start so the dial lands inside the band */
+      var kHz = num / 1000;
+      if (kHz >= 1800 && kHz < 2000) return 1900000;
+      if (kHz >= 3500 && kHz < 4000) return 3700000;
+      if (kHz >= 7000 && kHz < 7300) return 7100000;
+      if (kHz >= 10100 && kHz < 10150) return 10125000;
+      if (kHz >= 14000 && kHz < 14350) return 14100000;
+      if (kHz >= 18068 && kHz < 18168) return 18100000;
+      if (kHz >= 21000 && kHz < 21450) return 21100000;
+      if (kHz >= 24890 && kHz < 24990) return 24950000;
+      if (kHz >= 28000 && kHz < 29700) return 28400000;
+      if (kHz >= 50100 && kHz < 54000) return 50125000;
+      if (kHz >= 144000 && kHz < 148000) return 144200000;
+      if (kHz >= 420000 && kHz < 450000) return 432000000;
+      if (kHz >= 1240000 && kHz < 1300000) return 1296000000;
+      return num;
+    } catch (e) { return 0; }
+  }
+
   function fillProfiles(list) {
     var sel = el("sdrProfiles");
     if (!sel) return;
@@ -1928,7 +2002,8 @@
     sel.onchange = function () {
       if (!sel.value) return;
       var p = S.profs[sel.value];
-      if (p && p.center) {
+      if (p && (p.center || bandHzFromName(p.name))) {
+        p.center = p.center || bandHzFromName(p.name);
         /* the receiver is about to move there: move the dial and the scale now,
            so the display changes the instant you pick the band instead of after
            the round trip (and never shows the old band as "parked"). */
@@ -1938,6 +2013,7 @@
         S.visCenter = p.center;
         S.expectCenter = p.center;
         S.drawC = p.center;                    /* re-anchor the frame at once (zoom-out) */
+        S.panHz = 0;                           /* fresh band: clear the view-pan */
         resetWaterfall();
         S.lastFft = null;
         try { localStorage.setItem("sdr_freq", S.freq); } catch (e) {}
@@ -2114,6 +2190,41 @@
     if (!S.bw) return 0;
     return S.bw / (S.zoom > 1 ? S.zoom : 1);
   }
+  /* Where the dial sits across the PICTURE, in display pixels. The picture is
+     anchored to the receiver's frame centre (S.drawC) with the FIXED frame;
+     the dial is drawn as a moving needle on top. x = W/2 when the dial is at
+     the frame centre, marches to the edges as it leaves. Returns negative or
+     >W when the dial is outside the visible window (the caller draws an edge
+     arrow there so the owner always sees which way the band is). */
+  function dialNeedleX(W, span) {
+    var f = S.freq || (S.drawC || 0), c = frameHz() || (S.drawC || S.center || f), sp = span || visSpan() || (S.bw || 1);
+    if (!sp) return W / 2;
+    return W / 2 + ((f - c) / sp) * W;
+  }
+  /* The frequency the PICTURE is anchored to. The received FFT frame physically
+     sits centred on the receiver's real centre (S.drawC). Everything drawn -
+     spectrum, waterfall, ruler labels, favourite markers - layers against this
+     FIXED frame so the picture never slides under the finger; only the dial
+     needle moves across it. The old behaviour anchored the picture to the DIAL
+     (visCenterHz) so the whole view panned while dragging.
+     When zoomed in (span < bw) the buffered frame extends beyond the visible
+     window: S.panHz slides that window left/right (driven by dragging the TOP
+     RULER) so you can browse into the adjacent band and park the needle exactly,
+     while the receiver only follows via the normal edge-roll. Clamped in
+     clampPan() to the buffered pan room so the crop never runs out of data. */
+  function frameHz() { return ((S.drawC || S.center || visCenterHz() || 0) + (S.panHz || 0)); }
+  /* Keep the view-pan inside the BUFFERED frame: you can only slide the visible
+     window across data the receiver has already delivered, which is (bw - span)/2
+     each way around the receiver centre. At full zoom (span == bw) the room is 0
+     so any leftover pan is dropped (self-resets on zoom-out). Returns the clamped
+     value. */
+  function clampPan() {
+    var bw = S.bw || 0, span = visSpan() || bw || 1;
+    var room = Math.max(0, (bw - span) / 2);
+    if (S.panHz > room) S.panHz = room;
+    else if (S.panHz < -room) S.panHz = -room;
+    return S.panHz || 0;
+  }
   var ZOOM_STEPS = [1, 2, 4, 8, 16, 32, 64, 128];
   function setZoom(z, quiet) {
     z = +z || 1;
@@ -2123,6 +2234,7 @@
     try { localStorage.setItem("sdr_zoom", String(z)); } catch (e) {}
     var rd = el("sdrZoomVal");
     if (rd) rd.textContent = "\u00d7" + (z < 1 ? 1 : z);
+    clampPan();                               /* widen/narrow the allowed pan room to match the new span */
     drawScale();
     if (!quiet) redrawLast();
   }
@@ -2155,6 +2267,7 @@
     send({ type: "setfrequency", params: freqParams(hz) });
     send({ type: "selectprofile", params: { profile: best.id } });
     S.expectCenter = hz; S.visCenter = hz; S.center = hz; S.drawC = hz;
+    S.panHz = 0;                              /* fresh band: clear the view-pan */
     if (best.bw > (S.bw || 0)) S.bw = best.bw;
     resetWaterfall();
     drawFreq(); drawScale(); drawMismatch();
@@ -2180,6 +2293,7 @@
     send({ type: "selectprofile", params: { profile: best.id } });
     S.expectCenter = cur;
     S.visCenter = cur;
+    S.panHz = 0;                              /* auto-widen re-centres on the dial: clear the pan */
     if (best.bw > (S.bw || 0)) S.bw = best.bw;   /* widen the visible span right away */
     drawFreq(); drawScale(); drawMismatch();
     status("Widened to " + (best.name || best.id) + " …");
@@ -2199,7 +2313,7 @@
     if (!r.width) return null;
     var frac = (clientX - r.left) / r.width;
     frac = frac < 0 ? 0 : (frac > 1 ? 1 : frac);
-    var hz = visCenterHz() + (frac - 0.5) * visSpan();
+    var hz = frameHz() + (frac - 0.5) * visSpan();
     if (S.step) hz = Math.round(hz / S.step) * S.step;      /* land on the step grid */
     return { hz: Math.round(hz), frac: frac };
   }
@@ -2258,8 +2372,9 @@
       if (!tuneDrag.moved && Math.abs(dx) < 6) return;      /* still a tap */
       tuneDrag.moved = true;
       var span = visSpan() || 1;
-      /* grab-and-pull: dragging right moves the band right, i.e. LOWERS the dial */
-      var hz = tuneDrag.f0 - (dx / (tuneDrag.w || 1)) * span;
+      /* dragginng right RAISES the dial so the needle moves right with the finger
+         (fixed-picture model: the picture stays put, the needle follows the finger) */
+      var hz = tuneDrag.f0 + (dx / (tuneDrag.w || 1)) * span;
       if (!isFinite(hz) || hz < 1000 || hz > 6000000000) return;   /* never tune to garbage */
       if (S.step) hz = Math.round(hz / S.step) * S.step;
       S.tuneAt = 0.5;
@@ -2287,21 +2402,7 @@
          same receiver follows your dial - that is the price of the picture
          tracking your finger.) */
       S.userTuneAt = Date.now();
-      S.dragLive = true;                 /* hold the shared tuner until we lift */
-      /* The received frame only covers S.drawC +/- S.bw/2 - swipe the dial past
-         that edge and the waterfall has no data left (it sits still) while the
-         ruler/dial keep counting. When the dial nears/leaves the edge, widen the
-         shared profile (selectprofile) so the receiver re-centres a wider frame
-         around where the finger is and the waterfall keeps following. Per-client
-         dspcontrol still gives each operator independent audio inside a shared
-         wide frame. Throttled so it only fires once per boundary, not every px. */
-      if (S.drawC && S.bw) {
-        var leftEdge = hz < (S.drawC - S.bw / 2 + visSpan() / 2);
-        var rightEdge = hz > (S.drawC + S.bw / 2 - visSpan() / 2);
-        if ((leftEdge || rightEdge) && Date.now() - (S.lastWidenAt || 0) > 1200) {
-          S.lastWidenAt = Date.now(); widenProfile();
-        }
-      }
+      S.dragLive = true;                 /* per-client demod follows until we lift */
       scheduleDisplay();
       try { dbg("slide " + (hz / 1e6).toFixed(4) + " MHz"); } catch (e) {}
       try { ev.preventDefault(); } catch (e) {}
@@ -2317,22 +2418,19 @@
     tuneDrag.on = false;
     S.dragLive = false;
     if (!wasTap && S.proto !== "kiwi") {
-      /* finger up: if the dial is still INSIDE the currently delivered frame, stay
-         put. The per-client demod offset already tuned us to the dial while we
-         held, so we MUST re-send that SAME offset (not dspParams(), which resets
-         offset_freq to 0 = the tuner centre = the OLD station) or the audio snaps
-         back to the last station even though the display never moved. Only when the
-         dial left the delivered frame do we move the tuner, and then the demod
-         goes to offset 0 (tuner centre = the dial). */
-      var inFrame = S.center && S.bw && Math.abs((S.freq||0) - (S.center||0)) < S.bw / 2;
-      if (!inFrame) {
+      /* finger up: stay put on THIS client's frequency while INSIDE the delivered
+         band (per-client offset - neighbours don't move). But if the dial is at /
+         past the delivered-frame edge, roll the band so the waterfall keeps going
+         (same edge-roll as during the drag) - release past the edge must continue,
+         not clamp. */
+      var centreHz = (S.center || S.freq || 0);
+      var offHz2 = Math.round((S.freq||0) - centreHz);
+      var atEdge = S.bw && Math.abs(offHz2) >= (S.bw / 2) * 0.94;
+      if (atEdge) {
         try { send({ type: "setfrequency", params: freqParams(S.freq) }); } catch (e) {}
         try { send({ type: "dspcontrol", params: dspParams(S.freq) }); } catch (e) {}
       } else {
-        /* keep the SAME per-client offset we were on - offset_freq = dial - centre.
-           dspParams() would zero it, so use dspAtOffset() like the live drag path. */
-        var centreHz = (S.center || S.freq || 0);
-        var offHz2 = Math.round((S.freq||0) - centreHz);
+        /* per-client: keep the SAME offset (dspParams() would zero it = old station) */
         try { send({ type: "dspcontrol", params: dspAtOffset(offHz2) }); } catch (e) {}
       }
       S.lastFollowFreq = S.freq; S.lastFollowAt = Date.now();
@@ -2426,12 +2524,15 @@
     if (byUser) {
       S.wfUser = true;
       S.wfTouchAt = Date.now();      /* hands off the auto-refit while he is adjusting */
+      try { localStorage.setItem("sdr_wfuser", "1"); } catch (e) {}   /* persist the choice across servers/sessions */
     }
     try {
       localStorage.setItem("sdr_wfmin", String(S.wfMin));
       localStorage.setItem("sdr_wfmax", String(S.wfMax));
-      /* the user flag is deliberately NOT stored: a remembered manual range is what made
-         other bands look dead. It lasts for this session only. */
+      /* the flag is stored separately (sdr_wfuser): once you set the range it should
+         apply on EVERY receiver, not just this server/session. The safety auto-refit
+         in queueFft() still re-fits a band whose real levels fall entirely outside
+         the window, so a locked range can never leave a band looking dead. */
     } catch (e) {}
     var a = el("sdrWfMin"), b = el("sdrWfMax");
     if (a) a.value = String(Math.round(S.wfMin));
@@ -2479,7 +2580,9 @@
     if (a) a.oninput = function () { wfSet(a.value, undefined, true); };
     if (b) b.oninput = function () { wfSet(undefined, b.value, true); };
     var au = el("sdrWfAuto"); if (au) au.onclick = wfAuto;
-    var rs = el("sdrWfRst"); if (rs) rs.onclick = function () { S.wfUser = false; wfSet(-110, -32, false);
+    var rs = el("sdrWfRst"); if (rs) rs.onclick = function () { S.wfUser = false;
+      try { localStorage.removeItem("sdr_wfuser"); } catch (e) {}
+      wfSet(-110, -32, false);
       /* Reset also returns the S-meter calibration to the universal S9 = -73 dBm
          reference (the value that matches other hams' meters). The owner picked the
          waterfall floor -110 / top -32; -73 is used instead of -32 for the S-meter
@@ -2660,7 +2763,7 @@
     var span = visSpan();
     /* map from the VISIBLE centre (not S.center): the trace follows the finger, so a marker
        pinned to the receiver's centre visibly chased the drag and then snapped forward */
-    var c = visCenterHz();
+    var c = frameHz();
     if (!span || !c) return null;
     var lo = c - span / 2;
     if (hz < lo || hz > lo + span) return null;
@@ -3506,7 +3609,7 @@
     var span = visSpan();
     if (!span) return;
     var step = niceStepFor(span, W < 420 ? 3 : 5);
-    var c = visCenterHz();
+    var c = frameHz();                        /* ruler labels glued to the FIXED frame */
     var lo = c - span / 2, hi = c + span / 2;
     var first = Math.ceil(lo / step) * step;
     var bottom = (place === "bottom");
@@ -3821,7 +3924,7 @@
         var x = i16[i] / 32768;
         dBuf.push(x); if (dBuf.length > 1200) dBuf.shift();
         var s0 = w2 * s1 - s2 + x; s2 = s1; s1 = s0;
-        if ((i & 127) === 127) {          /* 128-sample block (~10.7 ms) for fine timing */
+        if ((i & 127) === 127) {          /* 128-sample block (~10.7 ms) - stable Goertzel magnitude; keep this size (64 made the tone estimate noisy -> garbage) */
           var gg = s1 * s1 + s2 * s2 - w2 * s1 * s2;
           var g = gg > 0 ? Math.sqrt(gg) : 0;
           s1 = 0; s2 = 0; block(g, 128 / r);
@@ -3854,7 +3957,11 @@
          a real dit/dah is a big fraction of the peak, noise is well below it */
       var thr = Math.max(floor*0.0, peak * 0.35, 0.006);
       var on = m > thr;
-      /* hysteresis on the level: require 2 blocks of agreement to flip */
+      /* hysteresis on the level: require TWO blocks of agreement to flip.
+         A single noise/crackle spike above the threshold lasts ~1 block; two
+         blocks of agreement reject it. (A 2-block minimum also caps the fastest
+         resolvable keying near ~56 wpm, which is well above any practical hand-sent
+         CW - keeping the decode clean matters far more than chasing the readout.) */
       if (on !== level) { if (++deb >= 2) { edgeFlip(on); level = on; deb = 0; } }
       else deb = 0;
       clk += dt;
@@ -4115,18 +4222,19 @@
     });
 
         /* SAME window geometry as the waterfall, so line + picture can never disagree.
-       The slice is centred on the DIAL and anchored in the received frame at the
-       receiver's real centre (S.drawC): as the finger slides inside the delivered
-       bandwidth the offset pans the line across data that is already buffered -
-       instant follow, no radio round-trip, no lag, no "runs the opposite way". */
+       The picture is anchored to the receiver's real centre (S.drawC) - a FIXED
+       frame. The dial is drawn as a moving needle on top (dialNeedleX). Tuning
+       sweeps the needle across a still picture; when the needle reaches the frame
+       edge the throttled setfrequency / widenProfile roll brings the next band in,
+       so it stays continuous. */
 var spanHz = visSpan() || (S.bw || 1) || 1;
-    /* Centre the visible slice on the DIAL (visCenterHz = S.freq). drawC stays the
-       receiver's real centre where the FFT data physically sits. The slice offset
-       (= dial - drawC) pans across the already-delivered frame as the finger moves,
-       so the line follows instantly inside the delivered bandwidth - no radio
-       round-trip, no waiting for fresh FFTs. This is the same anchor the waterfall
-       uses, so line + picture stay in lock-step and can never disagree. */
-    var c = visCenterHz() || (S.drawC || 0);
+    /* Anchor the visible slice to the receiver's real centre (frameHz = S.drawC),
+       NOT the dial. The received FFT frame physically sits centred on S.drawC, so
+       the picture stays fixed while the finger tunes; the dial needle moves over
+       it. Offset pans across the delivered frame only when a band change re-anchors
+       S.drawC. This is the same anchor the waterfall uses, so line + picture stay
+       in lock-step and can never disagree. */
+    var c = frameHz() || visCenterHz() || (S.drawC || 0);
     var bw = (S.bw || spanHz) || 1;
     var fLo = 0.5 + (c - spanHz / 2 - (S.drawC || 0)) / bw;   /* frame-lhs as 0..1 */
     var fW  = spanHz / bw;
@@ -4170,21 +4278,19 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     g.lineWidth = 1.4;
     g.stroke();
 
-    /* centre marker + tuning cursor */
-    g.strokeStyle = CENTRE_COLOUR;
-    g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();
-    /* the ruler moved to the TOP of the spectrum (the owner wanted it up there with the
-       dial frequency highlighted, like the waterfall). Favours stay at the bottom. */
-    /* only the red needle belongs inside the spectrum; the ruler is its own strip
-       ABOVE the box (see drawSpecRulerStrip) */
+    /* the moving dial needle over the FIXED frame - sits at the dial's position
+       (W/2 only when the dial equals the frame centre), so tuning sweeps the
+       needle across a still picture while the waterfall stays put */
     g.save();
     g.strokeStyle = CENTRE_COLOUR;
-    g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();
+    g.lineWidth = 2;
+    var nx2 = dialNeedleX(W, spanHz);
+    g.beginPath(); g.moveTo(Math.max(0, Math.min(W, nx2)), 0); g.lineTo(Math.max(0, Math.min(W, nx2)), H); g.stroke();
     g.restore();
     drawFavs(g, W, H, true);
-    /* no separate tuning cursor: this client re-centres on every tune, so it would
-       always be drawn on top of the centre marker and hide it */
+    /* no separate tuning cursor: the dial IS the needle above (it used to be
+       fixed at screen centre when the picture panned under the finger - not
+       anymore: the picture is fixed and the needle moves) */
   }
 
   /* Only the NEWEST fft is drawn, at most once per animation frame. Frames used to
@@ -4295,10 +4401,60 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
        dial, and when the dial leaves the received frame the numbers just march
        (the waterfall blanks past the data edge, the ruler never lies). */
     try { drawRuler(g, W, H, "top"); } catch (e) {}
-    g.strokeStyle = CENTRE_COLOUR;              /* red mark at the dial (screen centre) */
-    g.lineWidth = 1.4;
-    g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();
+    /* the moving dial needle ON the ruler - it sits at the dial's position across
+       the fixed frame (W/2 only when the dial is exactly on the frame centre) */
+    var spanHz = visSpan() || (S.bw || 1) || 1;
+    var nx = dialNeedleX(W, spanHz);
+    g.strokeStyle = CENTRE_COLOUR;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(Math.max(0.5, Math.min(W - 0.5, nx)), 0);
+    g.lineTo(Math.max(0.5, Math.min(W - 0.5, nx)), H);
+    g.stroke();
     dbg.specRuler = { w: W, h: H, present: true, dx: 0 };
+
+    /* ---- PAN by dragging the ruler ---- */
+    /* While zoomed in, the buffered frame is wider than the visible window. Dragging
+       the ruler slides that window across the buffered data (S.panHz) so you can
+       browse into the adjacent band and park the needle without the receiver moving.
+       At full zoom the pan room is 0 so this is a no-op - the dial drag tunes as
+       usual. Points are attributed directly to "self" / "other touchers . */
+    if (!cv.dataset.panWired) {
+      cv.dataset.panWired = "1";
+      var pd = { on: false, x0: 0, p0: 0, moved: false };
+      cv.addEventListener("pointerdown", function (ev) {
+        try { cv.setPointerCapture(ev.pointerId); } catch (e) {}
+        try { ev.preventDefault(); } catch (e) {}
+        pd = { on: true, x0: ev.clientX, p0: S.panHz || 0, moved: false };
+      });
+      cv.addEventListener("pointermove", function (ev) {
+        if (!pd.on) return;
+        var dx = ev.clientX - pd.x0;
+        if (!pd.moved && Math.abs(dx) < 5) return;    /* ignore taps / jitter */
+        pd.moved = true;
+        var wpx = cv.width || cv.clientWidth || W;
+        var sp = visSpan() || (S.bw || 1) || 1;
+        /* drag right = the picture slides right beneath the needle (grab the
+           waterfall and pull it) - so the view window moves to LOWER frequency,
+           matching the finger's direction */
+        var pan = pd.p0 - (dx / (wpx || 1)) * sp;
+        S.panHz = pan;
+        clampPan();
+        try { scheduleDisplay(); } catch (e) { try { repaintWaterfall(); drawSpecRulerStrip(); } catch (e2) {} }
+      });
+      function panEnd(ev) {
+        if (ev) { try { ev.preventDefault(); } catch (e) {} }
+        pd.on = false;
+        try { scheduleDisplay(); } catch (e) {}
+      }
+      cv.addEventListener("pointerup", function (ev) { /* pan only, never tune */ pd.on = false; panEnd(ev); });
+      cv.addEventListener("pointercancel", function (ev) { panEnd(ev); });
+      cv.addEventListener("pointerleave", function (ev) { panEnd(ev); });
+      cv.style.cursor = "ew-resize";
+      cv.style.touchAction = "none";
+      /* the ruler is now a pan strip - label it subtly so it reads as draggable */
+      try { g.setPointerCapture; } catch (e) {}
+    }
   }
 
   /* Repaint what the user sees without inventing a new waterfall row - just
@@ -4361,7 +4517,7 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     if (!S.wctx || !S.hist || !S.water) return;
     var bins = S.hist.width, W = S.water.width, H = S.water.height;
     var spanHz = visSpan() || (S.bw || 1) || 1;
-    var c = visCenterHz() || (S.drawC || 0);
+    var c = frameHz() || visCenterHz() || (S.drawC || 0);
     var bw = (S.bw || spanHz) || 1;
     var fLo = 0.5 + (c - spanHz / 2 - (S.drawC || 0)) / bw;   /* frame-lhs as 0..1 */
     var fW  = spanHz / bw;
@@ -4376,9 +4532,10 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     try { S.wctx.imageSmoothingEnabled = (scale < 1); } catch (e) {}
     S.wctx.drawImage(S.hist, sx, 0, sw, H, 0, 0, W, H);
     S.wctx.save();
+    var wnx = dialNeedleX(W, spanHz);
     S.wctx.strokeStyle = CENTRE_COLOUR;
-    S.wctx.lineWidth = 1.4;
-    S.wctx.beginPath(); S.wctx.moveTo(W / 2, 0); S.wctx.lineTo(W / 2, H); S.wctx.stroke();
+    S.wctx.lineWidth = 2;
+    S.wctx.beginPath(); S.wctx.moveTo(Math.max(0, Math.min(W, wnx)), 0); S.wctx.lineTo(Math.max(0, Math.min(W, wnx)), H); S.wctx.stroke();
     S.wctx.restore();
     drawOverlay(W, H);
   }
@@ -4386,7 +4543,7 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
   /* The ruler labels and favourite markers only change when the span does, but they
      were redrawn every frame. Render them once into an offscreen canvas and blit. */
   function drawOverlay(W, H) {
-    var sig = W + "|" + H + "|" + Math.round(S.center || 0) + "|" + Math.round(visCenterHz() || 0) +
+    var sig = W + "|" + H + "|" + Math.round(frameHz() || 0) + "|" + Math.round(visCenterHz() || 0) +
               "|" + Math.round(S.bw || 0) +
               "|" + (S.zoom || 1) + "|" + (S.favs ? S.favs.length : 0) + "|" + Math.round(S.tuneAt * 100 || 0);
     if (!S.ovCv || S.ovSig !== sig) {
@@ -4560,10 +4717,11 @@ function drawSmeter() {
       var wmin = localStorage.getItem("sdr_wfmin"), wmax = localStorage.getItem("sdr_wfmax");
       if (wmin !== null) S.wfMin = +wmin;
       if (wmax !== null) S.wfMax = +wmax;
-      /* Session only. Restoring a stored manual level range meant the receiver's own
-     levels were ignored for ever, so any band with different signal levels showed a
-     flat trace and a black waterfall while the audio was perfectly fine. */
-  S.wfUser = false;
+      /* Once you set the waterfall window it is restored here AND applied on every
+         receiver (see cfgApply). The safety auto-fit in queueFft() still re-fits any
+         band whose real levels fall entirely outside the window, so a locked range
+         never leaves a band looking dead. */
+  S.wfUser = localStorage.getItem("sdr_wfuser") === "1";
     } catch (e) {}
 
     /* sync the decoder window to the restored mode: voice modes hide it,
