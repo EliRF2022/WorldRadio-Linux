@@ -31,9 +31,13 @@
   #gl{position:fixed;inset:0;display:block;touch-action:none;width:100%;height:100%}
 
   /* ---------- top overlay ---------- */
-  #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--safe-t) + 10px) 12px 0;
+  /* solid, opaque bar: the old gradient faded to transparent so the map showed
+     through the chips/search and made them hard to read */
+  #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--safe-t) + 10px) 12px 8px;
     z-index:20;pointer-events:none;
-    background:linear-gradient(rgba(5,7,13,.94),rgba(5,7,13,.66) 68%,rgba(5,7,13,0))}
+    background:#05070d;
+    border-bottom:1px solid var(--line);
+    box-shadow:0 6px 18px -12px #000}
   #top>*{pointer-events:auto}
   /* news/weather views hide everything except the view tabs */
   /* .cats is the genre row and it lives in #top too - leaving it out of this
@@ -479,19 +483,105 @@
     letter-spacing:.08em;text-transform:uppercase}
   .row-label small{text-transform:none;letter-spacing:0}
   .list{flex:1;overflow-y:auto;padding:0 12px calc(var(--safe-b) + 90px)}
-  .art{padding:13px 14px;border-bottom:1px solid rgba(255,255,255,.06)}
-  .art:active{background:rgba(255,255,255,.04)}
-  .art b{display:block;font-size:14.5px;font-weight:700;line-height:1.35}
+  /* news = picture CARDS instead of a wall of plain headlines. Each story shows a
+     thumbnail (when the feed has one), a source chip, the headline, a teaser line
+     and a save star. The first story is a big "hero" card. */
+  .art{display:flex;gap:11px;align-items:flex-start;padding:11px;margin:8px 0;
+    border-radius:13px;background:var(--panel);border:1px solid var(--line);
+    cursor:pointer;overflow:hidden}
+  .art:active{background:rgba(255,255,255,.05);transform:scale(.996)}
+  .art .thumb{flex:0 0 92px;width:92px;height:72px;border-radius:9px;overflow:hidden;
+    background:linear-gradient(135deg,#16202e,#0d141d);display:flex;align-items:center;
+    justify-content:center;font-size:22px;color:#3a4b60}
+  .art .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .art .body{flex:1;min-width:0}
+  .art b{display:block;font-size:14px;font-weight:700;line-height:1.32;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .art .ex{color:var(--dim);font-size:11.5px;line-height:1.4;margin-top:4px;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .art .meta{display:flex;align-items:center;gap:7px;margin-top:6px;
     color:var(--dim);font-size:11px}
+  .art .star{margin-left:auto;border:0;background:none;color:#5a6b7a;font-size:17px;
+    line-height:1;padding:0 2px;cursor:pointer}
+  .art .star.on{color:#ffc700}
+  /* hero (first story) - full-width picture on top */
+  .art.hero{flex-direction:column;gap:0;padding:0}
+  .art.hero .thumb{width:100%;flex:0 0 auto;height:170px;border-radius:13px 13px 0 0}
+  .art.hero .thumb img{object-fit:cover}
+  .art.hero .body{padding:11px 12px 12px}
+  .art.hero b{font-size:16.5px;-webkit-line-clamp:3}
+  .art.hero .thumb span{font-size:44px}
   .src{flex:0 0 auto;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;
     letter-spacing:.04em;background:rgba(53,224,255,.14);color:#8fd8ea}
+  /* ---------- local news (follow a city) ---------- */
+  .nlocal{display:flex;gap:8px;padding:0 12px 8px;align-items:center;position:relative}
+  .nlocal input{flex:1;min-width:0;padding:9px 12px;border-radius:11px;background:var(--panel);
+    border:1px solid var(--line);color:var(--txt);font-size:13px;outline:none}
+  .nlocal input:focus{border-color:rgba(53,224,255,.55)}
+  .nlocal .mini{flex:0 0 auto;padding:9px 12px;font-size:12px}
+  /* suggestions hang under the input, like the weather city search */
+  .nlocal .places{left:12px;right:12px;top:46px;z-index:40}
+  /* the app's only universal hide rule is `.panel.hide`, so any other element
+     needs its own - otherwise the ☰ box would always be on screen */
+  #newsMoreBox.hide{display:none!important}
+  #newsMoreBox{padding-top:2px;border-top:1px solid var(--line);margin-top:2px}
+  /* Following lots of places used to overflow off the bottom of the panel: the
+     rows scrolled SIDEWAYS with a mask, so the newest chips were invisible past
+     the right edge. Inside the ☰ box they now WRAP and each block scrolls down,
+     so every place you follow stays reachable no matter how many you add. */
+  #newsMoreBox .cats{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;
+    -webkit-mask-image:none;mask-image:none;
+    scrollbar-width:thin;scrollbar-color:rgba(53,224,255,.45) transparent;
+    overscroll-behavior:contain}
+  #newsPlaces{max-height:172px}
+  #newsCountries{max-height:190px}
+  #newsMoreBox .cats::-webkit-scrollbar{width:6px;height:6px;display:block}
+  #newsMoreBox .cats::-webkit-scrollbar-thumb{background:rgba(53,224,255,.45);border-radius:3px}
+  #newsMoreBox .cat{flex:0 0 auto}
+  /* ---------- GPS position dot on the map ---------- */
+  .gps-wrap{position:relative;width:22px;height:22px}
+  .gps-dot{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;
+    border-radius:50%;background:#2d8cf0;border:2px solid #fff;
+    box-shadow:0 0 8px rgba(45,140,240,.9)}
+  .gps-ring{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;
+    border-radius:50%;background:rgba(45,140,240,.45);animation:gpsPulse 2s ease-out infinite}
+  @keyframes gpsPulse{
+    0%{transform:scale(1);opacity:.75}
+    70%{transform:scale(3.4);opacity:0}
+    100%{transform:scale(3.4);opacity:0}
+  }
+  #mapLocateBtn{position:absolute;right:12px;bottom:calc(96px + var(--safe-b));z-index:620;
+    display:none;align-items:center;gap:5px;padding:9px 13px;border-radius:12px;
+    background:rgba(8,14,24,.94);border:1px solid var(--line);color:var(--txt);
+    font:700 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer}
+  #mapLocateBtn.on{display:inline-flex}
+  #mapLocateBtn:active{transform:scale(.95)}
+  .cat.place{background:rgba(53,224,255,.10);border-color:rgba(53,224,255,.40)}
+  .cat.place.on{background:rgba(53,224,255,.22);border-color:var(--cyan);color:#fff}
+  .cat.place .px{margin-left:6px;color:var(--dim);font-weight:800}
+  .cat.place .px:hover{color:#e64545}
+  /* ---------- markets strip on the news page ---------- */
+  .mkts{display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .mkts::-webkit-scrollbar{display:none}
+  .mkt{flex:0 0 auto;min-width:104px;padding:8px 11px;border-radius:11px;
+    background:var(--panel);border:1px solid var(--line)}
+  .mkt .mn{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}
+  .mkt .mp{font-size:14px;font-weight:800;color:var(--txt);margin-top:2px;white-space:nowrap}
+  .mkt .mc{font-size:11px;font-weight:700;margin-top:1px;white-space:nowrap}
+  .mkt.up .mc{color:#2ecc71}
+  .mkt.down .mc{color:#e64545}
+  .mkt.flat .mc{color:var(--dim)}
   .ago{margin-left:auto}
   .empty{padding:34px 20px;text-align:center;color:var(--dim);font-size:13px;line-height:1.6}
 
   /* ---------- weather ---------- */
   .wx-map-tab.hide, #wxCurrentTab.hide { display: none; }
-  #wxCurrentTab, .wx-map-tab { margin-top: 20px; }
+  /* no top gap - the owner wants the temperature/wind/zone block pulled up to the
+     very top of the page instead of floating below empty space */
+  #wxCurrentTab, .wx-map-tab { margin-top: 0; }
   .wx-tabs{display:flex;gap:6px;margin:8px 0;overflow-x:auto;padding-bottom:4px;position:relative;z-index:10;background:#0a0f18;padding-top:4px;flex-shrink:0;}
   .wx-tab{flex:0 0 auto;padding:8px 14px;border-radius:8px;background:var(--panel);color:var(--txt);border:1px solid var(--border);font-size:13px;cursor:pointer;white-space:nowrap;font-weight:600}
   .wx-tab.on{background:var(--cyan);color:#000;border-color:var(--cyan)}
@@ -530,14 +620,23 @@
     border-top:1px solid rgba(255,255,255,.07);color:var(--dim);font-size:11.5px}
   .wx-grid b{display:block;color:var(--txt);font-size:13px;margin-top:2px}
   .wx-name{padding:0 14px 9px;font-size:15px;font-weight:800}
-  #wxCurrentTab{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-  .wx-daily{flex:1;min-height:0;overflow-y:auto;padding:0 12px calc(var(--safe-b) + 90px)}
-  .day{display:flex;align-items:center;gap:11px;padding:11px 14px;
-    border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}
-  .day .dn{flex:0 0 46px;font-weight:700}
-  .day .di{font-size:18px}
-  .day .dt{margin-left:auto;color:var(--dim);font-size:12px}
-  .day .dp{color:var(--dim);font-size:11px;min-width:46px;text-align:right}
+  #wxCurrentTab{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
+    padding-bottom:calc(var(--safe-b) + 90px)}
+  /* forecast = a strip of horizontally scrolling DAY CARDS. The owner's phone only
+     showed ~2 days of the old vertical list and the top of the screen was wasted;
+     cards fit many more days on a narrow screen and read far better. */
+  .wx-daily{flex:0 0 auto;display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;
+    padding:2px 12px 8px;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+  .wx-daily::-webkit-scrollbar{height:6px}
+  .day{flex:0 0 auto;width:94px;display:flex;flex-direction:column;align-items:center;
+    gap:2px;padding:9px 6px;border-radius:12px;background:var(--panel);
+    border:1px solid var(--line);font-size:12px;text-align:center;scroll-snap-align:start}
+  .day .dn{font-weight:700;font-size:12px;color:var(--txt);white-space:nowrap}
+  .day .di{font-size:20px;line-height:1.15}
+  .day .dc{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;max-width:100%}
+  .day .dt{margin-left:0;color:var(--dim);font-size:12px;white-space:nowrap}
+  .day .dp{color:var(--dim);font-size:10px;min-width:0;text-align:center;white-space:nowrap}
   .wx-fail{margin:16px;padding:16px;border-radius:14px;background:rgba(218,54,51,.1);
     border:1px solid rgba(218,54,51,.4);color:#f0b6b3;font-size:13px;line-height:1.5}
 
@@ -642,7 +741,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1353</span>
+        <span id="ldBuild" class="ld-ver">v2.1367</span>
       </div>
     </div>
 
@@ -906,6 +1005,12 @@
     <span id="fsCount" class="fs-sub"></span>
     <button id="fsClose" class="fs-x" aria-label="Close">✕</button>
   </div>
+  <!-- location lives here now: the floating button on the map was in the way of
+       the map itself -->
+  <button id="fsLocate" type="button" style="display:flex;align-items:center;justify-content:center;gap:6px;
+    width:calc(100% - 28px);margin:2px 14px 10px;padding:11px 12px;border-radius:12px;
+    background:rgba(53,224,255,.12);border:1px solid rgba(53,224,255,.45);color:var(--txt);
+    font-weight:800;font-size:13px;cursor:pointer">📍 Go to my location</button>
   <div class="fs-lbl">Band</div>
   <span class="seg" role="group" aria-label="band">
     <button id="bandAll" class="segbtn on" title="all stations">All</button><button id="bandAm" class="segbtn" title="AM band only">AM</button><button id="bandFm" class="segbtn" title="FM / internet">FM</button>
@@ -1131,12 +1236,26 @@
   <div class="panel-head">
     <span class="ph-title">📰 Breaking News</span>
     <span id="newsCount" class="ph-sub"></span>
+    <button id="newsMore" class="mini" title="Local news &amp; countries" style="margin-left:auto">☰</button>
     <button id="newsRefresh" class="mini" title="refresh">↻</button>
   </div>
   <div id="newsCats" class="cats"></div>
-  <div class="row-label">Countries you're interested in
-    <small>(tap to toggle · none selected = everything)</small></div>
-  <div id="newsCountries" class="cats"></div>
+  <div id="marketsStrip" class="mkts"></div>
+  <!-- stories come FIRST: the header used to fill the screen and pushed the
+       picture cards off the bottom. Local-news search + country filters now live
+       behind the ☰ button in the title bar. -->
+  <div id="newsMoreBox" class="hide">
+    <div class="row-label">Local news <small>(follow any city, town or state)</small></div>
+    <div class="nlocal">
+      <input id="newsPlaceQ" placeholder="Add a city or town… e.g. Hartsville SC" autocomplete="off" autocorrect="off"/>
+      <button id="newsPlaceAdd" class="mini">＋ Add</button>
+      <div id="newsPlaceList" class="places hide"></div>
+    </div>
+    <div id="newsPlaces" class="cats"></div>
+    <div class="row-label">Countries you're interested in
+      <small>(tap to toggle · none selected = everything)</small></div>
+    <div id="newsCountries" class="cats"></div>
+  </div>
   <div id="newsList" class="list"></div>
 </div>
 
@@ -1159,7 +1278,7 @@
     <button class="wx-tab" data-tab="clouds">Clouds</button>
     <button class="wx-tab" data-tab="hurricane">Hurricanes</button>
   </div>
-  <div id="wxCurrentTab" style="margin-top:20px;">
+  <div id="wxCurrentTab">
     <div class="wx-loc">
       <input id="wxQ" placeholder="Search a city…" autocomplete="off" autocorrect="off"/>
       <div id="wxPlaces" class="places hide"></div>
@@ -1317,6 +1436,34 @@
     txt(url).then(cb).catch(function () { cb(fallback); });
   }
 
+  /* The packaged WorldRadio.exe serves this page from its OWN built-in server on
+     port 8770, and that server's /api/news is older: it returns headlines with no
+     pictures and has no /api/markets at all - which is why the PC version showed
+     empty newspaper placeholders and no stocks while the phone had both. The
+     companion python server (fallback-python, port 8771) has the current
+     implementation, so read news + markets from it first and keep the exe's
+     endpoints only as a fallback. */
+  var FRESH_API = 'http://127.0.0.1:8771';
+  function fresh(path, cb, fallback) {
+    /* A real payload from the companion server ALWAYS wins, even if it arrives
+       after the fallback fired. The old version latched the fallback permanently,
+       so a slow first build (thumbnail lookups) left the PC stuck on
+       "No news loaded yet" while the phone was fine. */
+    var gave = false;
+    function fb() { if (!gave) { gave = true; call(path, cb, fallback); } }
+    var to = setTimeout(fb, 20000);
+    fetch(FRESH_API + path, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (t) {
+      clearTimeout(to);
+      if (t && t.length > 4) cb(t); else fb();
+    }).catch(function () {
+      clearTimeout(to);
+      fb();                            /* sidecar not running - use the app's own */
+    });
+  }
+
   /* MERGE, never replace: on Android window.Bridge is the native interface
      injected by addJavascriptInterface(). Assigning a fresh object wiped
      its methods (fetchSdr / fetchAir / fetchPsk), which is why aircraft
@@ -1381,7 +1528,18 @@
            function (d) { window.onTile(key, d || null); }, null);
     },
     fetchNews: function () {
-      call('/api/news', function (t) { window.onNews(t); }, '[]');
+      fresh('/api/news', function (t) { window.onNews(t); }, '[]');
+    },
+    /* markets strip on the news page - the packaged exe has no such endpoint, so
+       this reads the companion server; if it is not running the strip stays empty
+       rather than breaking the page. */
+    fetchMarkets: function () {
+      fresh('/api/markets', function (t) { window.onMarkets(t); }, '[]');
+    },
+    /* local news for a followed city/town - same companion server */
+    fetchLocalNews: function (place) {
+      fresh('/api/localnews?q=' + encodeURIComponent(place),
+            function (t) { window.onLocalNews(t); }, '[]');
     },
     fetchWeather: function (la, lo) {
       call('/api/weather?lat=' + la + '&lon=' + lo,
@@ -1873,16 +2031,36 @@ function initMap(){
   map.on('click', mapPick);
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution(MAP_ATTR);
-  /* North America by default. Centring on [25,10] (the Sahara) at z3 pushed
-     the aircraft radius to 2000 nm - a huge request that timed out and left
-     the map with no aircraft at all. */
-  map.setView([39.5, -96], 4);
+  /* Restore the LAST place being looked at. Leaflet keeps its centre while the
+     view is switched inside one page load, but choosing a receiver / pressing
+     back in the Android shell reloads the page, which used to snap the map back
+     to the North America default and lose your spot. Saved on every moveend. */
+  var savedView = null;
+  try { savedView = JSON.parse(localStorage.getItem('wr_map_view') || 'null'); } catch (e) {}
+  if (savedView && isFinite(savedView.lat) && isFinite(savedView.lng)) {
+    map.setView([savedView.lat, savedView.lng], isFinite(savedView.z) ? savedView.z : 4);
+  } else {
+    /* North America by default. Centring on [25,10] (the Sahara) at z3 pushed
+       the aircraft radius to 2000 nm - a huge request that timed out and left
+       the map with no aircraft at all. */
+    map.setView([39.5, -96], 4);
+  }
+  map.on('moveend', function () {
+    try {
+      var c = map.getCenter();
+      localStorage.setItem('wr_map_view', JSON.stringify({
+        lat: c.lat, lng: c.lng, z: map.getZoom()
+      }));
+    } catch (e) {}
+  });
   /* Panning somewhere new must refresh the aircraft. Rate-limited: adsb.lol
      allows 500 requests/day, so only refetch after a real move and not more
      than once every 45 s. */
   buildMapMarkers();
   mapReady = true;
   positionMapControls();
+  /* GPS dot + "My location" button */
+  try { buildLocateBtn(); gpsStart(); gpsDraw(); } catch (e) {}
   /* the WebView can still be laying the container out - rebuild once it settles */
   if (window.requestAnimationFrame) requestAnimationFrame(() => refreshMapDots(true));
   setTimeout(() => refreshMapDots(true), 150);
@@ -1915,6 +2093,72 @@ function positionMapControls(){
   document.querySelectorAll('#mapView .leaflet-top').forEach(el => {
     el.style.marginTop = (h + 8) + 'px';
   });
+}
+
+/* ============================================================== GPS position
+   A blue pulsing dot on the map showing where the device is, plus a small
+   "My location" button that jumps straight there. Works on the phone (WebView
+   geolocation, permission already declared) and on the PC build. */
+var gpsWatch = null, gpsPos = null, gpsMarker = null;
+
+function gpsStart(){
+  if (!navigator.geolocation || gpsWatch !== null) return;
+  try {
+    gpsWatch = navigator.geolocation.watchPosition(function (p) {
+      gpsPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
+      gpsDraw();
+      var b = $('mapLocateBtn');
+      if (b) b.classList.add('on');
+    }, function () { /* denied/unavailable - the button stays hidden */ },
+       { enableHighAccuracy: true, maximumAge: 15000, timeout: 25000 });
+  } catch (e) {}
+}
+
+function gpsDraw(){
+  if (!mapReady || !gpsPos || !map) return;
+  if (!gpsMarker) {
+    gpsMarker = L.marker([gpsPos.lat, gpsPos.lon], {
+      icon: L.divIcon({
+        className: 'gps-wrap',
+        html: '<span class="gps-ring"></span><span class="gps-dot"></span>',
+        iconSize: [22, 22], iconAnchor: [11, 11]
+      }),
+      interactive: false, keyboard: false, zIndexOffset: 1000
+    }).addTo(map);
+  } else {
+    gpsMarker.setLatLng([gpsPos.lat, gpsPos.lon]);
+  }
+}
+
+/* the small button: jump to (or re-find) the GPS position */
+function gpsGo(){
+  if (!gpsPos){
+    gpsStart();
+    if (typeof toast === 'function') toast('Finding your location…');
+    var tries = 0;
+    var iv = setInterval(function () {
+      if (gpsPos || ++tries > 12) { clearInterval(iv); if (gpsPos) gpsGo(); }
+    }, 1000);
+    return;
+  }
+  if (mapMode && mapReady && map) {
+    map.setView([gpsPos.lat, gpsPos.lon], Math.max(map.getZoom(), 11), { animate: true });
+  } else if (typeof orbitTo === 'function') {
+    orbitTo(gpsPos.lat, gpsPos.lon);
+  }
+}
+
+function buildLocateBtn(){
+  /* The floating "My location" pill on the map was removed - it sat on top of the
+     map and got in the way. The action now lives in the ⚙️ settings sheet
+     (#fsLocate). The blue GPS dot itself is unaffected. */
+}
+
+/* jump to the GPS position from the settings sheet */
+function locateFromSettings(){
+  try { closeFilters(); } catch (e) {}
+  try { setView('map'); } catch (e) {}
+  setTimeout(function(){ try { gpsGo(); } catch (e) {} }, 350);
 }
 
 /* ---- map marker glyphs ------------------------------------------------------
@@ -2591,7 +2835,8 @@ const NEWS_CATS = [
   {k:'tech',     n:'💻 Tech',     kw:['ai ','a.i.','chip','tech','cyber','apple','google','tesla','software','data breach','robot','antitrust','openai','nvidia']},
   {k:'china',    n:'🇨🇳 China',   kw:['china','chinese','beijing','xi jinping','shenzhen','hong kong','taiwan','ccp','byd']},
   {k:'ham',      n:'📡 Ham Radio', kw:['ham radio','ham ','amateur radio','amateur ','arrl','fcc','gmrs','repeater','pirate','cb radio','dx ','qrp','callsign','fcc enforcement','unlicensed']},
-  {k:'world',    n:'🌍 World',    kw:[]}
+  {k:'world',    n:'🌍 World',    kw:[]},
+  {k:'saved',    n:'★ Saved',     kw:[]}
 ];
 /* The country picker: an article matches when its headline mentions any alias.
    Selecting none means "show everything". */
@@ -2647,6 +2892,11 @@ function countriesIn(t){
 }
 function relTime(ms){
   if (!ms) return '';
+  /* Normalise seconds -> milliseconds. Feeds/hosts disagree on the unit (the
+     Android fetcher used to send seconds), and a seconds value diff'd against
+     Date.now() in ms reads as ~20,000 days ago. Anything below 1e11 cannot be a
+     real millisecond timestamp (1e11 ms = 1973), so treat it as seconds. */
+  if (ms < 1e11) ms = ms * 1000;
   const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
   if (m < 1) return 'just now';
   if (m < 60) return m + 'm ago';
@@ -2670,7 +2920,12 @@ function renderCats(){
   el.innerHTML = NEWS_CATS.map(c =>
     `<div class="cat${c.k === newsCat ? ' on' : ''}" data-cat="${c.k}">${c.n}</div>`).join('');
   [...el.querySelectorAll('.cat')].forEach(d =>
-    d.onclick = () => { newsCat = d.dataset.cat; renderCats(); renderNews(); });
+    d.onclick = () => {
+      newsCat = d.dataset.cat;
+      /* picking a category means "back to the main feed" */
+      if (newsPlace){ newsPlace = null; localItems = []; renderPlaces(); }
+      renderCats(); renderNews();
+    });
   const ce = $('newsCountries');
   ce.innerHTML = NEWS_COUNTRIES.map(c =>
     `<div class="cat cnt${newsCountries.has(c.n) ? ' on' : ''}" data-c="${esc(c.n)}">${esc(c.n)}</div>`).join('');
@@ -2682,42 +2937,288 @@ function renderCats(){
     });
 }
 
+/* ------------------------------------------------------- saved stories
+   A story you want to keep goes into localStorage (key wr_news_saved) as the
+   whole object, so it survives feed refreshes and can be reopened later from the
+   ★ Saved tab. Device-local, no account. */
+const NEWS_SAVE_KEY = 'wr_news_saved';
+function newsSavedList(){
+  try { const a = JSON.parse(localStorage.getItem(NEWS_SAVE_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function newsSavedSet(list){
+  try { localStorage.setItem(NEWS_SAVE_KEY, JSON.stringify(list.slice(0, 200))); } catch (e) {}
+}
+function newsIsSaved(u){
+  return newsSavedList().some(s => s.u === u);
+}
+function newsToggleSave(it){
+  let list = newsSavedList();
+  if (list.some(s => s.u === it.u)) list = list.filter(s => s.u !== it.u);
+  else list.unshift({ s: it.s, t: it.t, u: it.u, d: it.d, i: it.i || '', x: it.x || '',
+                      cat: it.cat, countries: it.countries || [], savedAt: Date.now() });
+  newsSavedSet(list);
+  renderNews();
+}
+
+/* ---------------------------------------------------------- local news
+   Follow any city/town/state. Saved places live in localStorage
+   (wr_news_places) so they come back after a restart; tapping one switches the
+   list to that place's own feed (Bing News RSS via the native/host fetcher).
+   Device-local, no account. */
+const NEWS_PLACES_KEY = 'wr_news_places';
+let newsPlace = null;          /* the place being followed, or null for the main feed */
+let localItems = [];
+
+function placesLoad(){
+  try { const a = JSON.parse(localStorage.getItem(NEWS_PLACES_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function placesSave(l){
+  try { localStorage.setItem(NEWS_PLACES_KEY, JSON.stringify(l.slice(0, 15))); } catch (e) {}
+}
+function renderPlaces(){
+  const box = $('newsPlaces');
+  if (!box) return;
+  const l = placesLoad();
+  const allChip = `<div class="cat place${newsPlace ? '' : ' on'}" data-place="">📰 All news</div>`;
+  box.innerHTML = allChip + l.map(p =>
+    `<div class="cat place${newsPlace === p ? ' on' : ''}" data-place="${esc(p)}">📍 ${esc(p)}` +
+    `<span class="px" data-px="${esc(p)}" title="stop following">✕</span></div>`).join('');
+  [...box.querySelectorAll('.cat')].forEach(d => {
+    d.onclick = (ev) => {
+      const x = ev.target && ev.target.closest && ev.target.closest('.px');
+      if (x){ ev.stopPropagation(); removePlace(x.getAttribute('data-px')); return; }
+      selectPlace(d.getAttribute('data-place') || null);
+    };
+  });
+}
+/* city SUGGESTIONS for the local-news box - same geocoder the weather search
+   uses (Photon first: keyless and CORS-open), so you can pick from a list and a
+   slightly misspelled place still resolves instead of silently finding nothing. */
+let newsSuggestT = null;
+function newsPlaceSuggest(){
+  const inp = $('newsPlaceQ'), box = $('newsPlaceList');
+  if (!inp || !box) return;
+  const v = (inp.value || '').trim();
+  if (v.length < 2){ box.classList.add('hide'); return; }
+  clearTimeout(newsSuggestT);
+  newsSuggestT = setTimeout(function(){
+    fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=8',
+          { cache: 'no-store' })
+      .then(r => r.text())
+      .then(txt => newsPlaceRender(photonToPlaces(txt)))
+      .catch(() => { try { box.classList.add('hide'); } catch (e) {} });
+  }, 400);
+}
+function newsPlaceRender(json){
+  const box = $('newsPlaceList');
+  if (!box) return;
+  let rows = [];
+  try { rows = (JSON.parse(json) || {}).results || []; } catch (e) { rows = []; }
+  const seen = {}, out = [];
+  rows.forEach(function (p) {
+    if (!p || !p.name) return;
+    const label = [p.name, p.admin1, p.country].filter(Boolean).join(', ');
+    if (label && !seen[label]) { seen[label] = 1; out.push(label); }
+  });
+  if (!out.length){ box.classList.add('hide'); return; }
+  box.innerHTML = out.slice(0, 8).map(function (l) {
+    return '<div class="place" data-p="' + esc(l) + '">' + esc(l) + '</div>';
+  }).join('');
+  box.classList.remove('hide');
+  [...box.querySelectorAll('.place')].forEach(function (d) {
+    d.onclick = function () {
+      const inp = $('newsPlaceQ');
+      if (inp) inp.value = d.getAttribute('data-p');
+      box.classList.add('hide');
+      addPlace();                       /* picking a suggestion follows it at once */
+    };
+  });
+}
+/* tapping anywhere else closes the suggestion list */
+document.addEventListener('pointerdown', function (e) {
+  const box = $('newsPlaceList');
+  if (!box || box.classList.contains('hide')) return;
+  if (box.contains(e.target)) return;
+  if (e.target && e.target.id === 'newsPlaceQ') return;
+  box.classList.add('hide');
+}, true);
+
+function addPlace(){
+  const inp = $('newsPlaceQ');
+  if (!inp) return;
+  const name = (inp.value || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 2){ toast('Type a city, town or state first'); return; }
+  const l = placesLoad();
+  const dup = l.find(p => p.toLowerCase() === name.toLowerCase());
+  if (!dup){ l.unshift(name); placesSave(l); }
+  inp.value = '';
+  renderPlaces();
+  selectPlace(dup || name);      /* follow it straight away */
+}
+function removePlace(name){
+  placesSave(placesLoad().filter(p => p !== name));
+  if (newsPlace === name){ newsPlace = null; localItems = []; }
+  renderPlaces(); renderNews();
+}
+/* Bing treats a long comma-list as a restrictive phrase, so "Hartsville, South
+   Carolina, United States" found far less than "Hartsville South Carolina".
+   Keep the readable label on the chip but send a plain word query. */
+function placeQuery(s){
+  return String(s || '').replace(/,/g, ' ')
+    .replace(/\bunited states\b/gi, ' ').replace(/\busa\b/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function selectPlace(name){
+  newsPlace = name || null;
+  renderPlaces();
+  if (!newsPlace){ localItems = []; renderNews(); return; }
+  localItems = [];
+  const q = placeQuery(newsPlace) || newsPlace;
+  const list = $('newsList');
+  if (list) list.innerHTML = '<div class="empty">Loading local news for ' + esc(newsPlace) + '…</div>';
+  if (typeof Bridge !== 'undefined' && Bridge.fetchLocalNews) Bridge.fetchLocalNews(q);
+  else {
+    fetch('http://127.0.0.1:8771/api/localnews?q=' + encodeURIComponent(q), { cache: 'no-store' })
+      .then(r => r.text()).then(t => window.onLocalNews(t))
+      .catch(() => window.onLocalNews('[]'));
+  }
+}
+window.onLocalNews = function(json){
+  let rows = [];
+  try { rows = JSON.parse(json) || []; } catch (e) { rows = []; }
+  localItems = rows.filter(r => r.t && r.u).map(r => ({
+    s: r.s || 'Local', t: r.t, u: r.u, d: r.d || 0,
+    i: r.i || '', x: r.x || '',
+    cat: classifyNews(r.t), countries: countriesIn(r.t)
+  }));
+  localItems.sort((a, b) => (b.d || 0) - (a.d || 0));
+  renderNews();
+};
+
 function renderNews(){
   const list = $('newsList');
-  $('newsCount').textContent = newsItems.length ? newsItems.length + ' stories' : '';
-  if (!newsItems.length){
-    list.innerHTML = '<div class="empty">No news loaded yet.<br>Tap ↻ to pull the latest headlines.</div>';
+  const localMode = !!newsPlace;
+  const savedOnly = !localMode && newsCat === 'saved';
+  const saved = newsSavedList();
+  const pool = localMode ? localItems : (savedOnly ? saved : newsItems);
+  $('newsCount').textContent = localMode
+    ? (localItems.length ? localItems.length + ' local · ' + newsPlace : '')
+    : (savedOnly
+        ? (saved.length ? saved.length + ' saved' : '')
+        : (newsItems.length ? newsItems.length + ' stories' : ''));
+  if (!pool.length){
+    list.innerHTML = localMode
+      ? '<div class="empty">No local stories for <b>' + esc(newsPlace) + '</b> right now.<br>' +
+        'Try adding the state or country too (e.g. “Hartsville SC”), or pick another place above.</div>'
+      : (savedOnly
+          ? '<div class="empty">No saved stories yet.<br>Tap the ☆ on any story to keep it here.</div>'
+          : '<div class="empty">No news loaded yet.<br>Tap ↻ to pull the latest headlines.</div>');
     return;
   }
-  const shown = newsItems.filter(it =>
-    (newsCat === 'all' || it.cat === newsCat) &&
-    (newsCountries.size === 0 || it.countries.some(c => newsCountries.has(c)))
-  );
+  let shown = localMode ? localItems.slice()
+    : (savedOnly ? saved : newsItems.filter(it =>
+        (newsCat === 'all' || it.cat === newsCat) &&
+        (newsCountries.size === 0 || (it.countries || []).some(c => newsCountries.has(c)))
+      ));
   if (!shown.length){
     list.innerHTML = '<div class="empty">Nothing here for that category and those countries.<br>Pick another category, or add a country above.</div>';
     return;
   }
-  list.innerHTML = shown.slice(0, 150).map(it =>
-    `<div class="art" data-u="${esc(it.u)}">
-       <b>${esc(it.t)}</b>
-       <div class="meta"><span class="src">${esc(it.s)}</span>
-         <span>${esc(catName(it.cat))}</span>
-         <span class="ago">${relTime(it.d)}</span></div>
-     </div>`).join('');
+  shown = shown.slice(0, 150);
+  /* the big hero card should be a story that actually HAS a picture (Breitbart's
+     feed carries none, so blindly using item 0 could leave the hero empty). If no
+     story in the filter has an image, fall back to using the first one. */
+  const heroIdx = shown.findIndex(it => it.i);
+  list.innerHTML = shown.map((it, i) => {
+    const on = newsIsSaved(it.u);
+    const hero = !savedOnly && i === (heroIdx >= 0 ? heroIdx : 0);
+    const img = it.i
+      ? `<img src="${esc(it.i)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+              onerror="this.parentNode.innerHTML='📰'">`
+      : '📰';
+    return `<div class="art${hero ? ' hero' : ''}" data-u="${esc(it.u)}" data-i="${i}">
+        <div class="thumb"><span>${img}</span></div>
+        <div class="body">
+          <b>${esc(it.t)}</b>
+          ${it.x ? `<div class="ex">${esc(it.x)}</div>` : ''}
+          <div class="meta">
+            <span class="src">${esc(it.s)}</span>
+            <span>${esc(catName(it.cat))}</span>
+            <span class="ago">${relTime(it.d)}</span>
+            <button class="star${on ? ' on' : ''}" data-star="${i}"
+                    title="${on ? 'Remove from saved' : 'Save this story'}">${on ? '★' : '☆'}</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
   [...list.querySelectorAll('.art')].forEach(el =>
-    el.onclick = () => openArticle(el.dataset.u));
+    el.onclick = (ev) => {
+      const st = ev.target.closest && ev.target.closest('.star');
+      if (st){ ev.stopPropagation(); newsToggleSave(shown[+st.getAttribute('data-star')]); return; }
+      openArticle(el.dataset.u);
+    });
 }
 
 function loadNews(){
   if (typeof Bridge !== 'undefined' && Bridge.fetchNews) Bridge.fetchNews();
   else $('newsList').innerHTML = '<div class="empty">News needs the Android app.</div>';
+  loadMarkets();
 }
+
+/* ------------------------------------------------ markets strip (news page)
+   Indices / commodities / crypto, one row of cards you can swipe. Same
+   Bridge-vs-host split as news: the Android app fetches it natively, the PC build
+   hits /api/markets on its local host. */
+let mktsAt = 0;
+function loadMarkets(){
+  if (Date.now() - mktsAt < 45000) return;      /* 45s throttle */
+  mktsAt = Date.now();
+  try {
+    if (typeof Bridge !== 'undefined' && Bridge.fetchMarkets){
+      Bridge.fetchMarkets();
+    } else if (typeof Bridge !== 'undefined' && Bridge.fetchQuotes) {
+      Bridge.fetchQuotes();
+    } else {
+      /* web/PC build: the local host serves it */
+      fetch('/api/markets', { cache: 'no-store' })
+        .then(r => r.text()).then(t => window.onMarkets(t))
+        .catch(() => {});
+    }
+  } catch (e) {}
+}
+function fmtQuote(v){
+  if (v === null || v === undefined || !isFinite(v)) return '—';
+  if (Math.abs(v) >= 1000) return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (Math.abs(v) >= 10) return v.toFixed(2);
+  return v.toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
+}
+window.onMarkets = function(json){
+  const box = $('marketsStrip');
+  if (!box) return;
+  let rows = [];
+  try { rows = JSON.parse(json) || []; } catch (e) { rows = []; }
+  if (!rows.length){ box.innerHTML = ''; return; }
+  box.innerHTML = rows.map(q => {
+    const c = (q.c === null || q.c === undefined || !isFinite(q.c)) ? null : q.c;
+    const cls = c === null ? 'flat' : (c > 0.005 ? 'up' : (c < -0.005 ? 'down' : 'flat'));
+    const arrow = c === null ? '' : (c > 0 ? '▲ ' : (c < 0 ? '▼ ' : ''));
+    const pct = c === null ? '—' : arrow + Math.abs(c).toFixed(2) + '%';
+    return `<div class="mkt ${cls}" title="${esc(q.sym || '')}">
+      <div class="mn">${esc(q.n || q.sym || '')}</div>
+      <div class="mp">${fmtQuote(q.p)}</div>
+      <div class="mc">${pct}</div>
+    </div>`;
+  }).join('');
+};
 
 window.onNews = function(json){
   try {
     const rows = JSON.parse(json) || [];
     newsItems = rows.filter(r => r.t && r.u).map(r => ({
       s: r.s || 'News', t: r.t, u: r.u, d: r.d || 0,
+      i: r.i || '', x: r.x || '',
       cat: classifyNews(r.t), countries: countriesIn(r.t)
     }));
     newsItems.sort((a, b) => (b.d || 0) - (a.d || 0));
@@ -2845,14 +3346,17 @@ function renderWeather(j){
       `<i class="wxread" style="left:${markPct.toFixed(1)}%">${esc(markTxt)}</i>` : ''}</span><span><b>${hi}${unitSym()}</b> 🔥</span>`;
 
   const times = d.time || [];
+  /* day CARDS in a horizontal strip (see .wx-daily/.day CSS) - swipe left/right
+     for the rest of the forecast instead of scrolling a tall vertical list that
+     only showed a couple of days on a phone. */
   $('wxDaily').innerHTML = times.map((t, i) => {
     const dt = new Date(t + 'T12:00:00');
     const cd = d.weather_code[i];
     const hiC = d.temperature_2m_max[i], loC = d.temperature_2m_min[i];
-    return `<div class="day">
+    return `<div class="day" title="${esc(WX_CODES[cd] || '')}">
       <span class="dn">${i === 0 ? 'Today' : WD[dt.getDay()]}</span>
       <span class="di">${WX_ICONS[cd] || '🌡️'}</span>
-      <span>${esc(WX_CODES[cd] || '')}</span>
+      <span class="dc">${esc(WX_CODES[cd] || '')}</span>
       <span class="dt"><b style="color:${tempColor(hiC)}">${fmtTemp(hiC)}</b> / <b style="color:${tempColor(loC)}">${fmtTemp(loC)}</b></span>
       <span class="dp">💧 ${(d.precipitation_sum[i] * 0.03937).toFixed(2)} in</span>
     </div>`;
@@ -3018,7 +3522,7 @@ function setView(v){
     $(id).classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1)));
   if (v === 'logs') { try { window.__wrLogFilter('all'); } catch (e) {} try { var lb=document.getElementById('logsBody'); if(lb) lb.scrollTop=lb.scrollHeight; } catch(e){} }
   if (v === 'sdr') { try { sdrPage.onShow(); } catch (e) {} }
-  if (v === 'map') { applyChips(); }
+  if (v === 'map') { applyChips(); try { gpsStart(); gpsDraw(); } catch (e) {} }
   if (v === 'atc' && !atcItems.length) requestAtc();
   if (v === 'tv' && window.tvShow) window.tvShow();
   if (v === 'webcam' && window.wcShow) window.wcShow();
@@ -3050,7 +3554,10 @@ function setView(v){
     if (selected) orbitTo(selected.lat, selected.lon);
   } else {
     updateCam();
-    if (v === 'news' && !newsItems.length) loadNews();
+    if (v === 'news'){
+      if (!newsItems.length) loadNews();
+      else loadMarkets();                 /* keep the market strip fresh on entry */
+    }
     if (v === 'wx'){ try { renderWxFavs(); } catch (e) {} if (!wxLoaded) loadWeather(); }
   }
 }
@@ -4842,7 +5349,9 @@ function filterCount(){
 function updateFilterCount(){
   const n = filterCount();
   const badge = $('cFilt');
-  if (badge) badge.textContent = n;
+  /* hide the badge entirely at zero - a stray "0" next to the ⚙️ just looked like
+     a bug (the owner asked what it was) */
+  if (badge) { badge.textContent = n; badge.style.display = n ? '' : 'none'; }
   const chip = $('chipFilters');
   if (chip) chip.classList.toggle('on', n > 0);
   const sub = $('fsCount');
@@ -5513,7 +6022,27 @@ $('atcQ').addEventListener('input', e => {
   atcQT = setTimeout(() => { atcFilter = e.target.value; renderAtc(); }, 160);
 });
 $('atcQ').addEventListener('keydown', e => { if (e.key === 'Enter') openAirport(atcShown()[0] ? atcItems.indexOf(atcShown()[0]) : -1); });
-$('newsRefresh').onclick = () => { loadNews(); toast('Fetching the latest headlines…'); };
+$('newsRefresh').onclick = () => { mktsAt = 0; if (newsPlace) selectPlace(newsPlace); else loadNews(); toast('Fetching the latest headlines…'); };
+/* ⚙️ sheet: "Go to my location" */
+(function () {
+  var b = $('fsLocate');
+  if (b) b.onclick = locateFromSettings;
+})();
+/* local-news place box: ＋ Add (or Enter) saves and follows the place */
+$('newsPlaceAdd').onclick = addPlace;
+$('newsPlaceQ').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addPlace(); } });
+$('newsPlaceQ').addEventListener('input', newsPlaceSuggest);
+/* ☰ in the news title bar: show/hide the local-news search + country filters so
+   the story cards get the whole screen by default */
+(function () {
+  var m = $('newsMore');
+  if (m) m.onclick = function () {
+    var box = $('newsMoreBox');
+    if (box) box.classList.toggle('hide');
+    m.classList.toggle('on', box && !box.classList.contains('hide'));
+  };
+})();
+try { renderPlaces(); } catch (e) {}
 $('wxConfig').onclick = () => {
   const row = $('wxConfigRow');
   row.style.display = row.style.display === 'none' ? 'flex' : 'none';

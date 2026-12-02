@@ -2692,11 +2692,17 @@
       if (list.style.display === "block") closeList(); else openList();
     };
     list.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); }, true);
-    /* and if a swipe happens at all - anywhere - the list gets out of the way, so a
-       drag can never travel through it and pick a band by accident */
+    /* Swipe-over-dismiss used to fire on ANY touch move with pointerType "touch",
+       so on Android the instant you moved a finger to SCROLL the list (to reach the
+       bands below the 180px cutoff) it closed underneath you - that is why the band
+       menu on a phone looked truncated around 17m and a tap never registered. Only
+       dismiss on a drag OUTSIDE the list; a gesture over the list itself scrolls/taps
+       normally. The button now lives in its own row above the canvas, so a spectrum
+       swipe can't wander into the list anyway. */
     wrap.addEventListener("pointermove", function (ev) {
       if (list.style.display !== "block") return;
-      if (ev.buttons !== 0 || ev.pointerType === "touch") closeList();
+      if (list.contains(ev.target) || btn.contains(ev.target)) return;
+      if (ev.buttons !== 0) closeList();
     }, true);
     /* a capture-phase document handler runs BEFORE the list's own handler, so without
        this test it closed the list on the very tap that was choosing a band */
