@@ -1984,38 +1984,58 @@
      id already carries "sdr|profile". We send the id verbatim. When the server
      omits center_freq, derive a dial centre from the band name so the display
      still moves the moment you pick it. */
+  /* Ham bands by nominal wavelength -> a dial frequency INSIDE the band.
+     The old code read the number in a label like "40m" as MEGAHERTZ, so picking
+     the 40 m profile put the dial on 40 MHz (a band that does not exist) instead
+     of 7.1 MHz. Metres are a wavelength, not a frequency: 40 m = 300/40 = 7.5 MHz.
+     An explicit frequency ("7.200 MHz", "7200 kHz") is now used as typed instead
+     of being snapped to the band edge. */
+  var M_BAND = {
+    160: 1900000, 80: 3700000, 60: 5357000, 40: 7100000, 30: 10125000,
+    20: 14100000, 17: 18100000, 15: 21100000, 12: 24950000, 10: 28400000,
+    6: 50125000, 2: 144200000, 1.25: 223500000
+  };
+  var CM_BAND = { 70: 432000000, 33: 915000000, 13: 2300000000, 23: 1296000000,
+                  9: 3400000000, 6: 5760000000, 3: 10368000000 };
+  /* a bare band label ("40m", "2m") lands here; keep the dial inside the band */
   function bandHzFromName(nm) {
     try {
-      var s = String(nm || "").toLowerCase();
-      var m2 = s.match(/(\d+(?:\.\d+)?)\s*([mghk]?hz)/i) || s.match(/(\d+(?:\.\d+)?)\s*m\b/) || s.match(/(\d+(?:\.\d+)?)\s*cm\b/);
-      var num;
-      if (m2) {
-        var v = parseFloat(m2[1]);
-        var u = (m2[2] || "").toLowerCase();
-        if (u.indexOf("cm") >= 0 || s.indexOf("cm") >= 0) num = v * 1296e6 / 23; /* rough cm->hz by 23cm ref */
-        else if (u) num = v < 100 ? v * 1e6 : v;                                /* Mhz or literal Hz */
-        else num = v * 1e6;                                                       /* bare metres -> Mhz */
-      } else {
-        var m3 = s.match(/(\d+)m/);
-        num = m3 ? parseFloat(m3[1]) * 1e6 : NaN;
+      var s = String(nm || "").toLowerCase().replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+      if (!s) return 0;
+
+      /* 1) an explicit frequency with a unit: 7.2 mhz / 7200 khz / 145500 khz */
+      var f = s.match(/(\d+(?:\.\d+)?)\s*(g|m|k)?\s*hz\b/);
+      if (f) {
+        var v = parseFloat(f[1]), u = (f[2] || "").toLowerCase();
+        var hz = u === "g" ? v * 1e9 : u === "m" ? v * 1e6 : u === "k" ? v * 1e3 : v;
+        return isFinite(hz) && hz > 0 ? Math.round(hz) : 0;
       }
-      if (!isFinite(num) || num <= 0) return 0;
-      /* snap to a plausible band start so the dial lands inside the band */
-      var kHz = num / 1000;
-      if (kHz >= 1800 && kHz < 2000) return 1900000;
-      if (kHz >= 3500 && kHz < 4000) return 3700000;
-      if (kHz >= 7000 && kHz < 7300) return 7100000;
-      if (kHz >= 10100 && kHz < 10150) return 10125000;
-      if (kHz >= 14000 && kHz < 14350) return 14100000;
-      if (kHz >= 18068 && kHz < 18168) return 18100000;
-      if (kHz >= 21000 && kHz < 21450) return 21100000;
-      if (kHz >= 24890 && kHz < 24990) return 24950000;
-      if (kHz >= 28000 && kHz < 29700) return 28400000;
-      if (kHz >= 50100 && kHz < 54000) return 50125000;
-      if (kHz >= 144000 && kHz < 148000) return 144200000;
-      if (kHz >= 420000 && kHz < 450000) return 432000000;
-      if (kHz >= 1240000 && kHz < 1300000) return 1296000000;
-      return num;
+
+      /* 2) a wavelength in centimetres: 70cm, 23 cm */
+      var cm = s.match(/(\d+(?:\.\d+)?)\s*cm\b/);
+      if (cm) {
+        var c = parseFloat(cm[1]);
+        if (CM_BAND[c]) return CM_BAND[c];
+        return Math.round(299792458 / (c / 100));           /* physical, rough */
+      }
+
+      /* 3) a wavelength in metres: "40m", "20 meters", "2m band" */
+      var mt = s.match(/(\d+(?:\.\d+)?)\s*(?:m|mt|mtr|meter|meters|metre|metres)\b/);
+      if (mt) {
+        var m = parseFloat(mt[1]);
+        if (M_BAND[m]) return M_BAND[m];
+        var wl = 299792458 / m;                              /* wavelength -> Hz */
+        return Math.round(wl);
+      }
+
+      /* 4) no unit at all: "7200" is kHz, "40" is metres */
+      var bare = s.match(/(\d+(?:\.\d+)?)/);
+      if (bare) {
+        var b = parseFloat(bare[1]);
+        if (M_BAND[b]) return M_BAND[b];
+        return Math.round(b >= 30 ? b * 1e3 : 299792458 / b);
+      }
+      return 0;
     } catch (e) { return 0; }
   }
 
@@ -2032,6 +2052,17 @@
     sel.onchange = function () {
       if (!sel.value) return;
       var p = S.profs[sel.value];
+      /* A profile named "40m" is the 40 METRE band. If the centre that came with
+         it is exactly the metre number in MHz (40 MHz), that is the old
+         metres-as-megahertz mistake - trust the band table instead of the wire. */
+      if (p) {
+        var byName = bandHzFromName(p.name);
+        var mName = String(p.name || "").toLowerCase().match(/^(\d+(?:\.\d+)?)\s*m$/);
+        if (mName && byName) {
+          var asMHz = parseFloat(mName[1]);
+          if (!p.center || Math.abs(p.center / 1e6 - asMHz) < 0.05) p.center = byName;
+        }
+      }
       if (p && (p.center || bandHzFromName(p.name))) {
         p.center = p.center || bandHzFromName(p.name);
         /* the receiver is about to move there: move the dial and the scale now,
@@ -3158,19 +3189,31 @@
     /* on very short screens the canvases give up a few pixels so the squelch/volume sliders
        stay on screen without scrolling */
     var shortView = window.innerHeight <= 700;
+    var phoneView = view.getBoundingClientRect().width <= 480;
     if (room < 150) {                                         /* very tight: minimum viable */
       /* the owner asked for a LONGER spectrum, and this tight branch used to give it
          only 44px (34 on short screens) - raised so the trace is readable even when
          the panel has little room. The panel scrolls internally, so nothing is lost. */
-      specH = shortView ? 46 : 58; waterH = shortView ? 44 : 60;
+      specH = shortView ? 62 : 74; waterH = shortView ? 44 : 60;
     } else {
-      /* owner wanted a TALLER spectrum: it used to cap at 110px, which left the
-         trace cramped against the ruler. More of the free height goes to the
-         spectrum now (and the waterfall still gets whatever is left over). */
-      specH = Math.round(Math.min(170, Math.max(shortView ? 46 : 64, room * 0.42)));
+      /* The spectrum window on top of the waterfall is the part the owner actually
+         reads, and it was cramped - it started at 92px, was raised to a 170px cap,
+         and is still too small on a phone. Give it a bigger share of the free
+         height and a higher cap; the waterfall keeps the remainder plus its own
+         boost, and the panel scrolls internally so nothing is pushed off screen. */
+      var share = phoneView ? 0.55 : 0.48;                 /* was 0.42 for both */
+      var cap = phoneView ? 200 : 230;                     /* was 170 */
+      specH = Math.round(Math.min(cap, Math.max(phoneView ? 118 : 96, room * share)));
       waterH = Math.round(Math.max(shortView ? 44 : 58, room - specH));
       if (specH + waterH > room) waterH = Math.max(shortView ? 44 : 58, room - specH);
     }
+    /* The spectrum on top of the waterfall is the part being read, so give it a
+       fixed extra drop (phones more than desktop). Previously an 82px panel of
+       controls left so little "room" that the tight branch won every time and the
+       spectrum stayed ~58-74px tall no matter what. The panel scrolls internally,
+       so this simply pushes the trace taller - nothing is lost off-screen. */
+    specH = Math.round(specH + (phoneView ? 46 : 28));
+
     /* Whatever is left over ALWAYS goes to the waterfall - on a 9:16 phone an unused strip used
        to sit empty under the volume slider because the tight branch used fixed minimums and the
        estimate can round down. The waterfall is the panel worth the pixels. */
@@ -3179,7 +3222,10 @@
        display instead of a thin strip. The panel scrolls internally, so everything below the
        waterfall (S-meter, sliders, scan/favourites bar) simply sits lower - exactly the
        "push it all down" look. No clamps: this intentionally overflows and scrolls. */
-    var WFB = (view.getBoundingClientRect().width <= 480) ? 200 : 140;   /* phones get more */
+    /* Phones: the spectrum just got ~45px taller, which pushed the S-meter below the
+       fold. Take that back out of the waterfall's bonus so the meter stays visible;
+       the waterfall is still far longer than the raw fit would give it. */
+    var WFB = phoneView ? 152 : 140;
     waterH = Math.round(waterH + WFB);
     spec.style.height = specH + "px";
     water.style.height = waterH + "px";
