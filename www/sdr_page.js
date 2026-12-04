@@ -6422,6 +6422,9 @@ function drawSmeter() {
                dvMeta: dvMeta, dvLabel: dvLabel },
     /* entry point for other pages (the shortwave list): tune the receiver to a
        frequency and optionally switch mode */
+    /* what the receiver is showing right now (Hz) - the shortwave page uses it
+       to pre-fill the "add my own station" form */
+    currentHz: function () { try { return Math.round(S.freq) || 0; } catch (e) { return 0; } },
     tuneTo: function (hz, mode) {
       try { if (mode) setMode(mode, true); } catch (e) {}
       setFreq(hz, true);

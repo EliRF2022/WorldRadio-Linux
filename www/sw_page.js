@@ -355,6 +355,59 @@
     catch (e) { return []; }
   }
   function favSave(l) { try { localStorage.setItem(KEY_FAV, JSON.stringify(l.slice(0, 80))); } catch (e) {} }
+  /* ---------------------------------------------------- MY OWN STATIONS
+     Not every broadcaster is in EiBi (small/regional/religious/utility stations
+     and anything that changed frequency after the schedule was published), so
+     the listener can add one himself. Stored per device, keyed by frequency, and
+     merged into the same list so it sorts, searches and tunes like any other. */
+  var KEY_MINE = "wr_sw_custom";
+  function mineList() {
+    try {
+      var a = JSON.parse(localStorage.getItem(KEY_MINE) || "[]");
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  function mineSave(l) {
+    try { localStorage.setItem(KEY_MINE, JSON.stringify(l.slice(0, 200))); } catch (e) {}
+  }
+  /* row shape stays [kHz, name, iso2, language, note, category, mineFlag] */
+  function mineRows() {
+    return mineList().map(function (m) {
+      var khz = Number(m.khz) || 0;
+      return [khz, String(m.name || "My station"), String(m.iso || ""),
+              String(m.lang || ""), String(m.note || ""), "mine", 1];
+    }).filter(function (r) { return r[0] > 0; });
+  }
+  function withMine(list) {
+    var out = list.concat(mineRows());
+    out.sort(function (a, b) { return (a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+    return out;
+  }
+  function mineAdd(khz, name, note, lang) {
+    khz = Number(String(khz).replace(/[^0-9.]/g, ""));
+    if (!khz || khz <= 0) { toast("Enter the frequency in kHz (e.g. 6070)"); return false; }
+    name = String(name || "").trim();
+    if (!name) { toast("Give the station a name"); return false; }
+    var l = mineList();
+    var i = l.findIndex(function (m) { return Math.abs(Number(m.khz) - khz) < 0.6; });
+    var row = { khz: khz, name: name, note: String(note || "").trim(),
+                lang: String(lang || "").trim(), iso: "" };
+    if (i >= 0) l[i] = row; else l.unshift(row);
+    mineSave(l);
+    rebuildFromCurrent();
+    return true;
+  }
+  function mineDel(khz) {
+    mineSave(mineList().filter(function (m) { return Math.abs(Number(m.khz) - khz) > 0.6; }));
+    rebuildFromCurrent();
+  }
+  /* re-merge whatever list is loaded right now (EiBi, HFCC or built-in) */
+  function rebuildFromCurrent() {
+    var base = [];
+    for (var i = 0; i < rows.length; i++) if (!rows[i][6]) base.push(rows[i]);
+    rows = withMine(base);
+    chips(); render();
+  }
   function isFav(khz, name) { return favs().some(function (f) { return f.f === khz && f.n === name; }); }
   function toggleFav(khz, name) {
     var l = favs(), i = -1;
@@ -390,7 +443,8 @@
     ["wx",    "\u26C8 Weather"],
     ["mar",   "\u2693 Maritime/Co"],
     ["util",  "\uD83D\uDD50 Utility"],
-    ["pir",   "\uD83D\uDD75 Pirate"]
+    ["pir",   "\uD83D\uDD75 Pirate"],
+    ["mine",  "\u2B50 My stations"]
   ];
   /* "gmil" is the military bucket PLUS the government one. EiBi does not label
      government traffic separately, and what actually exists (Coast Guard,
@@ -585,7 +639,7 @@
     }
     push(eibiRows); push(hfccRows);
     out.sort(function (a, b) { return (a[0] - b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
-    rows = out;
+    rows = withMine(out);
     chips(); render(); setBanner(bannerText(), false);
   }
 
@@ -718,6 +772,7 @@
         '<span class="sw-body"><b>' + esc(r[1]) + "</b>" +
         '<i>' + esc(r[3] || "\u2014") + (r[4] ? " \u00b7 " + esc(r[4]) : "") + "</i></span>" +
         '<span class="sw-tune">' + (r[0] / 1000).toFixed(3) + " MHz \u25B8</span>" +
+        (r[6] ? '<span class="sw-del" title="remove my station">\u2715</span>' : "") +
         "</div>";
     }
     box.innerHTML = html;
@@ -729,6 +784,11 @@
           ev.stopPropagation();
           toggleFav(r[0], r[1]);
           render();
+        };
+        var del = el2.querySelector(".sw-del");
+        if (del) del.onclick = function (ev) {
+          ev.stopPropagation();
+          if (confirm("Remove \"" + r[1] + "\" from your stations?")) mineDel(r[0]);
         };
         el2.onclick = function () { tune(r); };
       })(els[j]);
@@ -776,6 +836,82 @@
     } catch (e) {}
   }
 
+  /* ------------------------------------------------------- add-station form
+     Tune the station on the SDR page, open this, and the frequency is already
+     filled in from the receiver; the name is looked up against every list we
+     have (and the ones we know are just off the air right now) so usually you
+     only have to confirm it. */
+  function addFormOpen(open) {
+    var f = document.getElementById("swAdd");
+    if (!f) return;
+    f.classList.toggle("on", open !== false);
+    if (open === false) { hint(""); return; }
+    var k = document.getElementById("swAddKhz");
+    if (k) {
+      if (!k.value) {
+        var hz = 0;
+        try { hz = (window.sdrPage && window.sdrPage.currentHz) ? window.sdrPage.currentHz() : 0; } catch (e) {}
+        if (hz > 100000) k.value = String(Math.round(hz / 1000));
+      }
+      k.focus();
+    }
+    var n = document.getElementById("swAddName");
+    if (n) n.value = "";
+    var nt = document.getElementById("swAddNote");
+    if (nt) nt.value = "";
+    lookupHint();
+  }
+  function hint(msg) {
+    var h = document.getElementById("swAddHint");
+    if (h) h.textContent = msg || "";
+  }
+  /* what do we already know about this frequency? */
+  function lookupByKhz(khz) {
+    if (!khz) return null;
+    var best = null, bd = 99;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i][6]) continue;
+      var d = Math.abs(rows[i][0] - khz);
+      if (d < bd) { bd = d; best = rows[i]; }
+    }
+    return (!best || bd > 3) ? null : best;
+  }
+  function lookupHint() {
+    var k = document.getElementById("swAddKhz");
+    var n = document.getElementById("swAddName");
+    if (!k) return;
+    var khz = Number(String(k.value || "").replace(/[^0-9.]/g, ""));
+    if (!khz) { hint(""); return; }
+    var hit = lookupByKhz(khz);
+    if (hit) {
+      hint("Already listed: " + hit[1] + (hit[2] ? " \u00b7 " + hit[2] : "") +
+           (Math.abs(hit[0] - khz) > 0.6 ? " on " + hit[0] + " kHz" : "") +
+           " - adding it keeps your own label on this frequency.");
+      if (n && !n.value.trim()) n.value = hit[1];
+    } else {
+      hint("Not in the schedule at " + khz + " kHz - type the station name.");
+    }
+  }
+  function addFormWire() {
+    var openBtn = document.getElementById("swAddBtn");
+    if (openBtn) openBtn.onclick = function () { addFormOpen(true); };
+    var cancel = document.getElementById("swAddCancel");
+    if (cancel) cancel.onclick = function () { addFormOpen(false); };
+    var khz = document.getElementById("swAddKhz");
+    if (khz) khz.oninput = lookupHint;
+    var save = document.getElementById("swAddSave");
+    if (save) save.onclick = function () {
+      var k = document.getElementById("swAddKhz");
+      var n = document.getElementById("swAddName");
+      var t = document.getElementById("swAddNote");
+      if (mineAdd(k ? k.value : "", n ? n.value : "", t ? t.value : "")) {
+        addFormOpen(false);
+        toast("Station added \u2014 search for it or open \u2B50 My stations");
+        cat = "mine"; chips(); render();
+      }
+    };
+  }
+
   function show() {
     var q = document.getElementById("swQ");
     if (q) query = String(q.value || "");
@@ -784,7 +920,7 @@
       if (c) { eibiRows = c.rows; srcName = c.season; srcUpdated = c.updated; }
       else { eibiRows = builtinRows(); srcName = "built-in"; srcUpdated = ""; }
     }
-    rows = eibiRows.slice();
+    rows = withMine(eibiRows.slice());
     setBanner(bannerText(), false);
     chips(); render();
     loadHfcc(function () { rebuild(); });
@@ -816,5 +952,6 @@
     };
     var up = document.getElementById("swUpd");
     if (up) up.onclick = function () { refresh(true); };
+    addFormWire();
   })();
 })();

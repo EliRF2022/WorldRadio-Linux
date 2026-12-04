@@ -228,6 +228,16 @@
   .sw-chip.on b{color:#0b1218}
   /* the action row must adapt to the window: the search box drops to its own
      line and the buttons wrap, so nothing is ever clipped off the edge */
+  .sw-add{display:none;gap:8px;flex-wrap:wrap;align-items:center;margin:9px 12px 0;
+    padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03)}
+  .sw-add.on{display:flex}
+  .sw-add input{flex:1 1 120px;min-width:0;padding:9px 11px;border-radius:9px;
+    border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit}
+  .sw-add .sw-addhint{flex:1 1 100%;font-size:11px;line-height:1.35;color:var(--dim)}
+  .sw-add button{padding:9px 14px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);font:600 12.5px/1 inherit;cursor:pointer}
+  .sw-add button.pri{background:rgba(53,224,255,.16);border-color:rgba(53,224,255,.55)}
+  .sw-del{padding:2px 7px;border-radius:8px;color:#ff6b6b;font-weight:700}
   .sw-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:9px 12px 0;
     align-items:center}
   .sw-bar input{flex:1 1 150px;min-width:120px;min-height:36px;padding:9px 12px;border-radius:10px;
@@ -824,7 +834,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1396</span>
+        <span id="ldBuild" class="ld-ver">v2.1398</span>
       </div>
     </div>
 
@@ -1186,6 +1196,17 @@
     <input id="swQ" type="search" placeholder="Search station, country, language or kHz…" autocomplete="off"/>
     <button id="swUpd" class="mini sw-favbtn" title="update from EiBi now">&#8635;</button>
     <button id="swFavBtn" class="mini sw-favbtn" title="only favourites">&#9733;</button>
+    <button id="swAddBtn" class="mini sw-favbtn" title="add my own station">&#43;</button>
+  </div>
+  <!-- add a station that is not in the schedule (the frequency comes pre-filled
+       from the receiver you are listening on) -->
+  <div id="swAdd" class="sw-add">
+    <input id="swAddKhz" type="text" inputmode="decimal" placeholder="kHz, e.g. 6070" autocomplete="off"/>
+    <input id="swAddName" type="text" placeholder="Station name" autocomplete="off"/>
+    <input id="swAddNote" type="text" placeholder="Note (optional) e.g. 49m, from Havana" autocomplete="off"/>
+    <button id="swAddSave" class="pri">Save station</button>
+    <button id="swAddCancel">Cancel</button>
+    <div id="swAddHint" class="sw-addhint"></div>
   </div>
   <div id="swCats" class="sw-cats"></div>
   <div class="sw-note">Tap a station and the SDR receiver you have open tunes to it.
@@ -3191,18 +3212,29 @@ function renderPlaces(){
    uses (Photon first: keyless and CORS-open), so you can pick from a list and a
    slightly misspelled place still resolves instead of silently finding nothing. */
 let newsSuggestT = null;
+/* The list is hidden with the class .places.hide, but newsPlaceRender() also set
+   an inline style.display='block' when it filled the box. An inline style beats a
+   stylesheet rule, so adding .hide afterwards did nothing and the suggestions
+   stayed on screen - you could not see the saved places underneath. Always clear
+   the inline style whenever we hide it. */
+function newsSuggestHide(){
+  const box = $('newsPlaceList');
+  if (!box) return;
+  box.classList.add('hide');
+  box.style.display = '';
+}
 function newsPlaceSuggest(){
   const inp = $('newsPlaceQ'), box = $('newsPlaceList');
   if (!inp || !box) return;
   const v = (inp.value || '').trim();
-  if (v.length < 2){ box.classList.add('hide'); return; }
+  if (v.length < 2){ newsSuggestHide(); return; }
   clearTimeout(newsSuggestT);
   newsSuggestT = setTimeout(function(){
     fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=8',
           { cache: 'no-store' })
       .then(r => r.text())
       .then(txt => newsPlaceRender(photonToPlaces(txt)))
-      .catch(() => { try { box.classList.add('hide'); } catch (e) {} });
+      .catch(() => { try { newsSuggestHide(); } catch (e) {} });
   }, 400);
 }
 function newsPlaceRender(json){
@@ -3216,16 +3248,17 @@ function newsPlaceRender(json){
     const label = [p.name, p.admin1, p.country].filter(Boolean).join(', ');
     if (label && !seen[label]) { seen[label] = 1; out.push(label); }
   });
-  if (!out.length){ box.classList.add('hide'); return; }
+  if (!out.length){ newsSuggestHide(); return; }
   box.innerHTML = out.slice(0, 8).map(function (l) {
     return '<div class="place" data-p="' + esc(l) + '">' + esc(l) + '</div>';
   }).join('');
-  box.style.display = 'block';
+  box.classList.remove('hide');
+  box.style.display = '';                  /* let the class do the showing */
   [...box.querySelectorAll('.place')].forEach(function (d) {
     d.onclick = function () {
       const inp = $('newsPlaceQ');
       if (inp) inp.value = d.getAttribute('data-p');
-      box.classList.add('hide');
+      newsSuggestHide();
       addPlace();                       /* picking a suggestion follows it at once */
     };
   });
@@ -3236,7 +3269,7 @@ document.addEventListener('pointerdown', function (e) {
   if (!box || box.classList.contains('hide')) return;
   if (box.contains(e.target)) return;
   if (e.target && e.target.id === 'newsPlaceQ') return;
-  box.classList.add('hide');
+  newsSuggestHide();
 }, true);
 
 function addPlace(){
@@ -3248,6 +3281,7 @@ function addPlace(){
   const dup = l.find(p => p.toLowerCase() === name.toLowerCase());
   if (!dup){ l.unshift(name); placesSave(l); }
   inp.value = '';
+  try { newsSuggestHide(); } catch (e) {}
   renderPlaces();
   selectPlace(dup || name);      /* follow it straight away */
 }
@@ -3670,17 +3704,18 @@ window.onPlaces = function(json){
     const rows = JSON.parse(json);
     const list = (rows && rows.results) || [];
     const box = $('wxPlaces');
-    if (!list.length){ box.classList.add('hide'); return; }
+    if (!list.length){ box.classList.add('hide'); box.style.display = ''; return; }
     box.innerHTML = list.map((p, i) =>
       `<div class="place" data-i="${i}">${esc(p.name)}<small>${esc(
         [p.admin1, p.country].filter(Boolean).join(', '))}</small></div>`).join('');
-    box.style.display = 'block';
+    box.classList.remove('hide');         /* must clear the inline block too */
+    box.style.display = '';
     [...box.querySelectorAll('.place')].forEach(el => el.onclick = () => {
       const p = list[+el.dataset.i];
       wxPlace = {name: [p.name, p.admin1, p.country].filter(Boolean).join(', '),
                  lat: p.latitude, lon: p.longitude};
       $('wxQ').value = p.name;
-      box.classList.add('hide');
+      box.classList.add('hide'); box.style.display = '';
       wxLoaded = false;
       loadWeather();
     });
@@ -6949,9 +6984,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1396"></script>
-<script src="sw_page.js?v=2.1396"></script>
-<script src="vu_page.js?v=2.1396"></script>
+<script src="sdr_page.js?v=2.1398"></script>
+<script src="sw_page.js?v=2.1398"></script>
+<script src="vu_page.js?v=2.1398"></script>
 <script src="rnnoise.js?v=2.1353"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
