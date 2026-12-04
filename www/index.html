@@ -834,7 +834,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1398</span>
+        <span id="ldBuild" class="ld-ver">v2.1399</span>
       </div>
     </div>
 
@@ -6786,6 +6786,39 @@ applyGlobeTexture();            // swap in the default layer (satellite tiles)
 updateTiles(true);
 applyChips();
 updateCam();                    // position the camera even when starting on the map
+/* ---- hardware BACK (Android shell) -------------------------------------
+   The Android app calls this for the phone's back button/gesture. The page is a
+   single document, so WebView history has nothing to step back through: the old
+   handler went straight to moveTaskToBack() and the app just vanished into the
+   background from any screen. Peel the UI instead, innermost first:
+     open popup/sheet -> city suggestion list -> any sub-page -> home screen.
+   Returns true when it consumed the press. */
+window.wrBack = function () {
+  try {
+    var overlays = ['filtSheet', 'sheet', 'np', 'tvMenuList', 'tvPlayerWrap',
+                    'tvCountries', 'wcPlayerWrap'];
+    for (var i = 0; i < overlays.length; i++) {
+      var el = document.getElementById(overlays[i]);
+      if (el && !el.classList.contains('hide')) {
+        el.classList.add('hide');
+        return true;
+      }
+    }
+    var nl = document.getElementById('newsPlaceList');
+    if (nl && !nl.classList.contains('hide')) { newsSuggestHide(); return true; }
+    var wl = document.getElementById('wxPlaces');
+    if (wl && !wl.classList.contains('hide')) {
+      wl.classList.add('hide'); wl.style.display = '';
+      return true;
+    }
+    if (typeof viewMode !== 'undefined' && viewMode && viewMode !== 'home') {
+      setView('home');
+      return true;
+    }
+  } catch (e) {}
+  return false;
+};
+
 setView('home');                // the landing page is what the app opens on
 startLandingSync();
 /* #temp opens straight onto the temperature layer. Handy for sharing a view,
@@ -6984,9 +7017,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1398"></script>
-<script src="sw_page.js?v=2.1398"></script>
-<script src="vu_page.js?v=2.1398"></script>
+<script src="sdr_page.js?v=2.1399"></script>
+<script src="sw_page.js?v=2.1399"></script>
+<script src="vu_page.js?v=2.1399"></script>
 <script src="rnnoise.js?v=2.1353"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
