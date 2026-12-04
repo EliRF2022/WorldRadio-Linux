@@ -1,8 +1,7 @@
-*.bak
+*.bak*
 __pycache__/
 *.pyc
-
-_backups/
-*.bak.*
-*.idsig
-www/fcc/
+webview-data/
+.gradle/
+build/
+local.properties

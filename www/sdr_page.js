@@ -162,7 +162,7 @@
     rateOf: { 2: 12000, 4: 48000, 6: 48000 }, estByType: {}, rulerLabels: [], rds: null,
     proto: "owrx", kiwi: null, kiwiTs: null, kiwiTimer: null, audioUnlocked: false,
     center: 0, bw: 0, fftSize: 0,
-    smeterDb: DB_S0, smeterOffset: 0, modeBp: null,
+    smeterOffset: SDR_OFF_DEFAULT, smeterDb: DB_S0, modeBp: null,
     smAgc: "med", smDisp: null,      /* S-meter ballistics speed + smoothed level */
     audioCtx: null, nextPlay: 0, playing: false,
     audioComp: "adpcm", fftComp: "adpcm",
@@ -918,8 +918,23 @@
       if (DEFAULT_BP[i][0].test(lc)) return { lo: DEFAULT_BP[i][1], hi: DEFAULT_BP[i][2], from: "default" };
     return null;              /* no adjustable passband for this mode */
   }
+  /* A digimode (Speech Transcriber, FT8, CW skimmer ...) has no passband of its
+     own - it rides on an analog mode. The bandwidth handles were looked up by the
+     digimode's id, found nothing, and vanished from the spectrum. Resolve the
+     analog base first so the filter stays draggable whatever decoder is running. */
+  function analogBase() {
+    var dm = S.allModes && S.allModes[S.mode];
+    if (!dm || dm.type !== "digimode") return S.mode;
+    var u = dm.under;
+    if (Array.isArray(u) && u.length) {
+      if (S.underMode && u.indexOf(S.underMode) >= 0) return S.underMode;
+      return (u[0] === "empty") ? null : u[0];
+    }
+    return S.underMode || null;
+  }
+
   function bandCuts() {
-    var bp = bpFor(S.mode);
+    var bp = bpFor(analogBase());
     if (!bp) return null;
     /* bpFor() normalises to {lo,hi}; reading .low_cut/.high_cut here silently
        produced undefined and the handles never appeared. */
@@ -998,7 +1013,8 @@
        mode switch and a reconnect */
     if (!S.modeBp) S.modeBp = {};
     var c = bandCuts();
-    if (c) S.modeBp[bpKey(S.mode) || String(S.mode).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
+    var kb = analogBase() || S.mode;
+    if (c) S.modeBp[bpKey(kb) || String(kb).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
     if (S.proto === "kiwi") { try { kiwiTune(); } catch (e) {} return; }
     /* Apply the new passband WITHOUT resetting the demodulator to 0. dspParams()
        zeroes offset_freq = the tuner centre, so if the owner was tuned away from
@@ -1072,7 +1088,12 @@
       if (c.hi - c.lo < 100) {                  /* keep a usable minimum window */
         if (S.bwDrag.which === "lo") c.lo = c.hi - 100; else c.hi = c.lo + 100;
       }
-      S.modeBp[bpKey(S.mode) || String(S.mode).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
+      /* Store against the ANALOG mode, the same key bandCuts() reads. Storing this
+         under the digimode's id (the old behaviour) meant a drag on a decoder mode
+         wrote values nothing ever read back: the label counted up but the drawn
+         band - and the receiver's filter - never moved. */
+      var kbDrag = analogBase() || S.mode;
+      S.modeBp[bpKey(kbDrag) || String(kbDrag).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
       dbg.bandSet = { lo: c.lo, hi: c.hi, which: S.bwDrag.which };
       bwLabel((c.hi - c.lo).toFixed(0) + " Hz   (" + (c.lo / 1000).toFixed(1) + " / " +
               (c.hi / 1000).toFixed(1) + " k)");
@@ -1777,6 +1798,15 @@
      accepted and streams decode output. */
   function digiPrimary(dm) {
     var u = dm && dm.under;
+    /* A digimode can ride on SEVERAL analog modes - Speech Transcriber lists
+       am, sam, nfm, wfm, lsb, usb. Taking the first entry unconditionally is why
+       picking it on an FM station dropped the demod to AM. Stay on whatever the
+       station is already tuned with, as long as this digimode accepts it. */
+    if (Array.isArray(u) && u.length) {
+      var cur = S.underMode;
+      if (cur && u.indexOf(cur) >= 0) return cur;
+      return (u[0] !== "empty") ? u[0] : "empty";
+    }
     return (u && u !== "empty") ? u : "empty";   /* empty underlying -> EmptyMode base */
   }
   function dspAtOffset(offHz) {
@@ -1834,6 +1864,87 @@
   }
 
   /* keep the "more" dropdown showing the active mode when it lives in there */
+  /* ---- Speech Transcriber feed ---------------------------------------------
+     The receiver's Speech mode writes its transcript where no client can see it
+     (its own web UI has no speech handler, and service modes only write files).
+     A tiny feed on the receiver publishes the text; we poll it while Speech is
+     the active mode and drop each line into the decoder panel, so it reads like
+     any other digimode. */
+  var SPEECH_FEED = { timer: null, busy: false, lastSeq: 0, off: 0, tries: 0, idx: 0 };
+
+  function speechFeedSources() {
+    var r = S.radios && S.radios[S.pick];
+    if (!r || !r.url) return [];
+    var u = String(r.url).replace(/^\s+|\s+$/g, "");
+    var m = u.match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^\/?#]+)/i);
+    if (!m) return [];
+    var hp = String(m[1]).split(":");
+    var host = hp[0];
+    var port = hp[1] || "8073";
+    if (!host) return [];
+    /* Preferred: a static file on the receiver's OWN port - that is the address the
+       app already reaches (LAN or public), so no extra forwarded port is needed.
+       Fallback: the small feed service on 9002. */
+    return [
+      /* the receiver's web server sends no CORS header, so go through this
+         machine's own helper first (same origin as the page, wildcard header) */
+      { url: "http://127.0.0.1:8771/api/speechfeed?host=" + encodeURIComponent(host) +
+             "&port=" + encodeURIComponent(port), kind: "json" },
+      { url: "http://" + host + ":" + port + "/static/speech.json", kind: "json" },
+      { url: "http://" + host + ":9002/last", kind: "text" }
+    ];
+  }
+  function speechFeedStop() {
+    if (SPEECH_FEED.timer) { clearInterval(SPEECH_FEED.timer); SPEECH_FEED.timer = null; }
+    SPEECH_FEED.busy = false;
+  }
+  function speechFeedStart() {
+    speechFeedStop();
+    var list = speechFeedSources();
+    if (!list.length) return;
+    SPEECH_FEED.lastSeq = 0; SPEECH_FEED.off = 0; SPEECH_FEED.tries = 0; SPEECH_FEED.idx = 0;
+    decAdd({ mode: "speech", text: "reading the receiver's transcript feed \u2026" });
+    SPEECH_FEED.timer = setInterval(function () {
+      if (SPEECH_FEED.busy) return;
+      var cand = list[SPEECH_FEED.idx % list.length];
+      var url = cand.kind === "text" ? (cand.url + "?since=" + SPEECH_FEED.off) : cand.url;
+      SPEECH_FEED.busy = true;
+      fetch(url, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) {
+          SPEECH_FEED.busy = false;
+          SPEECH_FEED.tries = 0;
+          var lines = [];
+          if (j && Array.isArray(j.lines)) {
+            /* the receiver numbers its transcripts from 1 on every restart, so a
+               counter that went BACKWARDS means it restarted - start over instead
+               of waiting forever for numbers that will never be reached again. */
+            var maxSeq = 0;
+            j.lines.forEach(function (pair) { if (pair && pair[0] > maxSeq) maxSeq = pair[0]; });
+            if (maxSeq && maxSeq < SPEECH_FEED.lastSeq) SPEECH_FEED.lastSeq = 0;
+            j.lines.forEach(function (pair) {
+              if (pair && pair[0] > SPEECH_FEED.lastSeq) { lines.push(pair[1]); SPEECH_FEED.lastSeq = pair[0]; }
+            });
+          } else if (j && typeof j.text === "string") {
+            if (typeof j.offset === "number") SPEECH_FEED.off = j.offset;
+            lines = j.text.split("\n");
+          }
+          lines.forEach(function (t) {
+            t = String(t || "").trim();
+            if (!t || t.charAt(0) === "[") return;      /* "[skipping N sec]" is not speech */
+            decAdd({ mode: "speech", text: t });
+          });
+        })
+        .catch(function () {
+          SPEECH_FEED.busy = false;
+          SPEECH_FEED.tries++;
+          SPEECH_FEED.idx++;
+          if (SPEECH_FEED.tries === list.length + 1)
+            decAdd({ mode: "speech", text: "no transcript yet from " + url + " (receiver publishes one after ~20s of speech)" });
+        });
+    }, 6000);
+  }
+
   function setModeSel() {
     /* When the active mode is one of the "more" entries, the dropdown must SHOW it
        (selected option text) and look active, so you can see what you picked;
@@ -1861,6 +1972,7 @@
     m = String(m || "").toLowerCase();
     if (!m) return;
     var _oldM = S.mode;
+    var _prevAnalog = S.underMode;                      /* last non-digimode mode */
     S.mode = m;
     /* The client-side Morse decoder drives the ANALOG "cw" mode (a keyed beat tone
        in the audio stream). CW-variant DIGIMODES - cwskimmer, cwdecoder, rttyskimmer -
@@ -1870,6 +1982,11 @@
        decoder. */
     var dm0 = S.allModes && S.allModes[m];
     var isDigi = !!(dm0 && dm0.type === "digimode");
+    /* remember what we were listening through, so picking a digimode keeps that
+       demod instead of jumping to the first one the server lists */
+    if (!isDigi) S.underMode = m;
+    /* Speech Transcriber: read the receiver's transcript feed while it is active */
+    if (m === "speech") speechFeedStart(); else speechFeedStop();
     var isCW = (m === "cw" || /^cw-/.test(m)) && !isDigi;
     S.cwAuto = isCW;
     if (CW_DEC) {
@@ -1908,7 +2025,9 @@
            server reports as analog because the demodulator itself is analog),
            type "digimode" -> sent as secondary_mod on an underlying analog. */
         var type = x.type || "analog";
-        var under = (Array.isArray(x.underlying) && x.underlying.length) ? x.underlying[0] : null;
+        /* keep the whole list: digimodes such as Speech accept several analog
+           bases and we prefer the one currently in use */
+        var under = (Array.isArray(x.underlying) && x.underlying.length) ? x.underlying.slice() : null;
         norm.push({ id: id, name: String(x.name || id).toUpperCase(), bp: x.bandpass || null, type: type, under: under, req: x.requirements || [] });
       }
     });
@@ -1918,6 +2037,8 @@
     norm.forEach(function (m) { if (m.bp) S.modeBp[m.id] = m.bp; });
     S.allModes = {};                                   /* mode id -> {name,type,under} */
     norm.forEach(function (m) { S.allModes[m.id] = { name: m.name, type: m.type, under: m.under }; });
+    /* default the "what are we listening through" tracker to the current mode */
+    if (!S.underMode) { var cm = S.allModes[S.mode]; S.underMode = (cm && cm.type === "digimode") ? null : S.mode; }
 
     var prim = [], more = [], digi = [];
     norm.forEach(function (m) {
@@ -2663,7 +2784,7 @@
          waterfall floor -110 / top -32; -73 is used instead of -32 for the S-meter
          because -32 dBm would read S9 far too hot (S9+41) and move the meter away
          from the standard. Change to -32 here if a device-specific calibration is wanted. */
-      S.smeterOffset = -73; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+      S.smeterOffset = SDR_OFF_DEFAULT; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
       var off = el("sdrOffset"); if (off) off.value = String(S.smeterOffset);
       try { drawSmeter(); } catch (e) {}
       try { drawCalRule(); } catch (e) {}
@@ -4078,12 +4199,158 @@
     return true;
   }
 
+  /* ---- decoder board: copy / save ----------------------------------------
+     A WebView gives no context menu of its own, so right-click (or a long press
+     on a phone) opens ours: copy everything, copy the selection, save the board
+     to a text file, or clear it. The board text is selectable now too. */
+  function decBoardText() {
+    var box = el("sdrDecLog");
+    if (!box) return "";
+    var out = [];
+    box.querySelectorAll(".dmsg").forEach(function (row) {
+      var t = (row.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) out.push(t);
+    });
+    return out.reverse().join("\n");     /* the log is newest-first on screen */
+  }
+  function copyText(txt) {
+    if (!txt) return false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt);
+        return true;
+      }
+    } catch (e) {}
+    try {                                  /* WebView fallback */
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed"; ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function decSave() {
+    var txt = decBoardText();
+    if (!txt) return;
+    var fname = "worldradio-decoder-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt";
+    /* Android shell: its own save dialog */
+    try {
+      if (window.Bridge && typeof window.Bridge.saveFile === "function") {
+        window.Bridge.saveFile(fname, txt);
+        return;
+      }
+    } catch (e) {}
+    /* desktop: the helper next to the app asks where to put it */
+    try {
+      fetch("http://127.0.0.1:8771/api/text/save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: fname, data: txt, ask: true })
+      }).catch(function () {});
+      return;
+    } catch (e) {}
+    try {                                  /* last resort: a download */
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+      a.download = fname; a.click();
+    } catch (e) {}
+  }
+  /* Pull everything the receiver still has on disk (the whole session, not just
+     the recent ring) and merge it into the board without duplicating lines. */
+  function decLoadHistory() {
+    var r = S.radios && S.radios[S.pick];
+    if (!r || !r.url) return;
+    var m = String(r.url).match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^\/?#]+)/i);
+    if (!m) return;
+    var hp = String(m[1]).split(":");
+    var host = hp[0], port = hp[1] || "8073";
+    var url = "http://127.0.0.1:8771/api/speechfeed?file=speech-all.json&host=" +
+              encodeURIComponent(host) + "&port=" + encodeURIComponent(port);
+    decAdd({ mode: "speech", text: "loading saved history from the receiver \u2026" });
+    fetch(url, { cache: "no-store" })
+      .then(function (r2) { if (!r2.ok) throw new Error(r2.status); return r2.json(); })
+      .then(function (j) {
+        var txt = (j && j.text) || "";
+        if (!txt) { decAdd({ mode: "speech", text: "the receiver has no saved history yet" }); return; }
+        var box = el("sdrDecLog");
+        if (!box) return;
+        var have = {};
+        box.querySelectorAll(".dmsg .dbody").forEach(function (n) { have[(n.textContent || "").trim()] = 1; });
+        var lines = txt.split("\n").map(function (t) { return t.trim(); }).filter(Boolean);
+        var added = 0;
+        lines.slice().reverse().forEach(function (t) {     /* oldest first in the log */
+          if (have[t]) return;
+          decAdd({ mode: "speech", text: t });
+          added++;
+        });
+        decAdd({ mode: "speech", text: "loaded " + added + " older transcript" + (added === 1 ? "" : "s") });
+      })
+      .catch(function () { decAdd({ mode: "speech", text: "could not load history from the receiver" }); });
+  }
+
+  function decMenuShow(x, y) {
+    var m = el("decMenu");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "decMenu";
+      m.innerHTML =
+        '<button data-a="all">Copy everything</button>' +
+        '<button data-a="sel">Copy selection</button>' +
+        '<button data-a="hist">Load full history</button>' +
+        '<button data-a="save">Save as text file\u2026</button>' +
+        '<button data-a="clear">Clear board</button>';
+      document.body.appendChild(m);
+      m.addEventListener("click", function (ev) {
+        var b = ev.target.closest("button[data-a]");
+        if (!b) return;
+        var a = b.getAttribute("data-a");
+        m.classList.remove("on");
+        if (a === "all") copyText(decBoardText());
+        else if (a === "sel") { var sel = String(window.getSelection ? window.getSelection() : ""); if (sel) copyText(sel); }
+        else if (a === "hist") decLoadHistory();
+        else if (a === "save") decSave();
+        else if (a === "clear") { var box = el("sdrDecLog"); if (box) box.innerHTML = ""; }
+      });
+      document.addEventListener("click", function () { m.classList.remove("on"); });
+    }
+    var w = m.offsetWidth || 180, hgt = m.offsetHeight || 160;
+    m.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 8)) + "px";
+    m.style.top = Math.max(6, Math.min(y, window.innerHeight - hgt - 8)) + "px";
+    m.classList.add("on");
+  }
+  function decBoardArm() {
+    var box = el("sdrDecLog");
+    if (box && !box.__menuArmed) {
+      box.__menuArmed = true;
+      box.addEventListener("contextmenu", function (ev) {
+        ev.preventDefault();
+        decMenuShow(ev.clientX, ev.clientY);
+      });
+      /* long press on a touch screen: same menu */
+      var hold = null;
+      box.addEventListener("touchstart", function (ev) {
+        var t0 = ev.touches[0];
+        hold = setTimeout(function () { decMenuShow(t0.clientX, t0.clientY); }, 650);
+      }, { passive: true });
+      box.addEventListener("touchend", function () { if (hold) clearTimeout(hold); });
+      box.addEventListener("touchmove", function () { if (hold) clearTimeout(hold); }, { passive: true });
+    }
+    var c = el("sdrDecCopy");
+    if (c && !c.onclick) c.onclick = function () { copyText(decBoardText()); };
+    var sv = el("sdrDecSave");
+    if (sv && !sv.onclick) sv.onclick = decSave;
+  }
+
   function decShow(show) {
+    try { decBoardArm(); } catch (e) {}
     var p = el("sdrDec");
     if (p) (show ? p.classList.remove("hide") : p.classList.add("hide"));
   }
   function decAdd(v) {
     if (!v || typeof v !== "object") return;
+    try { decBoardArm(); } catch (e) {}
     var txt = decText(v);
     if (!txt) return;
     var mode = v.mode || S.mode || "DIG";
@@ -5166,13 +5433,16 @@ function drawSmeter() {
       var f = localStorage.getItem("sdr_freq");
       if (f) S.freq = +f;
       var m = localStorage.getItem("sdr_mode");
+      /* a mode restored from storage never passes through setMode(), so the
+         transcript feed has to be armed here too */
+      if (String(m || "").toLowerCase() === "speech") setTimeout(function () { try { speechFeedStart(); } catch (e) {} }, 1200);
       if (m) {
         /* a previously saved display NAME ("FM") is not a valid id ("nfm") */
         var alias = { fm: "nfm", wfm: "wfm", bcfm: "bcfm" };
         S.mode = alias[m.toLowerCase()] || m.toLowerCase();
       }
       var o = localStorage.getItem("sdr_off");
-      if (o !== null) S.smeterOffset = +o;
+      S.smeterOffset = (o !== null && o !== "" && isFinite(+o)) ? +o : SDR_OFF_DEFAULT;
       var ag = localStorage.getItem("sdr_smagc");
       if (ag && (ag === "off" || SM_TAU[ag] !== undefined)) S.smAgc = ag;
       var st = localStorage.getItem("sdr_step");
@@ -5446,6 +5716,14 @@ function drawSmeter() {
         }
       }
       drawCalRule();
+      var defBtn = el("sdrCalDefault");
+      if (defBtn) defBtn.onclick = function () {
+        S.smeterOffset = SDR_OFF_DEFAULT;
+        try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+        off.value = String(S.smeterOffset);
+        drawSmeter();
+        drawCalRule();
+      };
       off.oninput = function () {
         S.smeterOffset = +off.value;
         try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
@@ -5668,7 +5946,7 @@ function drawSmeter() {
     var r2 = document.createElement("div"); r2.className = "sdr-row";
     r2.innerHTML = '<label>Hold seconds</label><input id="sdrScanSecs" type="number" min="1" max="60" value="3">';
     var r3 = document.createElement("div"); r3.className = "sdr-row";
-    r3.innerHTML = '<label>Favourites</label><button type="button" id="sdrFavOpenMenu" class="mini">Open list</button>';
+    r3.innerHTML = '<label>Favourites</label><button type="button" id="sdrFavOpenMenu" class="mini text">Open list</button>';
     sheet.appendChild(r1); sheet.appendChild(r2); sheet.appendChild(r3);
     el("sdrScanResume").onchange = function () { SCAN.mode = this.value; scanModeSave(); };
     el("sdrScanSecs").onchange = function () { var v = +this.value; if (v >= 1 && v <= 60) SCAN.secs = v; else this.value = String(SCAN.secs); scanModeSave(); };
@@ -5676,7 +5954,7 @@ function drawSmeter() {
     /* the star beside the frequency was removed at the owner's request, so give SAVING a clear
        home - this opens exactly the same naming row the bottom ☆ Save button uses */
     var r4 = document.createElement("div"); r4.className = "sdr-row";
-    r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini">\u2606 Save this frequency</button>';
+    r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini text">\u2606 Save this frequency</button>';
     sheet.appendChild(r4);
     el("sdrFavSaveMenu").onclick = function (ev) { ev.stopPropagation(); sheetToggle(false); favSaveRow(true); };
     scanModeLabel();
@@ -6226,7 +6504,7 @@ function drawSmeter() {
     host.innerHTML = l.map(function (g, i) {
       return '<div class="sdr-row"><input type="text" data-i="' + i + '" value="' + g.replace(/"/g, "&quot;") + '">' +
              '<button type="button" class="mini grp-del" data-i="' + i + '">\u2715</button></div>';
-    }).join("") + '<div class="sdr-row"><label></label><button type="button" class="mini" id="sdrGrpAdd">\u002b Add bank</button></div>';
+    }).join("") + '<div class="sdr-row"><label></label><button type="button" class="mini text" id="sdrGrpAdd">\u002b Add bank</button></div>';
     host.querySelectorAll("input[data-i]").forEach(function (inp) {
       inp.onchange = function () {
         var i = +inp.dataset.i, l2 = groupsList(), old = l2[i];
@@ -6540,6 +6818,9 @@ function drawSmeter() {
    is edited. Safe to run several times; if the header is built late it
    retries itself.
    ===================================================================== */
+var SDR_OFF_DEFAULT = -8;   /* dBm the meter calls S9 - the owner's own calibration,
+                               verified against a known-good radio (shows S9+65) */
+
 (function () {
   "use strict";
 

@@ -460,8 +460,16 @@
     padding:calc(var(--safe-t) + 10px) 14px 9px}
   .ph-title{font-size:16px;font-weight:800}
   .ph-sub{margin-left:auto;color:var(--dim);font-size:11.5px}
+  /* A .mini was a fixed 32x32 square, fine for a single glyph (X, star) but the
+     word buttons ("Open list", "Save this frequency", "+ Add bank") simply spilled
+     out of it. It is a pill now: square when it holds an icon, as wide as its text
+     when it holds words. */
   .mini{background:var(--panel);border:1px solid var(--line);color:var(--txt);
-    width:32px;height:32px;border-radius:9px;font-size:16px;cursor:pointer}
+    min-width:32px;height:32px;padding:0 8px;border-radius:9px;font-size:16px;
+    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+    white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
+  .mini.text{font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:0 12px;gap:5px}
+  .mini:active{transform:scale(.96)}
   .mini.wide{width:46px;font-size:13px;font-weight:800;letter-spacing:.04em}
   /* °C / °F as a two-position switch, not a cycling button: both options stay
      visible, so the control says what it does without a tooltip. */
@@ -834,7 +842,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1401</span>
+        <span id="ldBuild" class="ld-ver">v2.1419</span>
       </div>
     </div>
 
@@ -976,7 +984,16 @@
   .sdr-dec.hide{display:none!important}
   .sdr-dec .sdr-dec-head{display:flex;align-items:center;gap:8px;color:#ffc700;font-weight:700;font-size:.76rem;letter-spacing:.4px;margin-bottom:6px}
   .sdr-dec .sdr-dec-head .mini{margin-left:auto}
-  #sdrDecLog{max-height:150px;overflow-y:auto;font-family:Consolas,Menlo,monospace;font-size:.72rem;line-height:1.45;color:#9fe6ff;word-break:break-word}
+  #sdrDecLog{max-height:150px;overflow-y:auto;font-family:Consolas,Menlo,monospace;font-size:.72rem;line-height:1.45;color:#9fe6ff;word-break:break-word;
+    -webkit-user-select:text;user-select:text;cursor:text}
+  #sdrDecLog .dmsg,#sdrDecLog .dmsg *{-webkit-user-select:text;user-select:text}
+  /* copy menu for the decoder board (right-click / long-press) */
+  #decMenu{position:fixed;z-index:9999;background:var(--panel,#161a21);border:1px solid var(--line,#2b3340);
+    border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.5);padding:5px;display:none;min-width:170px}
+  #decMenu.on{display:block}
+  #decMenu button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--txt,#e8eef7);
+    font:inherit;font-size:12.5px;padding:8px 10px;border-radius:7px;cursor:pointer}
+  #decMenu button:hover,#decMenu button:active{background:rgba(255,255,255,.08)}
   #sdrDecLog .dmsg{border-bottom:1px solid rgba(255,255,255,.05);padding:3px 2px}
   #sdrDecLog .dmsg .dlbl{color:var(--dim,#7a8494)}
   #sdrDecLog .dmsg .dbody{color:#ffd27a;white-space:pre-wrap}
@@ -1070,6 +1087,18 @@
   .sdr-row label{font-size:.72rem;color:#8a8f98;min-width:82px;}
   .sdr-row select{flex:1;min-width:0;background:#131a26;color:#e8f1fa;border:1px solid #3a3f4a;
     border-radius:8px;padding:8px;font-size:.8rem;}
+  /* The settings sheet packs a label, a control and sometimes a hint into one
+     line. On a phone that line ran out of room and words landed outside their
+     buttons and over the next field, so rows wrap and shrink instead. */
+  #sdrSheet .sdr-row{flex-wrap:wrap;row-gap:6px}
+  #sdrSheet .sdr-row label{flex:0 0 auto;min-width:64px}
+  #sdrSheet .sdr-row small{flex:1 1 auto;min-width:0;text-align:right;font-size:11px;
+    font-weight:600;color:var(--dim);white-space:normal;line-height:1.25}
+  #sdrSheet .sdr-row input[type=text],#sdrSheet .sdr-row input[type=number],
+  #sdrSheet .sdr-row select{flex:1 1 auto;min-width:0}
+  #sdrSheet .sdr-row input[type=range]{flex:1 1 120px;min-width:0}
+  #sdrSheet .sdr-row .mini{margin-left:auto}
+  #sdrGrpInputs .mini.grp-del{margin-left:0}
   .sdr-calrule{position:relative;margin:2px 0 4px 82px;padding-left:0;}
   .sdr-calrule #sdrCalRule{position:relative;height:18px;margin:2px 0 0;}
   .sdr-calrule #sdrCalRule b{position:absolute;top:0;transform:translateX(-50%);font-size:.6rem;color:#7c8490;white-space:nowrap;}
@@ -1322,7 +1351,7 @@
   <div id="sdrModes" class="sdr-modes"></div>
 
   <div id="sdrDec" class="sdr-dec hide">
-    <div class="sdr-dec-head"><span id="sdrDecTitle">Decoder</span><button class="mini" id="sdrDecClear" title="clear">✕</button></div>
+    <div class="sdr-dec-head"><span id="sdrDecTitle">Decoder</span><button class="mini text" id="sdrDecCopy" title="copy the whole board">&#x29C9; Copy</button><button class="mini text" id="sdrDecSave" title="save the board to a text file">&#x1F4BE; Save</button><button class="mini" id="sdrDecClear" title="clear">✕</button></div>
     <div class="sdr-dec-cw hide">
       <span class="sdr-cw-lbl">CW tune</span>
       <button class="mini" id="sdrCwDown" title="lower tone">−</button>
@@ -1431,7 +1460,7 @@
       </span>
     </div>
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
-    <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-71"></div>
+    <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-8"><button type="button" class="mini text" id="sdrCalDefault" title="back to the factory calibration">Default</button></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
     <div class="sdr-row"><label>S-meter speed</label>
       <div class="smagc" id="sdrSmAgc">
@@ -7017,9 +7046,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1401"></script>
-<script src="sw_page.js?v=2.1401"></script>
-<script src="vu_page.js?v=2.1401"></script>
+<script src="sdr_page.js?v=2.1419"></script>
+<script src="sw_page.js?v=2.1409"></script>
+<script src="vu_page.js?v=2.1409"></script>
 <script src="rnnoise.js?v=2.1353"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
