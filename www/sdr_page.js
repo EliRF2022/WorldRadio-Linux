@@ -163,6 +163,7 @@
     proto: "owrx", kiwi: null, kiwiTs: null, kiwiTimer: null, audioUnlocked: false,
     center: 0, bw: 0, fftSize: 0,
     smeterDb: DB_S0, smeterOffset: 0, modeBp: null,
+    smAgc: "med", smDisp: null,      /* S-meter ballistics speed + smoothed level */
     audioCtx: null, nextPlay: 0, playing: false,
     audioComp: "adpcm", fftComp: "adpcm",
     rate: 12000,
@@ -196,7 +197,20 @@
 
   function sLabel(s) {
     if (s < 9) return "S" + Math.round(s);
-    return "S9+" + Math.round((s - 9) * DB_PER_S);
+    var over = Math.round((s - 9) * DB_PER_S);
+    return over > 0 ? "S9+" + over : "S9";
+  }
+
+  /* The reading beside the meter must use the SAME scale as the bar, which runs
+     from -127 dBm (S0) to -13 dBm (S9+60 = full scale). dbToS() is clamped to the
+     needle's 15 S-units, so feeding it to the text stopped the count at S9+36 -
+     the bar kept climbing while the number froze. */
+  function sLabelAt(dbm) {
+    var s = (Number(dbm) - DB_S0) / DB_PER_S;
+    if (!isFinite(s) || s < 0) s = 0;
+    if (s < 9) return "S" + Math.round(s);
+    var over = Math.round((s - 9) * DB_PER_S);
+    return over > 0 ? "S9+" + over : "S9";
   }
 
   function status(msg, cls) {
@@ -1224,6 +1238,12 @@
         break;
 
       case "metadata":
+        /* Digital voice sends the CALLER here: DMR {slot,source,target,type,
+           talkeralias,additional:{callsign,fname}}, YSF {source,up,down},
+           D-STAR {ourcall,yourcall,departure,destination,message}, NXDN/M17
+           {source,destination}. Only RDS was being read from this message, so
+           the decoder box stayed empty while the voice played. */
+        if (dvMeta(j.value || j)) break;
         /* RDS from the receiver's WFM/BCFM demods arrives as this message type
            (OpenWebRX sends {\"type\":\"metadata\",\"value\":{ps,pi,prog_type,
            radiotext,radiotext_plus,...}} for the client's metadata panels). The
@@ -2450,6 +2470,11 @@
         if (fav) {
           setMode(fav.mode || S.mode, true);
           setFreq(fav.hz, true);
+          /* same reasoning as a plain tap: a saved station must actually switch the
+             receiver, not just move this client's marker */
+          try { send({ type: "setfrequency", params: freqParams(fav.hz) }); } catch (e) {}
+          try { send({ type: "dspcontrol", params: dspParams(fav.hz) }); } catch (e) {}
+          S.expectCenter = fav.hz;
           S.tuneAt = 0.5;
           try { dbg("favourite " + fav.name + " " + fmtShort(fav.hz)); } catch (e2) {}
           return;
@@ -2458,6 +2483,15 @@
         if (t) {
           S.tuneAt = 0.5;
           setFreq(t.hz, true);
+          /* A TAP is a deliberate "put me on THIS station", so move the receiver's
+             own tuner there as well. Sending only the per-client dspcontrol offset
+             left the audio on the old station until a digit was nudged (the owner's
+             report) - the offset alone does not re-centre the demod on some
+             receivers. Tap is a single act, not a drag, so moving the tuner is
+             exactly what is wanted here: the radio switches and the frame follows. */
+          try { send({ type: "setfrequency", params: freqParams(t.hz) }); } catch (e) {}
+          try { send({ type: "dspcontrol", params: dspParams(t.hz) }); } catch (e) {}
+          S.expectCenter = t.hz;
           try { dbg("tap " + (t.hz / 1e6).toFixed(4) + " MHz"); } catch (e) {}
         }
       }
@@ -2734,11 +2768,72 @@
      waterfall, and tap the marker to jump back. Device-local; a separate key from
      the app's own station favourites (wr_favs) so the two never collide. */
   var FAV_KEY = "sdr_favs";
+  /* Saved favourites can rot: an entry written while no frequency was known
+     stores hz = null, and a null frequency can never be matched again - so the
+     row showed as a bare star and its delete/tick/rename buttons did nothing.
+     Repair on every read: drop what has no usable frequency, give nameless
+     entries a real label, and collapse duplicates. */
+  function favSanitise(raw) {
+    var out = [], seen = {}, changed = false;
+    for (var i = 0; i < raw.length; i++) {
+      var f = raw[i] || {};
+      var hz = Number(f.hz);
+      if (!isFinite(hz) || hz <= 0) { hz = Number(f.f) || Number(f.freq) || 0; }
+      if (!isFinite(hz) || hz <= 0) { changed = true; continue; }      /* unusable */
+      var name = String(f.name == null ? "" : f.name).replace(/\s+/g, " ").trim();
+      if (!name || /^NaN/i.test(name) || name === "undefined") {
+        name = fmtShort(hz); changed = true;
+      }
+      var mode = String(f.mode || "AM").toLowerCase();
+      var key = Math.round(hz) + "|" + mode;
+      if (seen[key]) { changed = true; continue; }                      /* duplicate */
+      seen[key] = 1;
+      var o = { hz: Math.round(hz), name: name, mode: mode, t: f.t || Date.now() };
+      if (f.scan === false) o.scan = false;
+      if (f.grp) o.grp = f.grp;
+      out.push(o);
+    }
+    return { list: out, changed: changed };
+  }
+  /* One-time repair for a name clash: the receiver-favourites code further down
+     used to redeclare FAV_KEY/favList, so every frequency saved since then was
+     written into "sdr_fav_recv" and the frequency list read receiver records -
+     rows with no frequency, whose delete/rename buttons could never match.
+     Move the frequency records back where they belong. */
+  var _favMigrated = false;
+  function migrateRecvMix() {
+    if (_favMigrated) return;
+    _favMigrated = true;
+    try {
+      var raw = JSON.parse(localStorage.getItem("sdr_fav_recv") || "[]");
+      if (!Array.isArray(raw) || !raw.length) return;
+      var keep = [], moved = [];
+      raw.forEach(function (e) {
+        if (!e) return;
+        if (e.u) keep.push(e);                                    /* real receiver favourite */
+        else if (e.hz || e.f || e.name || e.mode) moved.push(e);   /* frequency favourite, wrong key */
+      });
+      if (!moved.length) return;
+      var cur = [];
+      try { cur = JSON.parse(localStorage.getItem("sdr_favs") || "[]"); } catch (e) {}
+      if (!Array.isArray(cur)) cur = [];
+      var fixed = favSanitise(cur.concat(moved));
+      try { localStorage.setItem("sdr_favs", JSON.stringify(fixed.list.slice(0, 60))); } catch (e) {}
+      try { localStorage.setItem("sdr_fav_recv", JSON.stringify(keep.slice(0, 60))); } catch (e) {}
+    } catch (e) {}
+  }
   function favList() {
+    migrateRecvMix();
+    var raw = [];
     try {
       var a = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
-      return Array.isArray(a) ? a : [];
-    } catch (e) { return []; }
+      raw = Array.isArray(a) ? a : [];
+    } catch (e) { raw = []; }
+    var fixed = favSanitise(raw);
+    if (fixed.changed) {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(fixed.list.slice(0, 60))); } catch (e) {}
+    }
+    return fixed.list;
   }
   function favStore(l) {
     try { localStorage.setItem(FAV_KEY, JSON.stringify(l.slice(0, 60))); } catch (e) {}
@@ -2753,14 +2848,35 @@
   }
   function favAdd(hz, name, mode) {
     var l = favList(), m = String(mode || S.mode).toLowerCase();
-    var hit = favFind(hz, m);
+    var n = Math.round(Number(hz));
+    if (!isFinite(n) || n <= 0) {
+      /* fall back to whatever the receiver is actually showing */
+      n = Math.round(Number(S.freq) || Number(frameHz()) || 0);
+    }
+    if (!isFinite(n) || n <= 0) {
+      try { if (window.toast) window.toast("No frequency to save yet"); } catch (e) {}
+      return false;
+    }
+    var hit = favFind(n, m);
     if (hit) { if (name) hit.f.name = name; }
-    else l.push({ hz: Math.round(hz), name: name || fmtShort(hz), mode: m, t: Date.now() });
+    else {
+      var clean = String(name == null ? "" : name).trim();
+      if (!clean || /^NaN/i.test(clean)) clean = fmtShort(n);
+      l.push({ hz: n, name: clean, mode: m, t: Date.now() });
+    }
     favStore(l);
+    return true;
   }
   function favRemove(hz, mode) {
+    var l = favList();
     var hit = favFind(hz, mode);
-    if (hit) { var l = favList(); l.splice(hit.i, 1); favStore(l); }
+    if (hit) { l.splice(hit.i, 1); favStore(l); return; }
+    /* unmatched: remove the first entry carrying that raw value, so a broken
+       row can still be cleared by its ✕ button */
+    var want = Number(hz);
+    for (var i = 0; i < l.length; i++) {
+      if (Number(l[i].hz) === want) { l.splice(i, 1); favStore(l); return; }
+    }
   }
   function favBadge() { try { buildFavStar(); favStarSync(); } catch (e) {}
     var l = favList(), here = favFind(S.freq, S.mode);
@@ -3043,9 +3159,15 @@
        stay on screen without scrolling */
     var shortView = window.innerHeight <= 700;
     if (room < 150) {                                         /* very tight: minimum viable */
-      specH = shortView ? 34 : 44; waterH = shortView ? 44 : 60;
+      /* the owner asked for a LONGER spectrum, and this tight branch used to give it
+         only 44px (34 on short screens) - raised so the trace is readable even when
+         the panel has little room. The panel scrolls internally, so nothing is lost. */
+      specH = shortView ? 46 : 58; waterH = shortView ? 44 : 60;
     } else {
-      specH = Math.round(Math.min(110, Math.max(shortView ? 38 : 48, room * 0.30)));
+      /* owner wanted a TALLER spectrum: it used to cap at 110px, which left the
+         trace cramped against the ruler. More of the free height goes to the
+         spectrum now (and the waterfall still gets whatever is left over). */
+      specH = Math.round(Math.min(170, Math.max(shortView ? 46 : 64, room * 0.42)));
       waterH = Math.round(Math.max(shortView ? 44 : 58, room - specH));
       if (specH + waterH > room) waterH = Math.max(shortView ? 44 : 58, room - specH);
     }
@@ -3217,6 +3339,13 @@
       ".sdr-pickrow b{flex:0 0 auto;font-size:10.5px;font-weight:700;color:#0b1218;background:#7fd0ff;" +
       "border-radius:5px;padding:2px 5px}" +
       ".sdr-pickrow span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      /* star that pins a receiver to the top of the picker */
+      ".sdr-pickrow span.fav{flex:0 0 auto;width:26px;text-align:center;font-size:16px;" +
+      "color:#5c6a7d;overflow:visible}" +
+      ".sdr-pickrow span.fav.on{color:#ffd24a;text-shadow:0 0 8px rgba(255,210,74,.55)}" +
+      ".sdr-favhead{position:sticky;top:0;z-index:2;padding:7px 10px;font-size:11px;" +
+      "font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8fd8ea;" +
+      "background:#0d1620;border-bottom:1px solid #1b2430}" +
       /* ---- receiver list gets its width back; a favourite star beside the frequency ---- */
       "#sdrView .sdr-top{gap:6px!important}" +
       "#sdrMenuBtn{flex:0 0 auto!important;min-width:26px!important;padding:0 5px!important}" +
@@ -3718,8 +3847,21 @@
   function decText(v) {
     if (!v || typeof v !== "object") return "";
     try {
+      /* WSJT-X family decodes from the RECEIVER'S OWN decoder (FT8/FT4/JT65/JT9/
+         WSPR/Q65). OpenWebRX parses jt9's output into
+         {timestamp, db, dt, freq, msg, callsign?, locator?} and ships it as a
+         secondary_demod message - so this is the radio decoding the air, not a
+         web lookup. Show the numbers that matter: signal report, time delta,
+         absolute audio frequency and the message itself. */
+      if (typeof v.msg === "string" && v.msg) {
+        var p = [];
+        if (v.db !== undefined && v.db !== null && isFinite(v.db)) p.push((v.db > 0 ? "+" : "") + v.db + " dB");
+        if (v.dt !== undefined && v.dt !== null && isFinite(v.dt)) p.push("dt " + v.dt);
+        if (v.freq) p.push((v.freq / 1000).toFixed(3) + " kHz");
+        p.push(v.msg);
+        return p.join("   ");
+      }
       if (typeof v.message === "string" && v.message) return v.message;
-      if (typeof v.msg === "string" && v.msg) return v.msg;
       if (typeof v.text === "string" && v.text) return v.text;
       if (typeof v.data === "string" && v.data) return v.data;
       if (typeof v.call === "string" || typeof v.callsign === "string") {
@@ -3787,6 +3929,107 @@
     if (d) { d.textContent = (S.rds && S.rds.meta) ? S.rds.meta : "waiting for station info…"; d.style.display = (S.rds && S.rds.meta) ? "" : "none"; }
     if (b) b.style.display = (b.textContent = (S.rds && S.rds.now) ? S.rds.now : "") ? "" : "none";
     if (c) c.style.display = (c.textContent = (S.rds && S.rds.rt) ? S.rds.rt : "") ? "" : "none";
+  }
+
+  /* ============================================ DIGITAL VOICE CALLER ID
+     Who is talking on DMR / YSF / D-STAR / NXDN / M17. The receiver's own
+     decoder (dsdcc + codecserver) knows the IDs and the RadioID/talker-alias
+     lookup adds the callsign, and OpenWebRX ships all of it as a "metadata"
+     message. Nothing displayed it, so the panel sat blank. */
+  function dvModeOf(v) {
+    if (!v || typeof v !== "object") return "";
+    var m = String(v.mode || v.modulation || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (m === "DSTAR") return "D-STAR";
+    if (m === "DMR" || m === "YSF" || m === "NXDN" || m === "M17" || m === "P25") return m;
+    /* some builds omit mode - recognise by the fields present */
+    if (v.ourcall || v.yourcall || v.departure || v.destination && v.message) return "D-STAR";
+    if (v.talkeralias || v.additional) return "DMR";
+    if (v.up !== undefined && v.down !== undefined) return "YSF";
+    return "";
+  }
+  function dvWho(call, name) {
+    call = String(call == null ? "" : call).trim();
+    name = String(name == null ? "" : name).trim();
+    if (!call) return name;
+    return name ? call + " (" + name + ")" : call;
+  }
+  function dvLabel(v) {
+    var mode = dvModeOf(v);
+    if (!mode) return "";
+    var sync = String(v.sync || "");
+    if (sync && sync !== "voice") return "";        /* data burst, not a talker */
+    var call = "", name = "", dest = "", ts = "";
+    if (mode === "DMR") {
+      call = (v.additional && v.additional.callsign) || "";
+      name = (v.additional && v.additional.fname) || "";
+      var al = String(v.talkeralias || "");
+      if (al) {
+        var mm = /^([A-Z0-9]{3,})[\s,]+(.*)$/i.exec(al);
+        if (mm) { if (!call) call = mm[1]; if (!name) name = mm[2]; }
+        else if (!call) call = al;
+      }
+      if (!call && v.source) call = String(v.source);
+      if (v.target && String(v.target) !== "0") {
+        dest = (String(v.type || "group").toLowerCase() === "direct" ? "ID " : "TG ") + v.target;
+      }
+      if (v.slot === 0 || v.slot === 1) ts = " TS" + (v.slot + 1);
+      var who = dvWho(call, name);
+      if (!who) return "";
+      return "DMR" + ts + " \u00b7 " + who + (dest ? " \u2192 " + dest : "");
+    }
+    if (mode === "YSF") {
+      call = String(v.source || "");
+      dest = String(v.down || v.up || "");
+      if (!call) return "";
+      return "YSF \u00b7 " + dvWho(call) + (dest && dest !== "ALL" ? " \u2192 " + dest : "");
+    }
+    if (mode === "D-STAR") {
+      call = String(v.ourcall || "");
+      dest = String(v.yourcall || "");
+      var dvDest = String(v.destination || "");
+      if (!call) return "";
+      return "D-STAR \u00b7 " + dvWho(call) + (dest ? " \u2192 " + dest : "") +
+             (dvDest ? " \u00b7 " + dvDest : "");
+    }
+    if (mode === "NXDN") {
+      call = String(v.source || "");
+      if (!call) return "";
+      return "NXDN \u00b7 " + dvWho(call, v.name) + (v.destination ? " \u2192 " + v.destination : "");
+    }
+    if (mode === "M17" || mode === "P25") {
+      call = String(v.source || "");
+      if (!call) return "";
+      return mode + " \u00b7 " + dvWho(call, v.name) + (v.destination ? " \u2192 " + v.destination : "");
+    }
+    return "";
+  }
+  var _dvLast = "";
+  function dvMeta(v) {
+    var lbl = dvLabel(v);
+    if (!lbl) return false;
+    var t = el("sdrDecTitle");
+    if (t) t.textContent = lbl;                  /* stays put while they talk */
+    try { decShow(true); } catch (e) {}
+    if (lbl !== _dvLast) {                        /* one log line per new talker */
+      _dvLast = lbl;
+      var box = el("sdrDecLog");
+      if (box) {
+        var d = new Date();
+        var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+        var row = document.createElement("div");
+        row.className = "dmsg";
+        var l2 = document.createElement("span");
+        l2.className = "dlbl";
+        l2.textContent = p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()) + "  ";
+        var b2 = document.createElement("span");
+        b2.className = "dbody";
+        b2.textContent = lbl;
+        row.appendChild(l2); row.appendChild(b2);
+        box.insertBefore(row, box.firstChild);
+        while (box.children.length > 80) box.removeChild(box.lastChild);
+      }
+    }
+    return true;
   }
 
   function decShow(show) {
@@ -4334,9 +4577,97 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     g.beginPath(); g.moveTo(Math.max(0, Math.min(W, nx2)), 0); g.lineTo(Math.max(0, Math.min(W, nx2)), H); g.stroke();
     g.restore();
     drawFavs(g, W, H, true);
+    /* dB scale down both edges: the numbers are the receiver's REAL level window
+       (S.wfMin..S.wfMax), so a peak's height can be read off directly. */
+    try { drawDbScale(g, W, H); } catch (e) {}
     /* no separate tuning cursor: the dial IS the needle above (it used to be
        fixed at screen centre when the picture panned under the finger - not
        anymore: the picture is fixed and the needle moves) */
+  }
+
+  /* Signal scale down both edges of the spectrum, labelled in S-UNITS.
+     The labels are a FIXED ladder - S1, S3, S5, S7, S9, then +10, +20, +40, +60 -
+     NOT a value derived from the visible dB window. Deriving them printed odd
+     readings like S9+16 / S9+36 and filled the edge with numbers that crowded each
+     other (the owner's complaint), and it also stopped at whatever the window
+     happened to hold instead of running up to +60. Each rung is a real level
+     (S9 = 54 dB above S0, +60 = 114 dB above S0 in 6 dB S-units), so a peak still
+     reads correctly; only the LABELS are the tidy set. Rungs outside the current
+     window are skipped, and when the box is short, rungs that would overlap are
+     dropped rather than squeezed. */
+  var S_LADDER = [
+    [0,   "S1"], [12, "S3"], [24, "S5"], [36, "S7"], [54, "S9"],
+    [64,  "+10"], [74, "+20"], [94, "+40"], [114, "+60"]
+  ];
+  /* fallback rungs used only when the window is too narrow for the tidy ladder -
+     a scale showing two numbers looks broken, so fill in the gaps */
+  var S_LADDER_FINE = [
+    [0, "S1"], [6, "S2"], [12, "S3"], [18, "S4"], [24, "S5"], [30, "S6"],
+    [36, "S7"], [42, "S8"], [48, "S9-"], [54, "S9"], [59, "+5"], [64, "+10"],
+    [69, "+15"], [74, "+20"], [84, "+30"], [94, "+40"], [104, "+50"], [114, "+60"]
+  ];
+  function drawDbScale(g, W, H) {
+    var lo = S.wfMin, hi = S.wfMax;
+    if (!isFinite(lo) || !isFinite(hi) || (hi - lo) < 1) return;
+    var fsz = H < 80 ? 9 : 10;
+    var minGap = fsz + 7;                    /* stop labels colliding */
+
+    /* pick the rungs: the tidy ladder normally, the fine one only if the window
+       holds fewer than three of them */
+    function rungsIn(ladder) {
+      var out = [];
+      for (var k = ladder.length - 1; k >= 0; k--) {
+        var db = DB_S0 + ladder[k][0];
+        if (db < lo || db > hi) continue;
+        var fr = (db - lo) / (hi - lo);
+        out.push({ lbl: ladder[k][1], db: db, y: Math.round((1 - fr) * (H - 2)) + 1 });
+      }
+      return out;
+    }
+    var rungs = rungsIn(S_LADDER);
+    if (rungs.length < 3) rungs = rungsIn(S_LADDER_FINE);
+    if (!rungs.length) return;
+
+    g.save();
+    g.font = "700 " + fsz + "px ui-monospace,Menlo,Consolas,monospace";
+    g.textBaseline = "middle";
+    var lastY = -1e9;
+    for (var i = 0; i < rungs.length; i++) {           /* top (strongest) first */
+      var lbl = rungs[i].lbl;
+      var y = rungs[i].y;
+      if (y < fsz / 2) y = Math.ceil(fsz / 2);
+      if (y > H - fsz / 2) y = Math.floor(H - fsz / 2);
+      if (y - lastY < minGap) continue;                 /* too close to the one above */
+      lastY = y;
+      var tw = g.measureText(lbl).width;
+      var th = fsz + 3;
+      g.strokeStyle = "rgba(150,190,225,.30)";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(0, y + 0.5); g.lineTo(5, y + 0.5);
+      g.moveTo(W - 5, y + 0.5); g.lineTo(W, y + 0.5);
+      g.stroke();
+      /* left label */
+      g.fillStyle = "rgba(4,7,12,.74)";
+      g.fillRect(5, y - th / 2, tw + 6, th);
+      g.fillStyle = "#9fd3e8";
+      g.textAlign = "left";
+      g.fillText(lbl, 8, y);
+      /* right label */
+      g.fillStyle = "rgba(4,7,12,.74)";
+      g.fillRect(W - 5 - (tw + 6), y - th / 2, tw + 6, th);
+      g.fillStyle = "#9fd3e8";
+      g.textAlign = "right";
+      g.fillText(lbl, W - 8, y);
+    }
+    /* unit marker so the numbers are not bare */
+    g.fillStyle = "rgba(159,211,232,.85)";
+    g.textAlign = "left";
+    g.font = "700 " + (fsz - 1) + "px ui-monospace,Menlo,Consolas,monospace";
+    g.fillText("S", 8, Math.ceil(fsz / 2) + 1);
+    g.textAlign = "right";
+    g.fillText("S", W - 8, Math.ceil(fsz / 2) + 1);
+    g.restore();
   }
 
   /* Only the NEWEST fft is drawn, at most once per animation frame. Frames used to
@@ -4606,8 +4937,47 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
   }
 
 
+/* ---- S-meter ballistics ---------------------------------------------------
+   The raw level moves with every syllable on SSB, so the bar, the number and
+   the needle jump and never settle. Smooth the DISPLAYED level with a
+   selectable time constant - the same idea as a slow/medium/fast meter switch.
+     off   = instant (raw)
+     fast  = follows speech
+     med   = default, readable
+     slow  = settles on the average signal
+     xslow = very steady, best for weak SSB */
+/* attack (rising) / release (falling) time constants in seconds. A meter that
+   rises quickly and falls slowly holds the peaks instead of flickering with
+   every syllable - that is what makes an SSB signal readable. */
+var SM_TAU = { off:      { a: 0,    r: 0 },
+               fast:     { a: 0.06, r: 0.25 },
+               med:      { a: 0.30, r: 0.90 },
+               slow:     { a: 1.00, r: 2.50 },
+               xslow:    { a: 2.60, r: 5.00 } };
+function smRaw() {
+  return (S.smeterDb === null || S.smeterDb === undefined) ? null : S.smeterDb + S.smeterOffset;
+}
+function smSmoothStep(dt) {
+  var t = smRaw();
+  if (t === null) return false;
+  var tc = SM_TAU[S.smAgc] || SM_TAU.med;
+  if (!tc || (!tc.a && !tc.r)) { if (S.smDisp !== t) { S.smDisp = t; return true; } return false; }
+  if (S.smDisp === null || !isFinite(S.smDisp)) { S.smDisp = t; return true; }
+  var before = S.smDisp;
+  var tau = (t > S.smDisp) ? tc.a : tc.r;      /* attack up, release down */
+  S.smDisp += (t - S.smDisp) * (1 - Math.exp(-dt / tau));
+  if (Math.abs(t - S.smDisp) < 0.05) S.smDisp = t;
+  return Math.abs(S.smDisp - before) > 0.005;
+}
+var _smTimer = null;
+function smStart() {
+  if (_smTimer) return;
+  _smTimer = setInterval(function () { if (smSmoothStep(0.05)) drawSmeter(); }, 50);
+}
+
 function drawSmeter() {
-    var dbm = S.smeterDb + S.smeterOffset;
+    var showed = (S.smDisp === null || !isFinite(S.smDisp)) ? smRaw() : S.smDisp;
+    var dbm = (showed === null) ? DB_S0 : showed;
     var bar = el("sdrSmeterBar");
     if (bar) {
       var pct = (dbm + 127) / 114 * 100;
@@ -4615,10 +4985,10 @@ function drawSmeter() {
       bar.style.width = pct.toFixed(1) + "%";
     }
     var v = el("sdrSmeterVal");
-    if (v) v.textContent = sLabel(dbToS(dbm));
+    if (v) v.textContent = sLabelAt(dbm);
     var mark = el("sdrSScaleMark");
-    if (mark) mark.style.left = S.smeterDb === null ? "0%" :
-      Math.max(0, Math.min(100, (S.smeterDb + S.smeterOffset + 127) / 114 * 100)).toFixed(1) + "%";
+    if (mark) mark.style.left = smRaw() === null ? "0%" :
+      Math.max(0, Math.min(100, (dbm + 127) / 114 * 100)).toFixed(1) + "%";
     var d = el("sdrDbm");
     if (d) d.textContent = dbm.toFixed(1) + " dBm";
   }
@@ -4743,6 +5113,7 @@ function drawSmeter() {
   function wire() {
     if (S.ready) return;
     S.ready = true;
+    try { smStart(); } catch (e) {}     /* keeps the meter smooth, redraws at 20 fps */
 
     /* saved state */
     try {
@@ -4756,6 +5127,8 @@ function drawSmeter() {
       }
       var o = localStorage.getItem("sdr_off");
       if (o !== null) S.smeterOffset = +o;
+      var ag = localStorage.getItem("sdr_smagc");
+      if (ag && (ag === "off" || SM_TAU[ag] !== undefined)) S.smAgc = ag;
       var st = localStorage.getItem("sdr_step");
       if (st && +st > 0) S.step = +st;
       var zz = localStorage.getItem("sdr_zoom");
@@ -5033,6 +5406,27 @@ function drawSmeter() {
         drawSmeter();
         drawCalRule();
       };
+    }
+
+    /* S-meter speed buttons (fast / medium / slow / x-slow / instant) */
+    var agc = el("sdrSmAgc");
+    if (agc) {
+      var paint = function () {
+        [].forEach.call(agc.querySelectorAll("button"), function (b) {
+          b.classList.toggle("on", b.getAttribute("data-sp") === S.smAgc);
+        });
+      };
+      agc.onclick = function (e) {
+        var t = e.target;
+        while (t && t !== agc && !t.getAttribute("data-sp")) t = t.parentNode;
+        if (!t || t === agc) return;
+        S.smAgc = t.getAttribute("data-sp");
+        try { localStorage.setItem("sdr_smagc", S.smAgc); } catch (er) {}
+        S.smDisp = null;                 /* re-seed, don't slide in from far away */
+        paint();
+        try { drawSmeter(); } catch (er) {}
+      };
+      paint();
     }
 
     var bands = el("sdrBands");
@@ -5393,21 +5787,86 @@ function drawSmeter() {
     var cur = sel.selectedIndex;
     if (btn.dataset.idx !== String(cur)) btn.dataset.idx = String(cur);
   }
+  /* ---- favourite receivers -------------------------------------------------
+     With hundreds of receivers in the list, retyping the same search every time
+     to get back to one you like is the annoying part. A ⭐ pins a receiver to the
+     TOP of the picker, so it is one tap away and needs no search at all. Stored
+     per device (localStorage), keyed by the receiver's URL so it survives a
+     station-list refresh. */
+  var RECV_FAV_KEY = "sdr_fav_recv";
+  function recvFavList() {
+    try { var a = JSON.parse(localStorage.getItem(RECV_FAV_KEY) || "[]"); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function recvFavSave(l) {
+    try { localStorage.setItem(RECV_FAV_KEY, JSON.stringify(l.slice(0, 60))); } catch (e) {}
+  }
+  function recvFavToggle(url, name) {
+    if (!url) return false;
+    var l = recvFavList(), i = -1;
+    for (var k = 0; k < l.length; k++) if (l[k].u === url) { i = k; break; }
+    if (i >= 0) l.splice(i, 1); else l.unshift({ u: url, n: name || url });
+    recvFavSave(l);
+    return i < 0;                       /* true = it was just added */
+  }
+  function attrEsc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
   function pickSheetRender(filter) {
     var list = el("sdrPickList"), sel = el("sdrPick");
     if (!list || !sel) return;
-    var f = String(filter || "").toLowerCase(), out = "", n = 0;
-    for (var i = 0; i < sel.options.length; i++) {
-      var txt = String(sel.options[i].textContent || "");
-      if (i === 0 && /pick a receiver/i.test(txt)) continue;      /* the placeholder is not a choice */
-      if (f && txt.toLowerCase().indexOf(f) < 0) continue;
-      var tag = /kiwi/i.test(txt) ? '<b>Kiwi</b>' : '';
-      out += '<div class="sdr-pickrow' + (i === sel.selectedIndex ? " cur" : "") + '" data-i="' + i + '">' +
-             tag + '<span>' + txt.replace(/</g, "&lt;") + '</span></div>';
-      n++;
-      if (n > 900) break;
+    var f = String(filter || "").toLowerCase();
+    var favs = {}, favUrls = [], i, txt, url;
+    recvFavList().forEach(function (x) { if (x && x.u) { favs[x.u] = 1; favUrls.push(x.u); } });
+
+    function row(i2, txt2, url2) {
+      var on = !!favs[url2];
+      var tag = /kiwi/i.test(txt2) ? "<b>Kiwi</b>" : "";
+      return '<div class="sdr-pickrow' + (i2 === sel.selectedIndex ? " cur" : "") +
+        '" data-i="' + i2 + '">' +
+        '<span class="fav' + (on ? " on" : "") + '" data-url="' + attrEsc(url2) +
+        '" data-n="' + attrEsc(txt2) + '" title="' +
+        (on ? "remove from favourites" : "add to favourites") + '">' + (on ? "\u2605" : "\u2606") + "</span>" +
+        tag + "<span>" + txt2.replace(/</g, "&lt;") + "</span></div>";
     }
+
+    var top = "", rest = "", n = 0;
+    /* favourites first - even when they do not match the current search, a
+       starred receiver should still be one tap away */
+    for (i = 0; i < favUrls.length; i++) {
+      for (var j = 0; j < sel.options.length; j++) {
+        if (sel.options[j].value !== favUrls[i]) continue;
+        txt = String(sel.options[j].textContent || "");
+        if (f && txt.toLowerCase().indexOf(f) < 0) break;
+        top += row(j, txt, favUrls[i]);
+        n++;
+        break;
+      }
+    }
+    for (i = 0; i < sel.options.length; i++) {
+      txt = String(sel.options[i].textContent || "");
+      url = sel.options[i].value;
+      if (i === 0 && /pick a receiver/i.test(txt)) continue;
+      if (favs[url]) continue;                                  /* already listed above */
+      if (f && txt.toLowerCase().indexOf(f) < 0) continue;
+      rest += row(i, txt, url);
+      if (++n > 900) break;
+    }
+    var out = "";
+    if (top) out += '<div class="sdr-favhead">\u2605 Favourites</div>' + top;
+    if (rest) out += (top ? '<div class="sdr-favhead">All receivers</div>' : "") + rest;
     list.innerHTML = out || '<div class="sdr-pickrow">no match</div>';
+
+    list.querySelectorAll(".sdr-pickrow .fav").forEach(function (s) {
+      s.onclick = function (ev) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        var added = recvFavToggle(s.getAttribute("data-url"), s.getAttribute("data-n"));
+        pickSheetRender(el("sdrPickSearch") ? el("sdrPickSearch").value : "");
+        if (added) status("\u2605 saved to favourites");
+      };
+    });
     list.querySelectorAll(".sdr-pickrow").forEach(function (r) {
       r.onclick = function () {
         var i2 = +r.dataset.i;
@@ -5959,7 +6418,14 @@ function drawSmeter() {
                scanForceDb: function (v) { SCAN.forceDb = v; }, sqlLine: drawSqlLine, sqlMark: drawSqlMark, squelchDb: squelchDb, syncLiveSliders: syncLiveSliders, groupsList: groupsList, setScanGroup: setScanGroup, scanGroup: scanGroup,
                renameFav: renameFav, setFavGroup: setFavGroup, favGroupName: favGroupName, busyNow: busyNow, scanMode: function (m) { if (m) { SCAN.mode = m; scanModeSave(); } return SCAN.mode; }, scanFavs: scanFavs, scanSignal: scanSignalPct,
                favAdd: favAdd, favRemove: favRemove, favList: favList, favRender: favRender,
-               favHitTest: favHitTest, favSaveRow: favSaveRow, drawFavs: drawFavs },
+               favHitTest: favHitTest, favSaveRow: favSaveRow, drawFavs: drawFavs,
+               dvMeta: dvMeta, dvLabel: dvLabel },
+    /* entry point for other pages (the shortwave list): tune the receiver to a
+       frequency and optionally switch mode */
+    tuneTo: function (hz, mode) {
+      try { if (mode) setMode(mode, true); } catch (e) {}
+      setFreq(hz, true);
+    },
     onShow: function () { startAutoFit();
       wire();
       try { fitSdr(); } catch (e) {}

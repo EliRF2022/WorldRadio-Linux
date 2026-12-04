@@ -118,6 +118,14 @@
     background:linear-gradient(rgba(10,15,25,.55),#0a0f19 45%)}
   .fs-reset{color:var(--dim);font-size:12px;font-weight:700;padding:10px 6px;
     background:none;border:0;cursor:pointer}
+  /* backup result line: the path wraps, the buttons are big enough to read */
+  .bk-path{font-size:11.5px;line-height:1.35;color:var(--dim);word-break:break-all;
+    margin:2px 0 8px}
+  .bk-btn{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;
+    gap:6px;padding:11px 10px;border-radius:11px;font-size:12.5px;font-weight:700;
+    background:var(--panel);border:1px solid var(--line);color:var(--txt);cursor:pointer;
+    font-family:inherit;line-height:1.15;text-align:center}
+  .bk-btn:active{background:rgba(53,224,255,.12)}
   .fs-chk{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:11px;
     background:var(--panel);border:1px solid var(--line);cursor:pointer}
   .fs-chk input{width:17px;height:17px;accent-color:#35e0ff;margin:0}
@@ -184,6 +192,81 @@
   .f8-dim{border-color:#6b7f99;box-shadow:none;opacity:.7}
   .f8-pop b{color:var(--txt)}
   .f8-pop small{color:var(--dim)}
+  /* FT8 spot list: flag · call · country/state · miles · dB */
+  .f8-list{flex:0 0 auto;max-height:32vh;overflow-y:auto;border-top:1px solid var(--line);
+    background:rgba(6,10,16,.86);-webkit-overflow-scrolling:touch}
+  .f8-list:empty{display:none}
+  .f8-row{display:flex;align-items:center;gap:7px;padding:7px 11px;font-size:12px;
+    border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}
+  .f8-row:active{background:rgba(53,224,255,.12)}
+  .f8-row .fl{flex:0 0 auto;width:20px;text-align:center;font-size:15px;line-height:1}
+  .f8-row .cl{flex:0 0 auto;font-weight:800;color:#dff6ff;letter-spacing:.02em}
+  .f8-row .co{flex:1 1 auto;min-width:0;color:var(--dim);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .f8-row .co b{color:#9fd3e8;font-weight:700}
+  .f8-row .mi{flex:0 0 auto;font-weight:800;color:#9dff6b;font-variant-numeric:tabular-nums}
+  .f8-row .db{flex:0 0 auto;color:#8fd8ea;font-variant-numeric:tabular-nums;min-width:38px;
+    text-align:right}
+  .f8-next{margin-left:8px;color:#8fd8ea;font-weight:700;white-space:nowrap}
+  /* ---------- shortwave station list ---------- */
+  .sw-count{margin-left:auto;font-size:11px;color:var(--dim);font-weight:700}
+  /* the panel is a flex COLUMN: every row except the list must refuse to shrink,
+     or the browser squeezes the category chips to ~11px and the list below makes
+     them look covered (the owner's report). Only the list flexes, and it needs
+     min-height:0 so 400 rows can actually scroll instead of overflowing. */
+  .sw-sched{flex:0 0 auto;margin:0 12px;padding:7px 10px;border-radius:9px;font-size:11px;font-weight:700;
+    color:#9fd3e8;background:rgba(53,224,255,.09);border:1px solid rgba(53,224,255,.22)}
+  .sw-sched.busy{color:#ffd24a;border-color:rgba(255,210,74,.45)}
+  .sw-cats{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;padding:8px 12px 4px;scrollbar-width:none;
+    min-height:44px;align-items:flex-start}
+  .sw-cats::-webkit-scrollbar{display:none}
+  .sw-chip{flex:0 0 auto;padding:7px 10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--dim);font-size:11.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;white-space:nowrap;line-height:1.25}
+  .sw-chip b{color:#8fd8ea;font-weight:800;margin-left:3px}
+  .sw-chip.on{color:#0b1218;background:#7fd0ff;border-color:#7fd0ff}
+  .sw-chip.on b{color:#0b1218}
+  /* the action row must adapt to the window: the search box drops to its own
+     line and the buttons wrap, so nothing is ever clipped off the edge */
+  .sw-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;padding:9px 12px 0;
+    align-items:center}
+  .sw-bar input{flex:1 1 150px;min-width:120px;min-height:36px;padding:9px 12px;border-radius:10px;
+    background:var(--panel);border:1px solid var(--line);color:var(--txt);font-size:13px;outline:none}
+  .sw-bar input:focus{border-color:rgba(53,224,255,.55)}
+  .sw-favbtn{flex:0 0 auto;width:38px;min-height:36px;font-size:15px;color:#5c6a7d}
+  .sw-favbtn.on{color:#ffd24a;border-color:rgba(255,210,74,.55)}
+  .sw-note{flex:0 0 auto;padding:7px 13px 8px;font-size:11px;line-height:1.4;color:var(--dim)}
+  @media (max-width:470px){
+    .sw-bar{gap:6px}
+    .sw-bar input{flex:1 1 100%;min-height:34px}
+    .sw-favbtn{width:36px;min-height:34px}
+  }
+  .sw-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:10px}
+  .sw-row{display:flex;align-items:center;gap:9px;padding:9px 12px;cursor:pointer;
+    border-bottom:1px solid rgba(255,255,255,.055)}
+  .sw-row:active{background:rgba(53,224,255,.10)}
+  /* pager: 8,385 entries need pages, not a dead "first 400" note */
+  .sw-pager{flex:0 0 auto;display:flex;align-items:center;gap:5px;flex-wrap:wrap;
+    padding:8px 12px;border-top:1px solid var(--line);background:rgba(6,10,16,.9)}
+  .sw-pager.hide{display:none!important}
+  .sw-pg{min-width:34px;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);font-size:12px;font-weight:800;cursor:pointer;
+    font-family:inherit;line-height:1}
+  .sw-pg.on{background:#7fd0ff;border-color:#7fd0ff;color:#0b1218}
+  .sw-pg:disabled{opacity:.35;cursor:default}
+  .sw-pg-gap{color:var(--dim);font-weight:800;padding:0 2px}
+  .sw-pg-info{margin-left:auto;font-size:11px;color:var(--dim);font-weight:700;white-space:nowrap}
+  .sw-star{flex:0 0 auto;width:20px;text-align:center;font-size:15px;color:#5c6a7d}
+  .sw-star.on{color:#ffd24a;text-shadow:0 0 7px rgba(255,210,74,.5)}
+  .sw-khz{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;
+    color:#9fd3e8;min-width:52px}
+  .sw-flag{flex:0 0 auto;font-size:15px;width:20px;text-align:center}
+  .sw-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+  .sw-body b{font-size:12.5px;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sw-body i{font-size:10.5px;font-style:normal;color:var(--dim);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sw-tune{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#9dff6b;white-space:nowrap}
+  .sw-none{padding:18px 14px;font-size:12.5px;color:var(--dim)}
   .f8-acts{display:flex;gap:6px;margin-top:8px}
   .f8-use,.f8-listen{flex:1;padding:7px 9px;border-radius:9px;font-size:11.5px;
     font-weight:700;line-height:1;cursor:pointer;font-family:inherit;
@@ -741,7 +824,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1367</span>
+        <span id="ldBuild" class="ld-ver">v2.1396</span>
       </div>
     </div>
 
@@ -787,6 +870,8 @@
     </div>
 
     <button class="ld-card wide" id="ldWebcams"><span class="ld-ico">&#128247;</span><div><b>Webcams</b><i>Live traffic &amp; city cameras — California, London</i></div></button>
+<button class="ld-card wide" id="ldSw"><span class="ld-ico">🌐</span><div><b>Shortwave Stations</b><i>The world's big broadcasters — tap one and the SDR tunes to it</i></div></button>
+<button class="ld-card wide" id="ldVu"><span class="ld-ico">📡</span><div><b>VHF / UHF Frequencies</b><i>Airports, public safety, military, marine — tap to tune</i></div></button>
 <button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
 <button class="ld-card wide" id="ldLogs"><span class="ld-ico">📋</span><div><b>Logs</b><i>Everything the app did — tuning, modes, connections, and every error</i></div></button>
     
@@ -907,6 +992,10 @@
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
   .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
     overflow:hidden;border:1px solid #2a2f3a;}
+  .smagc{display:flex;gap:5px;flex:1;justify-content:flex-end}
+  .smagc button{padding:5px 9px;border-radius:8px;border:1px solid var(--line);
+    background:rgba(255,255,255,.04);color:var(--dim);font:600 11px/1 inherit;cursor:pointer}
+  .smagc button.on{background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.55);color:var(--fg)}
   #sdrSmeterBar{height:100%;width:0;border-radius:8px;transition:width .12s linear;
     background:linear-gradient(90deg,#00ff88 0%,#ffe14d 58%,#ff4d4d 100%);}
   .sdr-sval{font-family:ui-monospace,Consolas,monospace;font-size:.86rem;color:#00e5ff;
@@ -1037,6 +1126,15 @@
     <button id="bkExport" class="fs-reset" style="flex:1">📤 Export Backup</button>
     <button id="bkImport" class="fs-done"  style="flex:1">📥 Import Backup</button>
     <input type="file" id="bkFile" accept=".json" style="display:none">
+  </div>
+  <div id="bkSaved" class="fs-sub" style="display:none;padding:4px 2px 8px">
+    <div id="bkSavedMsg" style="font-size:12px;font-weight:700;margin-bottom:4px"></div>
+    <div id="bkSavedPath" class="bk-path"></div>
+    <div class="cats" style="gap:8px">
+      <button id="bkOpenFolder" class="bk-btn">&#128193; Open folder</button>
+      <button id="bkCopyPath" class="bk-btn">&#128203; Copy path</button>
+    </div>
+  </div>
   <div class="fs-lbl">Cache</div>
   <div class="cats" style="gap:8px">
     <button id="clearCache" class="fs-reset" style="flex:1">🧹 Clear cache</button>
@@ -1064,13 +1162,100 @@
   </div>
   <div class="f8-bands" id="f8Bands"></div>
   <div id="f8Map"></div>
-  <div class="f8-foot"><span id="f8Stat">—</span></div>
+  <!-- the map draws the picture; this list carries the DETAIL the owner asked
+       for: flag, country, state, distance from him and the signal report -->
+  <div id="f8List" class="f8-list"></div>
+  <div class="f8-foot"><span id="f8Stat">—</span><span id="f8Next" class="f8-next"></span></div>
 </div>
 
 <!-- ================= SDR page - handset-style remote =================
      A STATIC page: it drives an OpenWebRX/OpenWebRX+ receiver over the receiver's
      own websocket and draws the whole display itself. It never opens the
      receiver's web GUI, so the page stays put and these controls run the radio. -->
+<!-- ================= shortwave station list ================= -->
+<div id="swView" class="panel hide">
+  <div class="panel-head">
+    <button class="mini" id="swBack">&#8592;</button>
+    <span class="ph-title">&#128251; Shortwave Stations</span>
+    <span id="swCount" class="sw-count"></span>
+  </div>
+  <!-- which schedule is loaded, and a manual refresh (the page also refreshes
+       itself weekly, because EiBi re-issues the schedule every season) -->
+  <div id="swSched" class="sw-sched"></div>
+  <div class="sw-bar">
+    <input id="swQ" type="search" placeholder="Search station, country, language or kHz…" autocomplete="off"/>
+    <button id="swUpd" class="mini sw-favbtn" title="update from EiBi now">&#8635;</button>
+    <button id="swFavBtn" class="mini sw-favbtn" title="only favourites">&#9733;</button>
+  </div>
+  <div id="swCats" class="sw-cats"></div>
+  <div class="sw-note">Tap a station and the SDR receiver you have open tunes to it.
+    The schedule comes live from EiBi (seasonal, refreshed weekly); with no
+    connection the list falls back to the built-in one.</div>
+  <div id="swList" class="sw-list"></div>
+  <div id="swPager" class="sw-pager hide"></div>
+</div>
+
+<!-- ================= VHF / UHF frequency list =================
+     Airports live from OurAirports (public domain) + published standards for
+     public safety, military, marine, weather, amateur, rail and licence-free. -->
+<style>
+  .vu-add{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px;
+    margin:6px 10px 0;border-radius:10px;background:var(--item,#1b1b22);
+    border:1px solid var(--line,#2c2c36)}
+  .vu-add.hide{display:none!important}
+  .vu-add input,.vu-add select{padding:6px 8px;border-radius:8px;font-size:13px;
+    background:var(--bg,#111);color:var(--ink,#eee);border:1px solid var(--line,#333)}
+  .vu-add input[type=number]{width:140px}
+  .vu-add input[type=text]{flex:1;min-width:120px}
+  .vu-addmsg{font-size:12px;color:var(--accent2,#6cf)}
+</style>
+<div id="vuView" class="panel hide">
+  <div class="panel-head">
+    <button class="mini" id="vuBack">&#8592;</button>
+    <span class="ph-title">&#128225; VHF / UHF Frequencies</span>
+    <span id="vuCount" class="sw-count"></span>
+  </div>
+  <div id="vuSched" class="sw-sched"></div>
+  <div class="sw-bar">
+    <input id="vuQ" type="search" placeholder="Airport, ident, service, MHz or country…" autocomplete="off"/>
+    <button id="vuUpd" class="mini sw-favbtn" title="update airport list now">&#8635;</button>
+    <button id="vuFavBtn" class="mini sw-favbtn" title="only favourites">&#9733;</button>
+    <button id="vuAddBtn" class="mini sw-favbtn" title="add your own frequency">&#43;</button>
+    <button id="vuDataBtn" class="mini sw-favbtn" title="update the FCC + HFCC data from source (PC app)">&#10515;</button>
+    <button id="vuCsvBtn" class="mini sw-favbtn" title="import a CSV (RadioReference / SDR Console)">&#8679;</button>
+    <input id="vuCsvFile" type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none"/>
+  </div>
+  <div id="vuAddBox" class="vu-add hide">
+    <input id="vuAddF" type="number" step="0.0001" inputmode="decimal" placeholder="MHz e.g. 146.940"/>
+    <input id="vuAddN" type="text" placeholder="name (optional)"/>
+    <select id="vuAddM">
+      <option value="nfm">NFM</option><option value="fm">FM</option>
+      <option value="am">AM</option><option value="usb">USB</option>
+      <option value="lsb">LSB</option><option value="cw">CW</option>
+    </select>
+    <button id="vuAddSave" class="mini">save</button>
+    <span id="vuAddMsg" class="vu-addmsg"></span>
+  </div>
+  <div id="vuCats" class="sw-cats"></div>
+  <div id="vuStateRow" class="vu-add hide">
+    <span style="font-size:12px;color:var(--dim,#9aa)">FCC state</span>
+    <select id="vuState"></select>
+    <span id="vuStateCount" class="vu-addmsg"></span>
+  </div>
+  <div class="sw-note">Airports are live and worldwide. <b>My area</b> = Darlington Co /
+    Hartsville conventional + Palmetto 800 control channels. <b>Amateur</b> covers
+    every band 160 m → 3 cm with the published calling and digital dial
+    frequencies. <b>Public safety/Gov</b> = US national interoperability (VHF,
+    UHF, 700 &amp; 800 MHz) plus band guides for Europe, Australia and Japan.
+    Use &#11014; to import a county CSV you have (RadioReference sites export or
+    SDR Console custom CSV) &#8212; it lands in <b>My list</b>. <b>FCC public safety</b> is
+    the real thing: 2,281 licensed police/fire/EMS/city/county frequencies for
+    South Carolina, straight from the FCC's own ULS licence database, with agency
+    name, county and callsign. Other states on request.</div>
+  <div id="vuList" class="sw-list"></div>
+  <div id="vuPager" class="sw-pager hide"></div>
+</div>
+
      <div id="logsView" class="panel hide">
      <div class="panel-head">
      <button class="mini" id="logsHome">&#8592;</button>
@@ -1227,6 +1412,15 @@
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
     <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-71"></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
+    <div class="sdr-row"><label>S-meter speed</label>
+      <div class="smagc" id="sdrSmAgc">
+        <button type="button" data-sp="off">Instant</button>
+        <button type="button" data-sp="fast">Fast</button>
+        <button type="button" data-sp="med">Medium</button>
+        <button type="button" data-sp="slow">Slow</button>
+        <button type="button" data-sp="xslow">X&#8209;Slow</button>
+      </div>
+    </div>
     <div class="sdr-bands" id="sdrBands"></div>
   </div>
 </div>
@@ -3026,7 +3220,7 @@ function newsPlaceRender(json){
   box.innerHTML = out.slice(0, 8).map(function (l) {
     return '<div class="place" data-p="' + esc(l) + '">' + esc(l) + '</div>';
   }).join('');
-  box.classList.remove('hide');
+  box.style.display = 'block';
   [...box.querySelectorAll('.place')].forEach(function (d) {
     d.onclick = function () {
       const inp = $('newsPlaceQ');
@@ -3480,7 +3674,7 @@ window.onPlaces = function(json){
     box.innerHTML = list.map((p, i) =>
       `<div class="place" data-i="${i}">${esc(p.name)}<small>${esc(
         [p.admin1, p.country].filter(Boolean).join(', '))}</small></div>`).join('');
-    box.classList.remove('hide');
+    box.style.display = 'block';
     [...box.querySelectorAll('.place')].forEach(el => el.onclick = () => {
       const p = list[+el.dataset.i];
       wxPlace = {name: [p.name, p.admin1, p.country].filter(Boolean).join(', '),
@@ -3514,6 +3708,8 @@ function setView(v){
   $('sdrView').classList.toggle('hide', v !== 'sdr');
   if ($('logsView')) $('logsView').classList.toggle('hide', v !== 'logs');
   if ($('tvView')) $('tvView').classList.toggle('hide', v !== 'tv');
+  if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
+  if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
   if ($('wcView')) $('wcView').classList.toggle('hide', v !== 'webcam');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
@@ -3522,6 +3718,8 @@ function setView(v){
     $(id).classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1)));
   if (v === 'logs') { try { window.__wrLogFilter('all'); } catch (e) {} try { var lb=document.getElementById('logsBody'); if(lb) lb.scrollTop=lb.scrollHeight; } catch(e){} }
   if (v === 'sdr') { try { sdrPage.onShow(); } catch (e) {} }
+  if (v === 'sw' && window.swShow) { try { window.swShow(); } catch (e) {} }
+  if (v === 'vu' && window.vuShow) { try { window.vuShow(); } catch (e) {} }
   if (v === 'map') { applyChips(); try { gpsStart(); gpsDraw(); } catch (e) {} }
   if (v === 'atc' && !atcItems.length) requestAtc();
   if (v === 'tv' && window.tvShow) window.tvShow();
@@ -4937,7 +5135,7 @@ function showSdrsForFreq(mhz, kind){
       'and physically cannot hear airband. Use the button below, or tune it ' +
       'on your own radio.';
     $('snList').innerHTML = '';
-    box.classList.remove('hide');
+    box.style.display = 'block';
     return;
   }
 
@@ -4964,7 +5162,7 @@ function showSdrsForFreq(mhz, kind){
   $('snList').querySelectorAll('.sn-row').forEach(r => r.onclick = () => {
     openSdrViewer(r.dataset.u, r.dataset.n);
   });
-  box.classList.remove('hide');
+  box.style.display = 'block';
 }
 
 /* open a receiver in the app's own viewer (SdrActivity on Android, the
@@ -5684,6 +5882,7 @@ function openFt8(item){
   $('ft8View').classList.remove('hide');
   ft8BandChips();
   ft8StartAuto();
+  ft8NextStart();
   setTimeout(function (){
     ft8EnsureMap();
     try { ft8Map.invalidateSize(); } catch (e) {}
@@ -5702,6 +5901,22 @@ function ft8StartAuto(){
 }
 function ft8StopAuto(){
   if (ft8Timer){ clearInterval(ft8Timer); ft8Timer = null; }
+  if (ft8NextTimer){ clearInterval(ft8NextTimer); ft8NextTimer = null; }
+}
+/* PSK Reporter data is not instant: each receiver uploads roughly every 5 minutes,
+   and the service allows ~1 request a minute from one IP, so a spot cannot appear
+   the moment it is decoded. Showing the countdown stops that wait looking frozen. */
+let ft8NextTimer = null;
+function ft8NextStart(){
+  if (ft8NextTimer) return;
+  ft8NextTimer = setInterval(function (){
+    const el = $('f8Next');
+    if (!el) return;
+    if ($('ft8View').classList.contains('hide')){ el.textContent = ''; return; }
+    if (ft8Busy){ el.textContent = '· fetching…'; return; }
+    const left = Math.max(0, 60 - Math.round((Date.now() - ft8Last) / 1000));
+    el.textContent = left > 0 ? '· refresh in ' + left + 's' : '· refreshing…';
+  }, 1000);
 }
 /* Open the FT8 view on the OWNER's own receiver - used by the TV menu so it is
    one tap and no mouse. PSK Reporter keys spots by the RECEIVER's callsign, and
@@ -5771,6 +5986,7 @@ window.onPsk = function (xml){
       snr:  parseInt(r.getAttribute('sNR') || '0', 10),
       hz:   parseInt(r.getAttribute('frequency') || '0', 10),
       dxcc: r.getAttribute('senderDXCC') || '',
+      code: r.getAttribute('senderDXCCCode') || '',
       rloc: rloc,
       rcall: r.getAttribute('receiverCallsign') || '',
       rpos: gridToLatLon(rloc)
@@ -5780,6 +5996,169 @@ window.onPsk = function (xml){
   ft8At = new Date();
   ft8Draw(hits, want);
 };
+/* ---------------------------------------------------------------------------
+   FT8 EXTRAS: flag, distance from YOU, and (for US stations) the state.
+   PSK Reporter sends the DXCC country name and the sender's grid, but no state
+   and no distance, so both are derived here. Distance is measured from your own
+   position (GPS fix if you have one, else your QTH) straight to the sender grid,
+   and the state comes from that grid's coordinates.
+   --------------------------------------------------------------------------- */
+const DXCC_ISO = {
+  'united states':'US','alaska':'US','hawaii':'US','canada':'CA','mexico':'MX',
+  'argentina':'AR','bolivia':'BO','brazil':'BR','chile':'CL','colombia':'CO',
+  'ecuador':'EC','guyana':'GY','paraguay':'PY','peru':'PE','suriname':'SR',
+  'uruguay':'UY','venezuela':'VE','belize':'BZ','costa rica':'CR','cuba':'CU',
+  'dominican republic':'DO','el salvador':'SV','guatemala':'GT','haiti':'HT',
+  'honduras':'HN','nicaragua':'NI','panama':'PA','puerto rico':'PR',
+  'jamaica':'JM','trinidad & tobago':'TT','bahamas':'BS','barbados':'BB',
+  'bermuda':'BM','aruba':'AW','cayman islands':'KY','netherlands antilles':'CW',
+  'turks & caicos islands':'TC','anguilla':'AI','antigua & barbuda':'AG',
+  'st. lucia':'LC','grenada':'GD','dominica':'DM','st. vincent':'VC',
+  'montserrat':'MS','st. kitts & nevis':'KN','british virgin islands':'VG',
+  'us virgin islands':'VI','falkland islands':'FK','greenland':'GL',
+  'fed. rep. of germany':'DE','germany':'DE','england':'GB','scotland':'GB',
+  'wales':'GB','northern ireland':'GB','ireland':'IE','france':'FR','italy':'IT',
+  'spain':'ES','portugal':'PT','netherlands':'NL','belgium':'BE',
+  'switzerland':'CH','austria':'AT','poland':'PL','czech republic':'CZ',
+  'slovak republic':'SK','hungary':'HU','romania':'RO','bulgaria':'BG',
+  'greece':'GR','turkey':'TR','ukraine':'UA','belarus':'BY','sweden':'SE',
+  'norway':'NO','finland':'FI','denmark':'DK','iceland':'IS','luxembourg':'LU',
+  'malta':'MT','cyprus':'CY','monaco':'MC','andorra':'AD','liechtenstein':'LI',
+  'san marino':'SM','vatican':'VA','slovenia':'SI','croatia':'HR','serbia':'RS',
+  'bosnia-herzegovina':'BA','montenegro':'ME','north macedonia':'MK',
+  'albania':'AL','moldova':'MD','lithuania':'LT','latvia':'LV','estonia':'EE',
+  'european russia':'RU','asiatic russia':'RU','russia':'RU','kaliningrad':'RU',
+  'japan':'JP','china':'CN','hong kong':'HK','macao':'MO','taiwan':'TW',
+  'south korea':'KR','north korea':'KP','mongolia':'MN','india':'IN',
+  'pakistan':'PK','bangladesh':'BD','sri lanka':'LK','nepal':'NP',
+  'bhutan':'BT','maldives':'MV','thailand':'TH','vietnam':'VN',
+  'malaysia':'MY','singapore':'SG','indonesia':'ID','philippines':'PH',
+  'brunei':'BN','timor-leste':'TL','myanmar':'MM','cambodia':'KH','laos':'LA',
+  'kazakhstan':'KZ','uzbekistan':'UZ','kyrgyzstan':'KG','tajikistan':'TJ',
+  'turkmenistan':'TM','azerbaijan':'AZ','georgia':'GE','armenia':'AM',
+  'afghanistan':'AF','iran':'IR','iraq':'IQ','israel':'IL','jordan':'JO',
+  'lebanon':'LB','syria':'SY','saudi arabia':'SA','united arab emirates':'AE',
+  'qatar':'QA','kuwait':'KW','oman':'OM','bahrain':'BH','yemen':'YE',
+  'egypt':'EG','morocco':'MA','algeria':'DZ','tunisia':'TN','libya':'LY',
+  'sudan':'SD','ethiopia':'ET','somalia':'SO','kenya':'KE','tanzania':'TZ',
+  'uganda':'UG','nigeria':'NG','ghana':'GH','senegal':'SN',"ivory coast":'CI',
+  'cameroon':'CM','angola':'AO','zambia':'ZM','zimbabwe':'ZW','malawi':'MW',
+  'mozambique':'MZ','botswana':'BW','namibia':'NA','south africa':'ZA',
+  'madagascar':'MG','mauritius':'MU','australia':'AU','new zealand':'NZ',
+  'fiji':'FJ','papua new guinea':'PG','new caledonia':'NC',
+  'french polynesia':'PF','solomon islands':'SB','vanuatu':'VU','samoa':'WS',
+  'tonga':'TO','cook islands':'CK','guam':'GU','american samoa':'AS',
+  'antarctica':'AQ','svalbard':'SJ','jan mayen':'SJ','faroe islands':'FO',
+  'gibraltar':'GI','canary islands':'ES','madeira':'PT','azores':'PT',
+  'balearic islands':'ES','sardinia':'IT','sicily':'IT','corsica':'FR',
+  'crete':'GR','dodecanese':'GR','mount athos':'GR','aland islands':'FI'
+};
+function ft8Flag(dxcc, code){
+  let iso = DXCC_ISO[String(dxcc || '').toLowerCase().trim()];
+  if (!iso && code) iso = DXCC_ISO[String(code).toLowerCase().trim()];
+  if (!iso || iso.length !== 2) return '🌐';
+  try {
+    return String.fromCodePoint.apply(null,
+      iso.toUpperCase().split('').map(function (ch){ return 127397 + ch.charCodeAt(0); }));
+  } catch (e) { return '🌐'; }
+}
+/* Approximate US state boxes, checked in order. Only used to label a spot whose
+   grid square is inside the box - it is a label, not a legal boundary. */
+const US_BOX = [
+  ['AK',51.0,71.5,-170.0,-129.0],['HI',18.8,22.3,-160.5,-154.5],
+  ['ME',43.0,47.5,-71.2,-66.8],['NH',42.6,45.4,-72.6,-70.5],
+  ['VT',42.7,45.1,-73.5,-71.4],['MA',41.2,42.9,-73.6,-69.8],
+  ['RI',41.1,42.1,-71.9,-71.0],['CT',40.9,42.1,-73.8,-71.7],
+  ['NJ',38.9,41.4,-75.6,-73.8],['DE',38.4,39.9,-75.8,-75.0],
+  ['MD',37.8,39.8,-79.5,-74.9],['PA',39.6,42.3,-80.6,-74.6],
+  ['NY',40.4,45.1,-79.8,-71.8],['WV',37.1,40.7,-82.7,-77.6],
+  ['VA',36.5,39.5,-83.7,-75.2],['NC',33.8,36.7,-84.4,-75.4],
+  ['SC',32.0,35.3,-83.4,-78.5],['GA',30.3,35.1,-85.7,-80.7],
+  ['FL',24.3,31.1,-87.7,-79.8],['AL',30.1,35.1,-88.5,-84.8],
+  ['MS',30.1,35.0,-91.7,-88.0],['TN',34.9,36.7,-90.4,-81.6],
+  ['KY',36.4,39.2,-89.6,-81.9],['OH',38.3,42.0,-85.0,-80.5],
+  ['IN',37.7,41.8,-88.1,-84.7],['IL',36.9,42.6,-91.6,-87.0],
+  ['MI',41.6,48.3,-90.5,-82.3],['WI',42.4,47.1,-93.0,-86.7],
+  ['MN',43.4,49.4,-97.3,-89.4],['IA',40.3,43.6,-96.7,-90.1],
+  ['MO',35.9,40.7,-95.9,-89.0],['AR',33.0,36.6,-94.7,-89.6],
+  ['LA',28.9,33.1,-94.1,-88.8],['TX',25.8,36.6,-106.7,-93.5],
+  ['OK',33.6,37.1,-103.1,-94.4],['KS',36.9,40.1,-102.2,-94.6],
+  ['NE',39.9,43.1,-104.1,-95.2],['SD',42.4,45.9,-104.1,-96.4],
+  ['ND',45.9,49.1,-104.1,-96.5],['CO',36.9,41.1,-109.1,-102.0],
+  ['NM',31.3,37.1,-109.1,-103.0],['AZ',31.3,37.1,-114.9,-109.0],
+  ['UT',36.9,42.1,-114.1,-109.0],['NV',35.0,42.1,-120.1,-114.0],
+  ['WY',40.9,45.1,-111.1,-104.0],['MT',44.3,49.1,-116.1,-104.0],
+  ['ID',41.9,49.1,-117.3,-111.0],['WA',45.5,49.1,-124.8,-116.9],
+  ['OR',41.9,46.3,-124.6,-116.4],['CA',32.4,42.1,-124.5,-114.1],
+  ['DC',38.7,39.0,-77.2,-76.8]
+];
+function ft8UsState(p){
+  if (!p) return '';
+  for (let i = 0; i < US_BOX.length; i++){
+    const b = US_BOX[i];
+    if (p[0] >= b[1] && p[0] <= b[2] && p[1] >= b[3] && p[1] <= b[4]) return b[0];
+  }
+  return '';
+}
+/* your own position: GPS fix when the map has one, else Hartsville SC (EM94) */
+const FT8_HOME = [34.37, -80.07];
+function ft8MyPos(){
+  try {
+    if (typeof gpsPos !== 'undefined' && gpsPos &&
+        isFinite(gpsPos.lat) && isFinite(gpsPos.lon)) return [gpsPos.lat, gpsPos.lon];
+  } catch (e) {}
+  return FT8_HOME;
+}
+function ft8Miles(fromP, toP){
+  if (!fromP || !toP) return null;
+  return Math.round(haversineKm(fromP[0], fromP[1], toP[0], toP[1]) * 0.621371);
+}
+
+/* The spot list under the map. Sorted nearest-first because "what can I actually
+   work from here" is the useful order, and every row carries the country, the
+   state (US), the distance from the owner in miles and the dB report. Tapping a
+   row jumps the map to that station. */
+function ft8ListRender(rows){
+  const box = $('f8List');
+  if (!box) return;
+  if (!rows || !rows.length){ box.innerHTML = ''; box.classList.add('hide'); return; }
+  box.style.display = 'block';
+  const seen = {};
+  const uniq = [];
+  for (let i = 0; i < rows.length; i++){
+    const r = rows[i];
+    const k = ft8Norm(r.call) + '|' + r.hz;
+    if (!r.call || seen[k]) continue;
+    seen[k] = 1; uniq.push(r);
+  }
+  uniq.sort(function (a, b){
+    if (a.mi === null) return 1;
+    if (b.mi === null) return -1;
+    return a.mi - b.mi;
+  });
+  const CAP = 120;
+  let html = '';
+  for (let i = 0; i < uniq.length && i < CAP; i++){
+    const r = uniq[i];
+    const where = (r.dxcc || 'Unknown') + (r.st ? ' · ' + r.st : '');
+    html += '<div class="f8-row" data-i="' + i + '">' +
+      '<span class="fl">' + r.flag + '</span>' +
+      '<span class="cl">' + esc(r.call) + '</span>' +
+      '<span class="co">' + esc(where) + ' <b>' + (r.hz / 1000).toFixed(3) + '</b></span>' +
+      '<span class="mi">' + (r.mi === null ? '—' : r.mi.toLocaleString() + ' mi') + '</span>' +
+      '<span class="db">' + (r.snr > 0 ? '+' : '') + r.snr + ' dB</span></div>';
+  }
+  box.innerHTML = html;
+  const els = box.querySelectorAll('.f8-row');
+  for (let i = 0; i < els.length; i++){
+    els[i].onclick = function (){
+      const r = uniq[parseInt(this.getAttribute('data-i'), 10)];
+      if (!r || !r.pos || !ft8Map) return;
+      try { ft8Map.setView(r.pos, Math.max(ft8Map.getZoom(), 6)); } catch (e) {}
+    };
+  }
+}
+
 function ft8Draw(hits, want){
   ft8EnsureMap();
   ft8Layer.clearLayers();
@@ -5876,6 +6255,8 @@ function ft8Draw(hits, want){
   /* one fan per origin, from that origin to everything it heard */
   const pts = [];
   const senders = {};
+  const myP = ft8MyPos();
+  const rows = [];
   let lines = 0;
   for (let i = 0; i < origins.length; i++){
     const o = origins[i];
@@ -5894,18 +6275,26 @@ function ft8Draw(hits, want){
       }).addTo(ft8Layer);
       lines++;
       const km = haversineKm(o.pos[0], o.pos[1], p[0], p[1]);
+      const mi = ft8Miles(myP, p);
+      const st = ft8UsState(p);
+      const fl = ft8Flag(h.dxcc, h.code);
+      rows.push({ call: h.call, grid: h.grid, dxcc: h.dxcc, st: st, mi: mi,
+                  hz: h.hz, snr: h.snr, who: o.call, flag: fl, pos: p });
       L.circleMarker(p, {
         radius: 3.4, color: '#9dff6b', weight: 1,
         fillColor: '#9dff6b', fillOpacity: 0.78
       }).addTo(ft8Layer).bindPopup(
-        '<div class="f8-pop"><b>' + esc(h.call || '?') + '</b><br><small>' +
-        esc(h.grid || 'no grid') + (h.dxcc ? ' · ' + esc(h.dxcc) : '') + '<br>' +
+        '<div class="f8-pop"><b>' + fl + ' ' + esc(h.call || '?') + '</b><br><small>' +
+        esc(h.dxcc || 'unknown') + (st ? ' · ' + st : '') + '<br>' +
+        esc(h.grid || 'no grid') + ' · ' + Math.round(km).toLocaleString() + ' km' +
+        (mi !== null ? ' (' + mi.toLocaleString() + ' mi from you)' : '') + '<br>' +
         (h.hz / 1000).toFixed(3) + ' kHz · ' + h.snr + ' dB · heard by ' +
-        esc(o.call) + ' · ' + Math.round(km).toLocaleString() + ' km</small></div>');
+        esc(o.call) + '</small></div>');
     }
   }
 
   const n = Object.keys(senders).length;
+  ft8ListRender(rows);
   const stamp = ft8At
     ? ' · updated ' + String(ft8At.getHours()).padStart(2, '0') + ':' +
       String(ft8At.getMinutes()).padStart(2, '0')
@@ -6011,6 +6400,8 @@ $('viewAtc').onclick   = () => setView('atc');
 $('viewSdr').onclick   = () => setView('sdr');
 $('viewTv').onclick   = () => setView('tv');
 $('ldTvCard').onclick = () => setView('tv');
+$('ldSw').onclick = () => setView('sw');
+$('ldVu').onclick = () => setView('vu');
 $('atcBrowse').onclick  = () => openSkyBrowse();
 $('atcBack').onclick    = () => closeAirport();
 $('aptOnline').onclick  = () => openOnline();
@@ -6386,8 +6777,13 @@ requestSatellites();
 requestAtc();          // frequencies, so the airport panel is instant
 requestOnlineCoverage();   // which airports SkyListening actually has
 
+/* Caches that are re-downloaded, not settings: never put these in a backup -
+   wr_fcc_sync alone can be >1 MB of licence rows, which made the file huge. */
+const BK_SKIP = ["wr_fcc_sync","wr_windy_cache_v1","wr_tv_cache_v1","wr_tv_countries",
+  "sw_hfcc_v1"];
 const BK_KEYS = ["sdr_freq","sdr_good","sdr_mode","sdr_off","sdr_pick","sdr_scan_mode","sdr_scan_secs",
-  "sdr_step","sdr_wfmax","sdr_wfmin","sdr_zoom","sdr_favs","wr_favs","wr_hide_offline","wr_my_sdrs",
+  "sdr_step","sdr_wfmax","sdr_wfmin","sdr_zoom","sdr_favs","wr_favs","sw_fav","wr_vu_mine",
+  "wr_hide_offline","wr_my_sdrs",
   "wr_offline_urls","wr_sdr_cov","wr_showMap","wr_showRadio","wr_showSat","wr_showSdr",
   "wr_tv_cache_v1","wr_tv_chfavs","wr_tv_countries","wr_tv_favs","wr_tv_src","wr_units",
   "wr_wx_favs","wr_windy_cache_v1","wr_windy_key"];
@@ -6396,8 +6792,11 @@ const BK_KEYS = ["sdr_freq","sdr_good","sdr_mode","sdr_off","sdr_pick","sdr_scan
 function bkCollectAll(){
   var data = {};
   var keys = [], i, s;
-  try { s = localStorage; for (i=0;i<s.length;i++){ var k=s.key(i); if (k && /^(wr_|sdr_)/.test(k) && keys.indexOf(k)<0) keys.push(k); } } catch(e){}
-  BK_KEYS.forEach(function(k){ if (keys.indexOf(k)<0) keys.push(k); });
+  try { s = localStorage; for (i=0;i<s.length;i++){
+    var k=s.key(i);
+    if (k && /^(wr_|sdr_|sw_)/.test(k) && BK_SKIP.indexOf(k)<0 && keys.indexOf(k)<0) keys.push(k);
+  } } catch(e){}
+  BK_KEYS.forEach(function(k){ if (keys.indexOf(k)<0 && BK_SKIP.indexOf(k)<0) keys.push(k); });
   keys.forEach(function(k){ try{ var v=localStorage.getItem(k); if (v!==null) data[k]=v; }catch(e){} });
   var pill=document.querySelector('.ld-ver'); var ver=pill?pill.textContent.replace(/\s+/g,"").trim():"";
   return JSON.stringify({app:"WorldRadio",ver:ver,date:new Date().toISOString(),data:data}, null, 1);
@@ -6410,7 +6809,10 @@ function bkApply(txt){
   var n=0;
   /* drop keys we own that aren't in the backup, then write every stored value */
   var have=Object.keys(data);
-  [].concat(BK_KEYS).forEach(function(k){ try{ if (have.indexOf(k)<0) localStorage.removeItem(k); }catch(e){} });
+  [].concat(BK_KEYS).forEach(function(k){
+    if (BK_SKIP.indexOf(k)>=0) return;                 /* caches are not settings */
+    try{ if (have.indexOf(k)<0) localStorage.removeItem(k); }catch(e){}
+  });
   Object.keys(data).forEach(function(k){ try{
     var v=data[k];
     localStorage.setItem(k, typeof v==="string" ? v : JSON.stringify(v)); n++;
@@ -6419,21 +6821,73 @@ function bkApply(txt){
 }
 function exportBackup(){
   var json = bkCollectAll();
+  var stamp = new Date().toISOString().slice(0,10);
+  var fname = "WorldRadio-backup-" + stamp + ".json";
   var androidShell = (function(){ try{ return typeof window.Bridge==="object" && typeof window.Bridge.saveFile==="function"; }catch(e){ return false; } })();
-  if (androidShell){ try{ window.Bridge.saveFile("WorldRadio-backup-"+new Date().toISOString().slice(0,10)+".json", json); return; }catch(e){} }
-  /* file System Access API -> real "Save As" with a location picker */
-  if (window.showSaveFilePicker){
-    window.showSaveFilePicker({suggestedName:"WorldRadio-backup-"+new Date().toISOString().slice(0,10)+".json",
-      types:[{description:"JSON backup",accept:{"application/json":[".json"]}}]})
-      .then(function(f){ return f.createWritable().then(function(w){ return w.write(json).then(function(){ return w.close(); }); }); })
-      .then(function(){ toast('Backup saved'); })
-      .catch(function(e){ if(!(e&&e.name==="AbortError")) toast('Save cancelled or failed'); });
-    return;
-  }
-  var blob=new Blob([json],{type:'application/json'}), url=URL.createObjectURL(blob);
-  var a=document.createElement('a'); a.href=url; a.download='worldradio-backup-'+Date.now()+'.json'; a.click();
-  URL.revokeObjectURL(url); toast('Backup exported');
+  if (androidShell){ try{ window.Bridge.saveFile(fname, json); return; }catch(e){} }
+
+  /* PC: the data server shows the real Windows "Save as" dialog, so you choose
+     the folder yourself; it then writes the file there and reports the path.
+     (The WebView2 shell has no working save dialog of its own.) */
+  toast('Waiting for the save dialog\u2026');
+  bkShowSaved('', 'Waiting for the save dialog\u2026', null);
+  fetch('http://127.0.0.1:8771/api/backup/save', {
+    method:'POST', headers:{'Content-Type':'text/plain'},
+    body: JSON.stringify({name:fname, data:json, ask:(localStorage.getItem("wr_bk_noask")!=="1")})
+  }).then(function(r){ return r.json(); }).then(function(o){
+    if (o && o.cancelled){
+      toast('Save cancelled');
+      bkShowSaved('', 'Save cancelled', null);
+      return;
+    }
+    if (o && o.ok){
+      toast('Backup saved');
+      bkShowSaved(o.path, '\u2713 Backup saved', o.path);
+      return;
+    }
+    throw new Error((o && o.error) || 'save failed');
+  }).catch(function(){
+    /* no data server: plain browser download */
+    var blob=new Blob([json],{type:'application/json'}), url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download=fname; a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast('Backup exported as a download');
+    bkShowSaved('', 'Exported as a download \u2014 check your Downloads folder', null);
+  });
 }
+var bkLastPath = '';
+/* show the outcome under the buttons: path wraps, buttons stay readable */
+function bkShowSaved(path, msg, openPath){
+  var box = document.getElementById('bkSaved');
+  var m = document.getElementById('bkSavedMsg');
+  var pth = document.getElementById('bkSavedPath');
+  if (!box) return;
+  if (m) m.textContent = msg || '';
+  if (pth) pth.textContent = path || '';
+  box.style.display = 'block';
+  var folderBtn = document.getElementById('bkOpenFolder');
+  var copyBtn = document.getElementById('bkCopyPath');
+  if (folderBtn) folderBtn.onclick = function(){
+    if (openPath){
+      /* open the folder the file actually went to, not the default one */
+      var dir = String(openPath).replace(/[\\/][^\\/]*$/, '');
+      fetch('http://127.0.0.1:8771/api/backup/open?dir=' + encodeURIComponent(dir)).catch(function(){});
+    } else {
+      fetch('http://127.0.0.1:8771/api/backup/open').catch(function(){});
+    }
+  };
+  if (copyBtn) copyBtn.onclick = function(){
+    var t = path || '';
+    try {
+      if (navigator.clipboard) navigator.clipboard.writeText(t);
+      else { var i = document.createElement('textarea'); i.value = t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); }
+      toast('Path copied');
+    } catch (e) { toast('Could not copy'); }
+  };
+}
+
+function escHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function importBackup(e){
   var file = e.target.files && e.target.files[0]; if (!file) return;
   var reader = new FileReader();
@@ -6495,7 +6949,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1353"></script>
+<script src="sdr_page.js?v=2.1396"></script>
+<script src="sw_page.js?v=2.1396"></script>
+<script src="vu_page.js?v=2.1396"></script>
 <script src="rnnoise.js?v=2.1353"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
