@@ -1,0 +1,7 @@
+*.bak*
+__pycache__/
+*.pyc
+webview-data/
+.gradle/
+build/
+local.properties
