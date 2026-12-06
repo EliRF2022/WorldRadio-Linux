@@ -447,7 +447,7 @@
   /* Reserve the bar's strip so no view hides behind it (Android instead shrinks
      the WebView itself, which is why its bar needs nothing). */
   html.pnavon .panel, html.pnavon .landing, html.pnavon #ft8View,
-  html.pnavon .tv-menu, html.pnavon #tvPlayerWrap, html.pnavon #wcPlayerWrap,
+  html.pnavon .tv-menu, html.pnavon #tvPlayerWrap,
   html.pnavon .fsheet, html.pnavon #sheet, html.pnavon .sdr-sheet{
     bottom:calc(62px + var(--safe-b)) !important}
   body{padding-bottom:calc(62px + var(--safe-b))}
@@ -842,7 +842,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1419</span>
+        <span id="ldBuild" class="ld-ver">v2.1441</span>
       </div>
     </div>
 
@@ -887,7 +887,6 @@
       </button>
     </div>
 
-    <button class="ld-card wide" id="ldWebcams"><span class="ld-ico">&#128247;</span><div><b>Webcams</b><i>Live traffic &amp; city cameras — California, London</i></div></button>
 <button class="ld-card wide" id="ldSw"><span class="ld-ico">🌐</span><div><b>Shortwave Stations</b><i>The world's big broadcasters — tap one and the SDR tunes to it</i></div></button>
 <button class="ld-card wide" id="ldVu"><span class="ld-ico">📡</span><div><b>VHF / UHF Frequencies</b><i>Airports, public safety, military, marine — tap to tune</i></div></button>
 <button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
@@ -914,7 +913,6 @@
     <button id="viewAtc"   class="view">ATC</button>
     <button id="viewSdr"   class="view">SDR</button>
     <button id="viewTv" class="view">TV</button>
-    <button id="viewWebcam" class="view">Webcams</button>
     <button id="viewLogs" class="view">Logs</button>
   </div>
   <div class="chips">
@@ -1010,6 +1008,40 @@
   .sdr-scale{display:flex;justify-content:space-between;align-items:center;font-size:.66rem;
     color:#8a8f98;padding:0 2px;}
   .sdr-axis{color:#3a3f4a;text-transform:uppercase;letter-spacing:1.5px;}
+  /* ---- recorder card (front of the SDR page) ---- */
+  #sdrView > #sdrRecCard{flex:0 0 auto!important}
+  #sdrRecCard{display:flex;align-items:center;gap:9px;margin:8px 0 4px;padding:7px 9px;border-radius:12px;width:100%;max-width:100%;flex:0 0 auto;
+    background:linear-gradient(180deg,#12202c 0%,#0b141d 55%,#081018 100%);
+    border:1px solid rgba(53,224,255,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.55),0 6px 16px rgba(0,0,0,.35)}
+  #sdrRecCard.rec{border-color:rgba(255,90,90,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(255,90,90,.28),0 6px 18px rgba(255,60,60,.20)}
+  #sdrRecBtn{width:40px;height:40px;flex:0 0 auto;border-radius:50%;cursor:pointer;border:1px solid rgba(255,130,130,.6);
+    background:radial-gradient(circle at 35% 30%,#ff7a7a,#c22424 72%);color:#fff;font:800 10px/1 ui-monospace,Menlo,monospace;
+    letter-spacing:.5px;display:grid;place-items:center;padding:0}
+  #sdrRecBtn.rec{background:radial-gradient(circle at 35% 30%,#ffa0a0,#d81414 72%);animation:recpulse 1.4s infinite}
+  @keyframes recpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,70,70,.55)}50%{box-shadow:0 0 0 9px rgba(255,70,70,0)}}
+  #sdrRecMid{flex:1 1 auto;min-width:0}
+  #sdrRecTitle{font-size:9px;letter-spacing:2.4px;text-transform:uppercase;color:#79aec6;margin-bottom:1px}
+  #sdrRecInfo{font:700 12px ui-monospace,Menlo,Consolas,monospace;color:#d3ecf7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sdrRecBar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:5px;overflow:hidden}
+  #sdrRecProg{height:4px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:5px;overflow:hidden}
+  #sdrRecProg i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#35e0ff,#8affd0)}
+  #sdrRecTime{font:700 11px ui-monospace,Menlo,Consolas,monospace;color:#9fd8ea;margin-top:4px;letter-spacing:.3px}
+  #sdrRecCard .recbtns{display:flex;flex-direction:row;flex-wrap:wrap;gap:5px;flex:0 0 auto}
+  #sdrRecCard{max-height:none;box-sizing:border-box}
+  #sdrRecCard .mini.led{position:relative;padding-left:17px}
+  #sdrRecCard .mini.led::before{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);
+    width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.16);transition:background .15s,box-shadow .15s}
+  #sdrRecCard .mini.led.on{color:#eafcff;border-color:rgba(53,224,255,.85);
+    box-shadow:0 0 10px rgba(53,224,255,.45),inset 0 0 10px rgba(53,224,255,.15)}
+  #sdrRecCard .mini.led.on::before{background:#35e0ff;box-shadow:0 0 7px #35e0ff}
+  #sdrRecCard .mini.led.warm.on{border-color:rgba(255,190,80,.9);
+    box-shadow:0 0 10px rgba(255,190,80,.45),inset 0 0 10px rgba(255,190,80,.15)}
+  #sdrRecCard .mini.led.warm.on::before{background:#ffbe50;box-shadow:0 0 7px #ffbe50}
+  #sdrRecBar i{display:block;height:100%;width:0;border-radius:3px;
+    background:linear-gradient(90deg,#2fd27a,#e8d24a 68%,#ff5d5d);transition:width .12s linear}
+  #sdrRecCard .mini.text{font-size:11px;padding:0 10px;height:30px;flex:0 0 auto}
   .sdr-spec{width:100%;height:92px;display:block;border-radius:8px 8px 0 0;
     background:#04070c;border:1px solid #2a2f3a;border-bottom:0;}
   .sdr-water{width:100%;height:240px;display:block;border-radius:0 0 8px 8px;
@@ -1031,7 +1063,7 @@
     min-width:78px;text-align:right;}
   .sdr-status{font-size:.72rem;color:#8a8f98;padding:8px 2px 0;}
   .sdr-status.ok{color:#00ff88;} .sdr-status.bad{color:#ff7b7b;}
-  .sdr-streamstats{font-size:.66rem;font-family:ui-monospace,Consolas,monospace;color:#6fb3e0;padding:4px 2px 0;letter-spacing:.1px;text-align:center;}
+  .sdr-streamstats{font-size:.72rem;font-family:ui-monospace,Consolas,monospace;color:#7fc4ef;padding:5px 2px 0;letter-spacing:.1px;text-align:center;}
   .sdr-logrow{display:flex;align-items:center;gap:8px;padding:6px 2px;}
   .sdr-logcount{font-size:.7rem;color:#8a8f98;}
   .sdr-log{background:#0b0f14;border:1px solid #23303c;border-radius:6px;margin:4px 0 8px;
@@ -1350,6 +1382,9 @@
 
   <div id="sdrModes" class="sdr-modes"></div>
 
+
+
+
   <div id="sdrDec" class="sdr-dec hide">
     <div class="sdr-dec-head"><span id="sdrDecTitle">Decoder</span><button class="mini text" id="sdrDecCopy" title="copy the whole board">&#x29C9; Copy</button><button class="mini text" id="sdrDecSave" title="save the board to a text file">&#x1F4BE; Save</button><button class="mini" id="sdrDecClear" title="clear">✕</button></div>
     <div class="sdr-dec-cw hide">
@@ -1363,7 +1398,12 @@
   </div>
 
   <div class="sdr-scale">
-    <span id="sdrScaleL">—</span><span class="sdr-axis">tap the waterfall to tune</span><span id="sdrScaleR">—</span>
+    <span id="sdrScaleL">—</span>
+    <span style="display:flex;align-items:center;gap:7px">
+      <span class="sdr-axis">hover for frequency</span>
+      <button class="mini" id="sdrCentre" style="font-size:10px;padding:2px 9px;white-space:nowrap" title="put the receiver back on the dial - use when the signal has drifted off the screen">◎ Centre</button>
+    </span>
+    <span id="sdrScaleR">—</span>
   </div>
   <canvas id="sdrSpectrum" class="sdr-spec"></canvas>
   <canvas id="sdrWater" class="sdr-water"></canvas>
@@ -1375,9 +1415,26 @@
     <span id="sdrDbm" class="sdr-dbm">— dBm</span>
   </div>
 
-  <div id="sdrStatus" class="sdr-status">Not connected.</div>
+  <!-- recorder: appended inside the audio strip (volume / squelch) at runtime -->
+  <div id="sdrRecCard">
+    <button id="sdrRecBtn" title="record what you are hearing">●</button>
+    <div id="sdrRecMid">
+      <div id="sdrRecTitle">Recorder</div>
+      <div id="sdrRecInfo">idle · tap ● to record</div>
+      <div id="sdrRecBar" title="input level"><i id="sdrRecLevel"></i></div>
+      <div id="sdrRecProg"><i id="sdrRecProgFill"></i></div>
+      <div id="sdrRecTime" style="display:none"></div>
+    </div>
+    <div class="recbtns">
+      <button class="mini text led" id="sdrRecPlay" title="play the recording (or the opened file)">▶ Play</button>
+      <button class="mini text led" id="sdrRecOpen" title="open a WAV file and play it here">Open…</button>
+      <button class="mini text led warm" id="sdrRecSave" title="save the recording as a WAV file - you choose the folder">Save…</button>
+    </div>
+  </div>
 
-  <div id="sdrStreamStats" class="sdr-streamstats">0 B session · 0 B/s live · 0 B today · 0 B week · 0 B month</div>
+<div id="sdrStreamStats" class="sdr-streamstats">0 B session · 0 B/s live · 0 B today · 0 B week · 0 B month</div>
+
+  <div id="sdrStatus" class="sdr-status">Not connected.</div>
 
   <div class="sdr-bottom">
     <button id="sdrMenuBtn2">☰ Menu</button>
@@ -1411,6 +1468,7 @@
       <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
         <input id="sdrNb" type="checkbox" style="width:20px;height:20px;flex:0 0 auto">
         <input id="sdrNbLevel" type="range" min="1" max="100" value="25" style="flex:1" title="impulse threshold - higher blanks louder crackles">
+        <label style="display:flex;align-items:center;gap:3px;font-size:11px;flex:0 0 auto;white-space:nowrap" title="automatic: tracks the noise floor and sets the threshold for you"><input id="sdrNbAuto" type="checkbox" style="width:16px;height:16px;flex:0 0 auto">Auto</label>
         <b id="sdrNbLbl" style="min-width:34px;text-align:right;font-size:11px">25</b>
       </span>
     </div>
@@ -1462,6 +1520,12 @@
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
     <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-8"><button type="button" class="mini text" id="sdrCalDefault" title="back to the factory calibration">Default</button></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
+    <div class="sdr-row" style="gap:6px;flex-wrap:wrap">
+      <button id="sdrCalZero" class="sdr-btn" type="button" title="with no antenna (or on an empty channel) press this once: whatever the receiver hears right now becomes S0">Set S0 from noise</button>
+      <button id="sdrCalAuto" class="sdr-btn" type="button" title="forget the hand setting for THIS receiver and let the meter zero itself on that receiver's own noise floor">↺ Auto</button>
+      <span id="sdrCalRx" style="font-size:10px;opacity:.7;white-space:nowrap">cal per receiver</span>
+      <span id="sdrCalRaw" style="font-size:10px;opacity:.75;white-space:nowrap">raw —</span>
+    </div>
     <div class="sdr-row"><label>S-meter speed</label>
       <div class="smagc" id="sdrSmAgc">
         <button type="button" data-sp="off">Instant</button>
@@ -1651,9 +1715,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1353"></script>
-<script src="three.min.js?v=2.1353"></script>
-<script src="satellite.min.js?v=2.1353"></script>
+<script src="leaflet.js?v=2.1441"></script>
+<script src="three.min.js?v=2.1441"></script>
+<script src="satellite.min.js?v=2.1441"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -3774,11 +3838,10 @@ function setView(v){
   if ($('tvView')) $('tvView').classList.toggle('hide', v !== 'tv');
   if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
   if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
-  if ($('wcView')) $('wcView').classList.toggle('hide', v !== 'webcam');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
   $('top').classList.toggle('bare', bare);
-  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewWebcam','viewLogs'].forEach(id =>
+  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs'].forEach(id =>
     $(id).classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1)));
   if (v === 'logs') { try { window.__wrLogFilter('all'); } catch (e) {} try { var lb=document.getElementById('logsBody'); if(lb) lb.scrollTop=lb.scrollHeight; } catch(e){} }
   if (v === 'sdr') { try { sdrPage.onShow(); } catch (e) {} }
@@ -3787,7 +3850,6 @@ function setView(v){
   if (v === 'map') { applyChips(); try { gpsStart(); gpsDraw(); } catch (e) {} }
   if (v === 'atc' && !atcItems.length) requestAtc();
   if (v === 'tv' && window.tvShow) window.tvShow();
-  if (v === 'webcam' && window.wcShow) window.wcShow();
   $('hint').textContent = isGlobe
     ? 'drag to spin · pinch to zoom · tap a dot to listen'
     : isMap ? 'drag the map · pinch to zoom · tap a dot to listen' : '';
@@ -6825,7 +6887,7 @@ updateCam();                    // position the camera even when starting on the
 window.wrBack = function () {
   try {
     var overlays = ['filtSheet', 'sheet', 'np', 'tvMenuList', 'tvPlayerWrap',
-                    'tvCountries', 'wcPlayerWrap'];
+                    'tvCountries'];
     for (var i = 0; i < overlays.length; i++) {
       var el = document.getElementById(overlays[i]);
       if (el && !el.classList.contains('hide')) {
@@ -7046,10 +7108,10 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="sdr_page.js?v=2.1419"></script>
-<script src="sw_page.js?v=2.1409"></script>
-<script src="vu_page.js?v=2.1409"></script>
-<script src="rnnoise.js?v=2.1353"></script>
+<script src="sdr_page.js?v=2.1441"></script>
+<script src="sw_page.js?v=2.1441"></script>
+<script src="vu_page.js?v=2.1441"></script>
+<script src="rnnoise.js?v=2.1441"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7278,7 +7340,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1353"></script>
+<script src="hls.min.js?v=2.1441"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
@@ -7559,7 +7621,8 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   function watchForPicture(url, name, label){
     var started = Date.now();
     nativeTimer = setInterval(function(){
-      var vv = label === 'tv' ? $('tvVideo') : $('wcVideo');
+      if (label !== 'tv') return;   /* the webcams view was removed */
+      var vv = $('tvVideo');
       if (!vv) return;
       if (vv.videoWidth > 0){ clearInterval(nativeTimer); nativeTimer = null; return; }
       if (Date.now() - started > 6000){
@@ -7835,817 +7898,12 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   $('tvVideo').onclick = function(){};
 })();
 </script>
-<style>
-
-  /* ================= WEBCAMS view ================= */
-  #wcView{flex-direction:column;background:#05070d;overflow-y:auto;padding:0 0 14px}
-  #wcView .wc-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0a0e14;z-index:7;flex-wrap:wrap}
-#wcView .wc-actions{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);background:#0c111a;flex-wrap:wrap;z-index:6}
-  #wcView .wc-title{font-weight:700;font-size:14px;color:var(--txt)}
-  #wcView .mini{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:14px;display:grid;place-items:center}
-  #wcView .mini:active{transform:scale(.93)}
-  #wcLive.on{color:#ff6b6b;border-color:rgba(255,107,107,.55);background:rgba(255,107,107,.12)}
-  #wcMap{height:34vh;min-height:190px;width:100%;background:#070b12;flex:0 0 auto}
-  #wcChips{display:flex;gap:6px;overflow-x:auto;padding:9px 12px 3px;scrollbar-width:none;flex:0 0 auto}
-  #wcChips::-webkit-scrollbar{display:none}
-  #wcChips button{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--dim);border-radius:11px;padding:7px 11px;font-size:11.5px;font-weight:650;cursor:pointer}
-  #wcChips button.on{background:rgba(53,224,255,.14);color:var(--cyan);border-color:rgba(53,224,255,.45)}
-  #wcChips button i{font-style:normal;font-size:10px;opacity:.65;margin-left:3px}
-  #wcStat2{font-size:11px;color:var(--dim);padding:5px 13px 0}
-  #wcList{display:grid;grid-template-columns:repeat(auto-fill,minmax(186px,1fr));gap:12px;padding:10px 12px;align-content:start}
-  .wc-card{display:flex;flex-direction:column;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;overflow:hidden;position:relative;text-align:left;font:inherit;color:inherit}
-  .wc-card img{display:block;width:100%;height:110px;object-fit:cover;border-radius:8px;background:#0a0f18}
-  .wc-card .wn{font-size:12.5px;color:var(--txt);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wc-card .wp{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wc-card .wb{position:absolute;top:14px;left:14px;font-size:9px;font-weight:800;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:rgba(220,40,40,.9);color:#fff}
-  .wc-card .wb.still{background:rgba(0,0,0,.66);color:#ffd54a}
-  .wc-card:hover{border-color:rgba(53,224,255,.42)}
-  .wc-card:active{transform:scale(.985)}
-  .wc-empty{padding:24px 16px;color:var(--dim);font-size:12.5px;text-align:center}
-  @media(max-width:520px){#wcList{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.wc-card img{height:92px}}
-  #wcPlayerWrap{position:fixed;inset:0;background:#000;z-index:46;display:flex;flex-direction:column}
-  #wcPlayerWrap.hide{display:none!important}
-  #wcPlayerHead{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(8,12,20,.96);border-bottom:1px solid var(--line)}
-  #wcPlayerHead .t{flex:1;font-size:12.5px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #wcPlayerHead .mini{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:14px;display:grid;place-items:center}
-  #wcWorldRow{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(8,12,20,.96);
-    border-bottom:1px solid var(--line);flex-wrap:wrap}
-  #wcWorldRow.hide{display:none!important}
-  #wcWorldRow input{flex:1 1 210px;min-width:0;padding:9px 11px;border-radius:9px;font-size:12.5px;
-    border:1px solid var(--line);background:#070b12;color:var(--txt)}
-  #wcWorldRow button{padding:9px 12px;border-radius:9px;font-size:12px;font-weight:700;
-    border:1px solid var(--line);background:var(--panel);color:var(--txt)}
-  #wcWorldRow span{color:var(--amber,#ffb020);font-size:11.5px}
-  #wcStage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
-  #wcStage video{width:100%;height:100%;object-fit:contain;background:#000}
-  #wcStage img{max-width:100%;max-height:100%;object-fit:contain}
-  #wcPlayerStat{font-size:11px;color:var(--dim);padding:6px 12px;background:rgba(8,12,20,.96)}
-
-</style>
-
-<div id="wcView" class="panel hide">
-  <div class="wc-head">
-    <button class="mini" id="wcHome" title="Back">&#8592;</button>
-    <span class="wc-title">&#128247; Webcams</span>
-    <span id="wcCount" class="ph-sub"></span>
-  </div>
-  <div class="wc-actions">
-    <button id="wcLive" class="mini wide" title="live video only">LIVE</button>
-    <button id="wcMore" class="mini wide" title="load more cameras">+ Regions</button>
-    <button id="wcWorldBtn" class="mini wide" title="worldwide cameras (needs a free Windy API key)">&#127757; Worldwide</button>
-    <button id="wcReload" class="mini" title="reload">&#8635;</button>
-  </div>
-  <div id="wcWorldRow" class="hide">
-    <input id="wcWorldKey" type="text" placeholder="paste your free Windy API key" autocomplete="off">
-    <button id="wcWorldSave">Save &amp; load</button>
-    <button id="wcWorldHelp">Get a free key</button>
-    <span id="wcWorldState" style="display:none"></span>
-  </div>
-  <div id="wcMap"></div>
-  <div id="wcChips"></div>
-  <div id="wcStat2">&nbsp;</div>
-  <div id="wcList"></div>
-</div>
-
-<div id="wcPlayerWrap" class="hide">
-  <div id="wcPlayerHead">
-    <button class="mini" id="wcClose" title="Back">&#8592;</button>
-    <span class="t" id="wcName">&mdash;</span>
-    <button class="mini" id="wcShot" title="refresh frame">&#8635;</button>
-    <button class="mini" id="wcNative" title="Play in the TV player (hardware video)" style="display:none">&#9974;</button>
-  </div>
-  <div id="wcStage"><video id="wcVideo" controls playsinline webkit-playsinline></video><img id="wcImg" alt=""></div>
-  <div id="wcPlayerStat">&mdash;</div>
-</div>
 
 
 <script>
-/* ================= WEBCAMS ====================================================
-   Two keyless, CORS-open public sources (both verified reachable):
-     • Caltrans CCTV  - California highway cameras, ~3,600 of them across 12
-       districts, and most stream REAL LIVE VIDEO (HLS .m3u8) plus a JPEG still.
-     • TfL JamCams    - ~890 London roadside cameras (JPEG stills, ~1/min).
-   Data is fetched live on demand (no bundled file), so it is always current and
-   nothing has to be shipped inside the APK. Fetch order is the same one the TV
-   page uses: Android native bridge -> direct fetch -> same-origin /api/proxy.
-   ========================================================================== */
-(function(){
-  "use strict";
-  var $ = function(id){ return document.getElementById(id); };
-
-  var SOURCES = {
-    tfl: {n:'\uD83C\uDDEC\uD83C\uDDE7 London', long:'London \u00b7 TfL JamCams',
-          url:'https://api.tfl.gov.uk/Place/Type/JamCam', kind:'tfl'},
-    d3:  {n:'CA D3', long:'California D3 \u00b7 Sacramento', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d3/cctv/cctvStatusD03.json'},
-    d4:  {n:'CA D4', long:'California D4 \u00b7 Bay Area', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d4/cctv/cctvStatusD04.json'},
-    d7:  {n:'CA D7', long:'California D7 \u00b7 Los Angeles', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d7/cctv/cctvStatusD07.json'},
-    d11: {n:'CA D11', long:'California D11 \u00b7 San Diego', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d11/cctv/cctvStatusD11.json'},
-    d8:  {n:'CA D8', long:'California D8 \u00b7 San Bernardino', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d8/cctv/cctvStatusD08.json'},
-    d12: {n:'CA D12', long:'California D12 \u00b7 Orange County', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d12/cctv/cctvStatusD12.json'},
-    d5:  {n:'CA D5', long:'California D5 \u00b7 Central Coast', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d5/cctv/cctvStatusD05.json'},
-    d1:  {n:'CA D1', long:'California D1 \u00b7 North Coast', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d1/cctv/cctvStatusD01.json'},
-    d6:  {n:'CA D6', long:'California D6 \u00b7 Fresno', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d6/cctv/cctvStatusD06.json'},
-    d10: {n:'CA D10', long:'California D10 \u00b7 Stockton', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d10/cctv/cctvStatusD10.json'},
-    d2:  {n:'CA D2', long:'California D2 \u00b7 Redding', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d2/cctv/cctvStatusD02.json'},
-    d9:  {n:'CA D9', long:'California D9 \u00b7 Bishop', kind:'cal',
-          url:'https://cwwp2.dot.ca.gov/data/d9/cctv/cctvStatusD09.json'},
-    fi:  {n:'\uD83C\uDDEB\uD83C\uDDEE Finland', long:'Finland \u00b7 Digitraffic (814 road cams)', kind:'fi',
-          url:'https://tie.digitraffic.fi/api/weathercam/v1/stations'},
-    sg:  {n:'\uD83C\uDDF8\uD83C\uDDEC Singapore', long:'Singapore \u00b7 LTA', kind:'sg',
-          url:'https://api.data.gov.sg/v1/transport/traffic-images'},
-    il:  {n:'US IL', long:'Illinois \u00b7 IDOT', kind:'arc',
-          url:'https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/TrafficCamerasTM_Public/FeatureServer/0'},
-    ky:  {n:'US KY', long:'Kentucky \u00b7 KYTC', kind:'arc',
-          url:'https://services2.arcgis.com/CcI36Pduqd0OR4W9/arcgis/rest/services/trafficCamerasCur_Prd/FeatureServer/0'},
-    or_: {n:'US OR', long:'Oregon \u00b7 TripCheck', kind:'arc',
-          url:'https://services.arcgis.com/uUvqNMGPm7axC2dD/arcgis/rest/services/TripCheck_Cameras/FeatureServer/0'},
-    nz:  {n:'\uD83C\uDDF3\uD83C\uDDFF NZ', long:'New Zealand \u00b7 NZTA', kind:'arc',
-          url:'https://services.arcgis.com/XTtANUDT8Va4DLwI/arcgis/rest/services/LiveCamerasNZTA_Public_View/FeatureServer/0'},
-    yy:  {n:'\uD83C\uDDE8\uD83C\uDDE6 Calgary', long:'Calgary \u00b7 City of Calgary', kind:'arc',
-          url:'https://services1.arcgis.com/AVP60cs0Q9PEA8rH/arcgis/rest/services/TrafficCameras_Public/FeatureServer/0'},
-    nf:  {n:'\uD83C\uDDE8\uD83C\uDDE6 NL-CAN', long:'Newfoundland \u00b7 gov.nl.ca', kind:'arc',
-          url:'https://services8.arcgis.com/aCyQID5qQcyrJMm2/arcgis/rest/services/TI_HighwayCamera/FeatureServer/0'},
-    /* ---- verified image-backed layers added 2026-11-15 ---- */
-    alertwild: {n:'US AlertCA', long:'ALERTCalifornia \u00b7 1,289 wildfire/emergency cams', kind:'arc', max:1500,
-          url:'https://services8.arcgis.com/X84q166Srnyl4JMV/arcgis/rest/services/ALERTCalifornia_Camera_Feed/FeatureServer/0'},
-    caloes: {n:'US CalOES', long:'California OES \u00b7 4,345 emergency cams', kind:'arc', max:1500,
-          url:'https://services.arcgis.com/BLN4oKB0N1YSgvY8/arcgis/rest/services/CalOES_California_Webcams/FeatureServer/0'},
-    /* worldwide: Windy webcams (40k+ cams, 100+ countries). Needs a free API key -
-       paste it on the Webcams page and this layer appears. */
-    windy: {n:'\uD83C\uDF0D Worldwide', long:'Worldwide \u00b7 Windy webcams (free API key)', kind:'windy', url:''},
-  
-    usAK: {n:'US AK', long:'Alaska - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=AK'},
-    usAL: {n:'US AL', long:'Alabama - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=AL'},
-    usAR: {n:'US AR', long:'Arkansas - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=AR'},
-    usAZ: {n:'US AZ', long:'Arizona - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=AZ'},
-    usCA: {n:'US CA', long:'California - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=CA'},
-    usCO: {n:'US CO', long:'Colorado - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=CO'},
-    usFL: {n:'US FL', long:'Florida - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=FL'},
-    usGA: {n:'US GA', long:'Georgia - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=GA'},
-    usHI: {n:'US HI', long:'Hawaii - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=HI'},
-    usIA: {n:'US IA', long:'Iowa - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=IA'},
-    usID: {n:'US ID', long:'Idaho - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=ID'},
-    usIL: {n:'US IL', long:'Illinois - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=IL'},
-    usIN: {n:'US IN', long:'Indiana - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=IN'},
-    usKS: {n:'US KS', long:'Kansas - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=KS'},
-    usMA: {n:'US MA', long:'Massachusetts - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=MA'},
-    usMO: {n:'US MO', long:'Missouri - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=MO'},
-    usMS: {n:'US MS', long:'Mississippi - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=MS'},
-    usSC: {n:'US SC', long:'South Carolina - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=SC'},
-    usSD: {n:'US SD', long:'South Dakota - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=SD'},
-    usTX: {n:'US TX', long:'Texas - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=TX'},
-    usUT: {n:'US UT', long:'Utah - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=UT'},
-    usVT: {n:'US VT', long:'Vermont - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=VT'},
-    usWA: {n:'US WA', long:'Washington - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=WA'},
-    usWI: {n:'US WI', long:'Wisconsin - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=WI'},
-    usWY: {n:'US WY', long:'Wyoming - LiveTrafficCam', kind:'ltc', url:'https://livetrafficcam.com/api/cams.json?state=WY'},};
-  var DEFAULT = ['tfl','d3','d4'];
-  var MORE    = ['d7','d11','d8','d12','d5','d1','d6','d10','d2','d9'];
-
-  /* ---- bundled snapshot (works with no network and no CORS) ---- */
-  var bundled = false;
-  function ingest(rows){
-    for (var i = 0; i < rows.length; i++){
-      var c = rows[i] || {};
-      if (!c.n || !isFinite(+c.la) || !isFinite(+c.lo) || !c.i) continue;
-      var k = (c.s || '?') + '|' + c.n + '|' + (+c.la).toFixed(4) + ',' + (+c.lo).toFixed(4);
-      if (seen[k]) continue;
-      seen[k] = 1;
-      cams.push({ src:c.s || 'mix', name:c.n, place:c.p || '', lat:+c.la, lon:+c.lo,
-                  img:c.i, hls:c.h || '', live:!!c.h });
-    }
-  }
-  function loadBundled(again){
-    if (bundled && !again) return;
-    bundled = true;
-    var done = function(txt){
-      try {
-        var j = JSON.parse(txt);
-        var rows = (j && j.cams) ? j.cams : (Array.isArray(j) ? j : []);
-        ingest(rows);
-        /* mark ONLY the sources the snapshot carries - blanket-marking every
-           source made the live worldwide layers look "already loaded" and they
-           were never fetched. */
-        for (var i2 = 0; i2 < rows.length; i2++){ if (rows[i2] && rows[i2].s) loaded[rows[i2].s] = true; }
-        render();
-      } catch (e) { bundled = false; }
-    };
-    if (window.Bridge && typeof window.Bridge.loadWebcams === 'function'){
-      window.onWebcams = done;
-      try { window.Bridge.loadWebcams(); return; } catch (e) {}
-    }
-    fetch('webcams.json').then(function(r){ return r.ok ? r.text() : Promise.reject(new Error('HTTP')); })
-      .then(done).catch(function(){ bundled = false; });
-  }
-
-
-
-  var cams = [], seen = {}, loaded = {}, busy = {};
-  var filter = 'all', liveOnly = false, lastFit = 0;
-  var wmap = null, wlayer = null, wmarks = [], wfitted = false;
-  var hls = null, shot = null, cur = null, moreOpen = false, wcNativeTimer = null;
-
-  function fetchText(url){
-    return new Promise(function(resolve, reject){
-      if (window.Bridge && typeof window.Bridge.fetchUrl === 'function'){
-        window.onTvFetch = function(b){ if (b != null && b !== '') resolve(b); else reject(new Error('empty')); };
-        try { window.Bridge.fetchUrl(url); } catch (e){ reject(e); }
-        return;
-      }
-      fetch(url).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-        .then(resolve).catch(function(){
-          fetch('/api/proxy?u=' + encodeURIComponent(url)).then(function(r){
-            return r.ok ? r.text() : Promise.reject(new Error('proxy ' + r.status));
-          }).then(resolve).catch(function(){ reject(new Error('fetch failed')); });
-        });
-    });
-  }
-
-  function parseCal(text, key){
-    var j = JSON.parse(text), out = [], rows = (j && j.data) || [];
-    for (var i = 0; i < rows.length; i++){
-      var c = (rows[i] && rows[i].cctv) || {}, loc = c.location || {},
-          im = c.imageData || {}, st = im.static || {};
-      var la = parseFloat(loc.latitude), lo = parseFloat(loc.longitude);
-      if (!isFinite(la) || !isFinite(lo)) continue;
-      var img = String(st.currentImageURL || '');
-      if (!img) continue;
-      img = img.replace(/^http:/, 'https:');
-      var v = String(im.streamingVideoURL || '').trim();
-      out.push({
-        src:key, name:(loc.locationName || 'Camera') + (loc.nearbyPlace ? ' \u00b7 ' + loc.nearbyPlace : ''),
-        place:[loc.route, loc.county].filter(Boolean).join(' \u00b7 '),
-        lat:la, lon:lo, img:img, hls:v, live:!!v
-      });
-    }
-    return out;
-  }
-  function parseTfl(text, key){
-    var j = JSON.parse(text), out = [];
-    for (var i = 0; i < j.length; i++){
-      var it = j[i] || {}, la = parseFloat(it.lat), lo = parseFloat(it.lon);
-      if (!isFinite(la) || !isFinite(lo)) continue;
-      var img = '', ap = it.additionalProperties || [];
-      for (var k = 0; k < ap.length; k++){ if (ap[k] && ap[k].key === 'imageUrl'){ img = ap[k].value; break; } }
-      if (!img) continue;
-      out.push({ src:key, name:it.commonName || 'Camera', place:'London \u00b7 TfL',
-                 lat:la, lon:lo, img:img, hls:'', live:false });
-    }
-    return out;
-  }
-
-
-  /* ---- generic ArcGIS camera layer ----------------------------------------
-     Every state/province/city that publishes its cameras through ArcGIS Online
-     can be read with one query. Coordinates come from the feature geometry
-     (asked for in WGS84), the name from whichever naming field the layer uses,
-     and the picture from whichever field holds a jpg/png URL - including
-     layers that bury the link inside an HTML snippet. This is what makes
-     adding another region a one-line job. */
-  function pickImg(a){
-    var i, v, m;
-    for (i in a){
-      v = a[i];
-      if (typeof v === 'string' && /^https?:\/\/[^\s"']+\.(jpe?g|png)(\?|$)/i.test(v)) return v;
-    }
-    for (i in a){
-      v = a[i];
-      if (typeof v === 'string' && v.indexOf('http') >= 0){
-        m = v.match(/https?:\/\/[^\s"'<>]+\.(jpe?g|png)/i);
-        if (m) return m[0];
-      }
-    }
-    return '';
-  }
-  var NAME_FIELDS = ['Name','name','NAME','Label','Label_Text','label','RoadName','Location',
-                     'location','LocationDescription','Location_Name','Title','CommonName',
-                     'Description','desc','Site_Name','camera_name','CAMERA_NAME'];
-  function pickName(a, i, img){
-    for (var k = 0; k < NAME_FIELDS.length; k++){
-      var f = NAME_FIELDS[k];
-      if (a[f] != null && String(a[f]).trim() && !/^https?:/i.test(String(a[f]))) return String(a[f]).trim();
-    }
-    /* no name field: several DOTs encode the location in the picture's filename
-       (IL-IDOTD1_1_Cook_WB_Albin_4188597_-8791483_2_NONE.jpg), which reads far
-       better than "Camera 12". */
-    if (img){
-      var f2 = img.split('/').pop().split('?')[0].replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
-      f2 = f2.replace(/\s+/g, ' ').replace(/\b\d{6,}\b/g, '').trim();
-      if (f2.length > 3) return f2;
-    }
-    return 'Camera ' + (i + 1);
-  }
-  function parseArc(text, key){
-    var j = JSON.parse(text), out = [], fs = (j && j.features) || [];
-    for (var i = 0; i < fs.length; i++){
-      var f = fs[i] || {}, a = f.attributes || {}, g = f.geometry || {};
-      var la = +(g.y != null ? g.y : (a.latitude != null ? a.latitude : a.lat));
-      var lo = +(g.x != null ? g.x : (a.longitude != null ? a.longitude : a.lon));
-      if (!isFinite(la) || !isFinite(lo) || (la === 0 && lo === 0)) continue;
-      var img = pickImg(a);
-      if (!img) continue;
-      var place = '';
-      for (var k = 0; k < ['RoadName','Road','Route','County','City','Location','Locality'].length; k++){
-        var fld = ['RoadName','Road','Route','County','City','Location','Locality'][k];
-        if (a[fld] && String(a[fld]).trim()){ place = String(a[fld]).trim(); break; }
-      }
-      out.push({ src:key, name:pickName(a, i, img), place:place,
-                 lat:+la.toFixed(4), lon:+lo.toFixed(4),
-                 img:img.replace(/^http:/, 'https:'), hls:'', live:false });
-    }
-    return out;
-  }
-  /* ---- USA: LiveTrafficCam (free, no key, verified-live) ---- */
-  function parseLtc(text, key){
-    var j = JSON.parse(text), out = [], rows = (j && j.cams) || [];
-    for (var i = 0; i < rows.length; i++){
-      var c = rows[i] || {};
-      var la = parseFloat(c.lat), lo = parseFloat(c.lng);
-      if (!isFinite(la) || !isFinite(lo)) continue;
-      var img = String(c.image || '');
-      if (!img) continue;
-      img = /^https?:/i.test(img) ? img : ('https://livetrafficcam.com' + (img.charAt(0)==='/' ? img : '/' + img));
-      out.push({ src:key, name:(c.name || 'Camera'), place:(c.route || '') + ' ' + (c.state || ''),
-                 lat:la, lon:lo, img:img, hls:'', live:false });
-    }
-    return out;
-  }
-  /* ---- Finland: Digitraffic road weather cameras (one entry per preset) ---- */
-  function parseFi(text, key){
-    var j = JSON.parse(text), out = [], fs = (j && j.features) || [];
-    for (var i = 0; i < fs.length; i++){
-      var f = fs[i] || {}, p = f.properties || {}, g = f.geometry || {};
-      var c = g.coordinates || [];
-      var la = +c[1], lo = +c[0];
-      if (!isFinite(la) || !isFinite(lo)) continue;
-      var nm = (p.name || ('Camera ' + (p.id || i)));
-      var pres = p.presets || [];
-      for (var k = 0; k < pres.length && k < 2; k++){
-        var pid = pres[k] && pres[k].id;
-        if (!pid) continue;
-        out.push({ src:key, name:nm + (pres.length > 1 ? ' \u00b7 ' + (k + 1) : ''),
-                   place:'Finland \u00b7 road weather cam',
-                   lat:+la.toFixed(4), lon:+lo.toFixed(4),
-                   img:'https://weathercam.digitraffic.fi/' + pid + '.jpg', hls:'', live:false });
-      }
-    }
-    return out;
-  }
-  /* ---- Singapore: LTA traffic images ---- */
-  function parseSg(text, key){
-    var j = JSON.parse(text), out = [];
-    var items = (j && j.items) || [];
-    var cams = (items.length && items[0].cameras) || [];
-    for (var i = 0; i < cams.length; i++){
-      var c = cams[i] || {}, L2 = c.location || {};
-      var la = +L2.latitude, lo = +L2.longitude;
-      if (!isFinite(la) || !isFinite(lo) || !c.image) continue;
-      out.push({ src:key, name:'Singapore cam ' + (c.camera_id || (i + 1)), place:'Singapore \u00b7 LTA',
-                 lat:+la.toFixed(4), lon:+lo.toFixed(4), img:c.image, hls:'', live:false });
-    }
-    return out;
-  }
-
-
-  /* ---------- worldwide (Windy webcams) ------------------------------------
-     Windy covers ~40,000 cameras in 100+ countries, which no keyless source does.
-     It needs an API key in a HEADER, so: the Android bridge sends it (a page
-     fetch() cannot add headers without CORS), and the PC/Linux builds go through
-     the python host's /api/windy proxy which adds it server-side. */
-  /* the bridge logger lives in the TV block's scope, so give this one its own */
-  function wlog(m){ try { if (window.Bridge && Bridge.log) Bridge.log('windy: ' + m); } catch (e) {} }
-  var WINDY_KEY = '';
-  try { WINDY_KEY = localStorage.getItem('wr_windy_key') || ''; } catch (e) {}
-  var WINDY_PAGES = 20;              /* 50 per page -> 1,000 worldwide cams */
-  var WINDY_CACHE = 'wr_windy_cache_v1';
-
-  function windyState(msg){
-    var el = $('wcWorldState');
-    if (el){ el.textContent = msg || ''; el.style.display = msg ? 'inline' : 'none'; }
-  }
-  function windyFetch(url, key){
-    return new Promise(function (resolve, reject){
-      if (window.Bridge && typeof window.Bridge.fetchUrlH === 'function'){
-        window.onWindyFetch = function (b){ if (b) resolve(b); else reject(new Error('empty')); };
-        try { window.Bridge.fetchUrlH(url, 'x-windy-api-key', key, 'onWindyFetch'); }
-        catch (e){ reject(e); }
-        return;
-      }
-      fetch('/api/windy?key=' + encodeURIComponent(key) + '&u=' + encodeURIComponent(url))
-        .then(function (r){ if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-        .then(resolve)
-        .catch(function (){
-          fetch(url, { headers: { 'x-windy-api-key': key } })       /* only if Windy sends CORS */
-            .then(function (r){ if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
-            .then(resolve).catch(function (){ reject(new Error('windy unreachable')); });
-        });
-    });
-  }
-  function windyRows(list, key){
-    var out = [];
-    for (var i = 0; i < list.length; i++){
-      var w = list[i] || {}, L = w.location || {}, im = (w.images && (w.images.current || w.images.daylight)) || {};
-      var img = im.preview || im.thumbnail || im.icon || '';
-      var la = +L.latitude, lo = +L.longitude;
-      if (!img || !isFinite(la) || !isFinite(lo)) continue;
-      out.push({ src:key, name: w.title || ('Webcam ' + (w.id || i)),
-                 place: [L.city, L.region, L.country].filter(Boolean).join(', '),
-                 lat: +la.toFixed(4), lon: +lo.toFixed(4), img: String(img), hls: '', live: false });
-    }
-    return out;
-  }
-  function loadWindy(key, cb){
-    if (!WINDY_KEY){ windyState('paste a free Windy API key above'); $('wcWorldRow').classList.remove('hide'); return; }
-    busy[key] = true;
-    try {
-      var c = JSON.parse(localStorage.getItem(WINDY_CACHE) || 'null');
-      if (c && c.t && (Date.now() - c.t) < 24 * 3600 * 1000 && c.cams && c.cams.length){
-        absorbRows(windyRows(c.cams, key), key);
-        chipStat(c.cams.length + ' worldwide cameras (cached today)');
-        busy[key] = false; if (cb) cb(); return;
-      }
-    } catch (e) {}
-    var all = [], page = 0;
-    function step(){
-      if (page >= WINDY_PAGES){
-        try { localStorage.setItem(WINDY_CACHE, JSON.stringify(all)); } catch (e) {}
-        absorbRows(windyRows(all, key), key);
-        chipStat(all.length ? (all.length + ' worldwide cameras') : 'worldwide: no cameras returned');
-        busy[key] = false; if (cb) cb();
-        return;
-      }
-      var u = 'https://api.windy.com/webcams/api/v3/webcams?limit=50&offset=' + (page * 50) + '&include=images,location&lang=en';
-      windyFetch(u, WINDY_KEY).then(function (txt){
-        var arr = [];
-        if (txt && txt.charAt(0) === '!'){          /* the bridge reports failures this way */
-          wlog(txt)
-          busy[key] = false; chipStat('');
-          windyState('worldwide: ' + txt.replace('!', '') + ' \u2014 check the key');
-          return;
-        }
-        try { arr = (JSON.parse(txt).webcams) || []; }
-        catch (e){ busy[key] = false; windyState('worldwide: unreadable reply (key rejected?)'); chipStat(''); return; }
-        for (var i = 0; i < arr.length; i++) all.push(arr[i]);
-        page++;
-        if (arr.length) chipStat('loading worldwide \u2026 ' + all.length + ' cams');
-        setTimeout(step, 220);
-      }).catch(function (){
-        if (all.length){ absorbRows(windyRows(all, key), key); chipStat(all.length + ' worldwide cameras'); }
-        else { chipStat(''); windyState('worldwide: request failed \u2014 check the key'); }
-        busy[key] = false;
-      });
-    }
-    step();
-  }
-
-  /* shared by every source: dedupe, add, then redraw once */
-  function absorbRows(rows, key){
-    for (var i = 0; i < rows.length; i++){
-      var c = rows[i], k = c.src + '|' + c.name + '|' + c.lat.toFixed(4) + ',' + c.lon.toFixed(4);
-      if (seen[k]) continue;
-      seen[k] = 1; cams.push(c);
-    }
-    loaded[key] = true; busy[key] = false;
-    wfitted = false; lastFit = cams.length;   /* a new source = new ground: refit */
-    wlog('source ' + key + ': +' + rows.length + ' cams, total ' + cams.length);
-    render();
-  }
-  function load(key, cb){
-    if (!SOURCES[key] || loaded[key] || busy[key]) return;
-    if (SOURCES[key].kind === 'windy'){ loadWindy(key, cb); return; }
-    busy[key] = true; chipStat('loading ' + SOURCES[key].long + '\u2026');
-    var u = SOURCES[key].url;
-    if (SOURCES[key].kind === 'arc')
-      u += '/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&f=json&resultRecordCount=' + (SOURCES[key].max || 1000);
-    fetchText(u).then(function(txt){
-      var kd = SOURCES[key].kind, rows;
-      if (kd === 'tfl') rows = parseTfl(txt, key);
-      else if (kd === 'cal') rows = parseCal(txt, key);
-      else if (kd === 'fi') rows = parseFi(txt, key);
-      else if (kd === 'sg') rows = parseSg(txt, key);
-      else if (kd === 'arc') rows = parseArc(txt, key);
-      else if (kd === 'ltc') rows = parseLtc(txt, key);
-      else rows = [];
-      absorbRows(rows, key);
-      if (cb) cb();
-    }).catch(function(e){
-      busy[key] = false;
-      chipStat('could not load ' + SOURCES[key].long + ' (' + (e && e.message ? e.message : e) + ')');
-      if (cb) cb();
-    });
-  }
-
-  function shownCams(){
-    var out = [];
-    for (var i = 0; i < cams.length; i++){
-      var c = cams[i];
-      if (liveOnly && !c.live) continue;
-      if (filter !== 'all' && c.src !== filter) continue;
-      out.push(c);
-    }
-    /* live (video) cameras first - they are the ones worth opening */
-    out.sort(function(x, y){ return (y.live ? 1 : 0) - (x.live ? 1 : 0); });
-    return out;
-  }
-
-  /* ---- serial loader ----------------------------------------------------
-     The Android bridge returns every reply through the single window.onTvFetch
-     callback, so two fetches in flight at once means one reply is lost. Loads
-     therefore run one at a time - each source is only a few tens of KB, so
-     serialising costs a couple of seconds and removes the race entirely. */
-  var wq = [], wqBusy = false;
-  function queueLoad(keys){
-    for (var i = 0; i < keys.length; i++){
-      var k = keys[i];
-      if (SOURCES[k] && !loaded[k] && wq.indexOf(k) < 0) wq.push(k);
-    }
-    pumpQueue();
-  }
-  function pumpQueue(){
-    if (wqBusy || !wq.length) return;
-    wqBusy = true;
-    var k = wq.shift();
-    load(k, function(){ wqBusy = false; setTimeout(pumpQueue, 700); });
-  }
-
-  function initMap(){
-    if (wmap || typeof L === 'undefined') return;
-    wmap = L.map('wcMap', {worldCopyJump: true, zoomControl: true, minZoom: 2, maxZoom: 14,
-                          preferCanvas: true, fadeAnimation: false, zoomAnimation: true});
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-                {maxZoom: 14}).addTo(wmap);
-    wmap.setView([38.5, -121.3], 6);
-    wlayer = L.layerGroup().addTo(wmap);
-    wmap.on('click', function(e){
-      var p = e.latlng, best = null, bd = 1e9;
-      for (var i = 0; i < wmarks.length; i++){
-        var c = wmarks[i].c, d = Math.abs(c.lat - p.lat) + Math.abs(c.lon - p.lng);
-        if (d < bd){ bd = d; best = c; }
-      }
-      if (best && bd < 0.25) openCam(best);
-    });
-  }
-
-  var mapSig = '';
-  function drawMap(rows){
-    if (!wmap) return;
-    var sig = filter + '|' + liveOnly + '|' + rows.length;
-    if (sig === mapSig) return;
-    mapSig = sig;
-    wlayer.clearLayers(); wmarks = [];
-    /* Sample ACROSS the whole set, not the first N. The list is live-first, so
-       a plain slice(0,300) was 300 California cameras and the map never showed
-       any other continent even though 7,800 were loaded. */
-    /* Spread the marker budget PER SOURCE so a sparse region (Singapore, NZ,
-       Newfoundland) still gets dots instead of being crowded out by California. */
-    var lim = 450, cap = [], pts = [];
-    var bySrc = {}, skeys = [];
-    for (var ri = 0; ri < rows.length; ri++){
-      var sk = rows[ri].src;
-      if (!bySrc[sk]){ bySrc[sk] = []; skeys.push(sk); }
-      bySrc[sk].push(rows[ri]);
-    }
-    var budget = Math.max(18, Math.floor(lim / Math.max(1, skeys.length)));
-    for (var ki = 0; ki < skeys.length; ki++){
-      var arr = bySrc[skeys[ki]];
-      var st = arr.length > budget ? Math.ceil(arr.length / budget) : 1;
-      for (var ai = 0; ai < arr.length; ai += st) cap.push(arr[ai]);
-    }
-    for (var i = 0; i < cap.length; i++){
-      var c = cap[i];
-      var m = L.circleMarker([c.lat, c.lon], {
-        radius: c.live ? 4.5 : 3.5, stroke: false,
-        fillColor: c.live ? '#ff4d4d' : '#ffb020', fillOpacity: 0.9,
-        interactive: false
-      });
-      wlayer.addLayer(m); wmarks.push({m:m, c:c}); pts.push([c.lat, c.lon]);
-    }
-    if (!wfitted && pts.length){
-      wfitted = true;
-      try { wmap.fitBounds(L.latLngBounds(pts).pad(0.12)); } catch (e) {}
-    }
-  }
-
-  function chipStat(t){ var el = $('wcStat2'); if (el) el.textContent = t; }
-
-  var renderTimer = null;
-  function render(){
-    /* coalesce bursts: a source finishing every few hundred ms must not each
-       rebuild the whole card grid and marker layer on a low-end TV GPU */
-    if (renderTimer) return;
-    renderTimer = setTimeout(function(){ renderTimer = null; renderNow(); }, 500);
-  }
-  function renderNow(){
-    var rows = shownCams();
-    var cnt = $('wcCount'); if (cnt) cnt.textContent = rows.length.toLocaleString() + ' cams';
-    chipStat(cams.length.toLocaleString() + ' cameras loaded \u00b7 ' +
-             (function(){ var n = 0; for (var i=0;i<cams.length;i++) if (cams[i].live) n++; return n + ' live video'; })());
-    /* chips */
-    var box = $('wcChips'), h = '';
-    h += '<button data-f="all" class="' + (filter === 'all' ? 'on' : '') + '">All <i>' + cams.length + '</i></button>';
-    /* worldwide sources first, then London, then the California districts - so
-       the non-California regions are reachable without scrolling past 12 chips */
-    var order = ['fi','sg','il','ky','or_','nz','yy','nf','tfl'];
-    for (var kk in SOURCES){ if (order.indexOf(kk) < 0) order.push(kk); }
-    for (var oi = 0; oi < order.length; oi++){
-      var k = order[oi];
-      if (!SOURCES[k] || !loaded[k]) continue;
-      var n = 0; for (var i = 0; i < cams.length; i++) if (cams[i].src === k) n++;
-      if (!n) continue;
-      h += '<button data-f="' + k + '" class="' + (filter === k ? 'on' : '') + '">' + SOURCES[k].n + ' <i>' + n + '</i></button>';
-    }
-    /* not-yet-loaded regions, offered inline */
-    for (var j = 0; j < MORE.length; j++){
-      var mk = MORE[j];
-      if (loaded[mk] || busy[mk]) continue;
-      if (!moreOpen && j > 0) continue;
-      h += '<button data-l="' + mk + '" style="border-style:dashed">+ ' + SOURCES[mk].n + '</button>';
-    }
-    box.innerHTML = h;
-    box.onclick = function(e){
-      var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.l){ load(b.dataset.l); moreOpen = true; return; }
-      filter = b.dataset.f; render();
-    };
-    /* cards */
-    var el = $('wcList');
-    if (!rows.length){
-      el.innerHTML = '<div class="wc-empty">No cameras match this filter yet.' +
-        (liveOnly ? ' Turn LIVE off to include still-image cameras.' : '') + '</div>';
-      drawMap(rows); return;
-    }
-    var out = [], max = 72;
-    for (var q = 0; q < rows.length && q < max; q++){
-      var c2 = rows[q];
-      var i2 = cams.indexOf(c2);
-      out.push('<button class="wc-card" data-i="' + i2 + '">' +
-        '<img loading="lazy" src="' + c2.img + '" alt="" onerror="this.style.opacity=.25">' +
-        '<span class="wb' + (c2.live ? '' : ' still') + '">' + (c2.live ? 'LIVE' : 'STILL') + '</span>' +
-        '<span class="wn">' + esc2(c2.name) + '</span>' +
-        '<span class="wp">' + esc2(c2.place || '') + '</span></button>');
-    }
-    if (rows.length > max) out.push('<div class="wc-empty">Showing ' + max + ' of ' + rows.length + ' \u2014 use the map or a region chip.</div>');
-    el.innerHTML = out.join('');
-    el.onclick = function(e){
-      var b = e.target.closest('.wc-card'); if (!b) return;
-      var c3 = cams[+b.dataset.i]; if (c3) openCam(c3);
-    };
-    drawMap(rows);
-  }
-
-  function esc2(s){
-    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
-      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  }
-
-  function stamp(url){
-    return url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
-  }
-
-  function openCam(c){
-    cur = c;
-    $('wcPlayerWrap').classList.remove('hide');
-    $('wcName').textContent = c.name + (c.place ? ' \u00b7 ' + c.place : '');
-    var v = $('wcVideo'), im = $('wcImg');
-    clearInterval(shot); shot = null;
-    if (hls){ try { hls.destroy(); } catch (e) {} hls = null; }
-    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
-    if (c.live && c.hls){
-      im.style.display = 'none'; im.removeAttribute('src');
-      v.style.display = 'block';
-      var native = v.canPlayType && v.canPlayType('application/vnd.apple.mpegurl');
-      /* Same WebView limitation as the TV page: on Android, MSE (hls.js) plays
-         the AUDIO with no picture, so prefer the platform stack and fall back to
-         the native player if no picture appears. */
-      if (window.Bridge && Bridge.playStream){
-        v.src = c.hls; v.play().catch(function(){});
-        if (wcNativeTimer){ clearInterval(wcNativeTimer); }
-        var wcT0 = Date.now();
-        wcNativeTimer = setInterval(function(){
-          if (v.videoWidth > 0){ clearInterval(wcNativeTimer); wcNativeTimer = null; return; }
-          if (Date.now() - wcT0 > 6000){
-            clearInterval(wcNativeTimer); wcNativeTimer = null;
-            try { v.pause(); } catch (e) {}
-            try { Bridge.playStream(c.hls, c.name || 'Camera'); } catch (e) {}
-          }
-        }, 700);
-      }
-      else if (native){ v.src = c.hls; v.play().catch(function(){}); }
-      else if (window.Hls && window.Hls.isSupported()){
-        hls = new window.Hls({enableWorker: true});
-        hls.loadSource(c.hls); hls.attachMedia(v);
-        hls.on(window.Hls.Events.ERROR, function(ev, d){
-          if (d && d.fatal) $('wcPlayerStat').textContent = 'live stream error \u2014 camera may be offline';
-        });
-        v.play().catch(function(){});
-      } else {
-        $('wcPlayerStat').textContent = 'live video is not supported in this viewer \u2014 showing the still frame instead';
-        v.style.display = 'none'; im.style.display = 'block'; im.src = stamp(c.img);
-      }
-      if (v.style.display !== 'none') $('wcPlayerStat').textContent = 'live video (HLS) \u00b7 ' + c.place;
-    } else {
-      v.style.display = 'none';
-      im.style.display = 'block'; im.src = stamp(c.img);
-      $('wcPlayerStat').textContent = 'still frame \u00b7 auto-refresh every 15 s';
-      shot = setInterval(function(){
-        if (!cur || cur !== c) return;
-        im.src = stamp(c.img);
-        $('wcPlayerStat').textContent = 'still frame \u00b7 updated ' + new Date().toLocaleTimeString();
-      }, 15000);
-    }
-  }
-  function closeCam(){
-    clearInterval(shot); shot = null;
-    if (wcNativeTimer){ clearInterval(wcNativeTimer); wcNativeTimer = null; }
-    if (hls){ try { hls.destroy(); } catch (e) {} hls = null; }
-    var v = $('wcVideo');
-    try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
-    $('wcPlayerWrap').classList.add('hide');
-    cur = null;
-  }
-
-  /* -------- page entry point, called from setView('webcam') -------- */
-  window.wcShow = function(){
-    var top = $('top'), head = document.querySelector('#wcView .wc-head');
-    /* push the webcam header (and its action row right after it) below the app
-       top bar - without this it can tuck the corner buttons under that bar */
-    if (top && head) head.style.marginTop = (Math.round(top.getBoundingClientRect().height) + 6) + 'px';
-    var acts = document.querySelector('#wcView .wc-actions');
-    if (acts) acts.style.marginTop = '8px';   /* give the action row its own breathing room */
-    
-
-    var top = $('top'), head = document.querySelector('#wcView .wc-head');
-    if (top && head) head.style.paddingTop = (Math.round(top.getBoundingClientRect().height) + 6) + 'px';
-    initMap();
-    setTimeout(function(){ if (wmap) { try { wmap.invalidateSize(); } catch (e) {} } }, 120);
-    if (!cams.length) chipStat('loading cameras\u2026');
-    loadBundled();
-    /* if the snapshot has not arrived in 2.5 s, fall back to the live feeds */
-    setTimeout(function(){
-      var world = ['fi','sg','il','ky','or_','nz','yy','nf','alertwild','caloes'];
-      if (!cams.length) queueLoad(DEFAULT);
-      else queueLoad(world);
-    }, 2500);
-  };
-
-  $('wcHome').onclick   = function(){ setView('home'); };
-  $('wcReload').onclick = function(){
-    cams = []; seen = {}; loaded = {}; busy = {}; wfitted = false; bundled = false;
-    if (wlayer) wlayer.clearLayers();
-    render();
-    loadBundled(true);
-  };
-  $('wcLive').onclick = function(){
-    liveOnly = !liveOnly;
-    this.classList.toggle('on', liveOnly);
-    render();
-  };
-  $('wcMore').onclick = function(){ moreOpen = true; render(); };
-  $('wcWorldBtn').onclick = function(){
-    wlog('world button tapped (key ' + (WINDY_KEY ? 'present' : 'absent') + ')');
-    if (WINDY_KEY){ loaded.windy = false; load('windy'); return; }
-    $('wcWorldRow').classList.remove('hide');
-    wlog('key row shown');
-    windyState('free key at api.windy.com/keys (about 30 seconds to get one)');
-    try { $('wcWorldKey').focus(); } catch (e) {}
-  };
-  $('wcWorldHelp').onclick = function(){
-    try {
-      if (window.Bridge && Bridge.openUrl) Bridge.openUrl('https://api.windy.com/keys');
-      else window.open('https://api.windy.com/keys', '_blank');
-    } catch (e) {}
-  };
-  $('wcWorldSave').onclick = function(){
-    var v = ($('wcWorldKey').value || '').trim();
-    if (!v){ windyState('paste a key first'); return; }
-    WINDY_KEY = v;
-    wlog('key saved (len ' + v.length + ') - loading worldwide');
-    try { localStorage.setItem('wr_windy_key', v); localStorage.removeItem(WINDY_CACHE); } catch (e) {}
-    windyState('saved \u2014 loading worldwide cameras\u2026');
-    loaded.windy = false; busy.windy = false;
-    load('windy');
-  };
-  $('wcClose').onclick = closeCam;
-  if (window.Bridge && Bridge.playStream && $('wcNative')){
-    $('wcNative').style.display = 'inline-flex';
-    $('wcNative').onclick = function(){ if (cur && cur.hls) { try { Bridge.playStream(cur.hls, cur.name || 'Camera'); } catch (e) {} } };
-  }
-  $('wcShot').onclick  = function(){ if (cur) { $('wcImg').src = stamp(cur.img); } };
-  $('viewWebcam').onclick = function(){ setView('webcam'); };
-  $('viewLogs').onclick = function(){ setView('logs'); };
-  $('ldWebcams').onclick  = function(){ setView('webcam'); };
-})();
+/* Logs tab click - this wiring lived inside the removed webcams block. */
+(function () { var b = document.getElementById("viewLogs");
+  if (b) b.onclick = function () { setView("logs"); }; })();
 </script>
 
 

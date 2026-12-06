@@ -162,7 +162,7 @@
     rateOf: { 2: 12000, 4: 48000, 6: 48000 }, estByType: {}, rulerLabels: [], rds: null,
     proto: "owrx", kiwi: null, kiwiTs: null, kiwiTimer: null, audioUnlocked: false,
     center: 0, bw: 0, fftSize: 0,
-    smeterOffset: SDR_OFF_DEFAULT, smeterDb: DB_S0, modeBp: null,
+    smeterDb: DB_S0, smeterOffset: 0, modeBp: null,
     smAgc: "med", smDisp: null,      /* S-meter ballistics speed + smoothed level */
     audioCtx: null, nextPlay: 0, playing: false,
     audioComp: "adpcm", fftComp: "adpcm",
@@ -498,6 +498,8 @@
     for (var i = 0; i < n; i++) f[i] = lo + (u8[off + i] / 255) * (hi - lo);
     S.lastFft = f;
     dbg.fft = (dbg.fft || 0) + 1;
+    try { nfFollow(f); } catch (e) {}
+    try { var _pk2 = fftPeakDb(); if (_pk2 !== null && S.smSrc !== "rx") { S.smeterFft = _pk2; S.smeterDb = _pk2; drawSmeter(); } } catch (e) {}
     queueFft(f);
   }
   function kiwiTune(force) {
@@ -571,6 +573,69 @@
     }
   }
 
+  /* ---- per-receiver S-meter calibration -----------------------------------
+     The offset that turns a receiver's dBFS into dBm belongs to THAT box: his own
+     Pi is calibrated by hand, someone else's receiver in another country is not -
+     a different SDR, a different gain, several dB away. So the manual offset is
+     stored PER RECEIVER (host:port). A receiver with no stored offset goes back to
+     the automatic mode, which zeroes the meter on that receiver's own noise floor.
+     Returning to his own receiver restores his hand setting. */
+  function calRxKey() {
+    var r = (S.radios && S.radios[S.pick]) || null;
+    var u = r && (r.url || r.host);
+    if (!u) return "";
+    var m = String(u).match(/^[a-z]+:\/\/([^\/:]+)(?::(\d+))?/i);
+    if (m) return m[1].toLowerCase() + ":" + (m[2] || "80");
+    return String(u).replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
+  }
+  var _calCache = null;
+  function calLoad() {
+    if (_calCache) return _calCache;
+    try { _calCache = JSON.parse(localStorage.getItem("sdr_cal_rx") || "{}") || {}; } catch (e) { _calCache = {}; }
+    return _calCache;
+  }
+  function calGet(k) { var o = calLoad(); return (k && o[k]) ? o[k] : null; }
+  function calPut(k, off) {
+    if (!k || !isFinite(off)) return;
+    var o = calLoad();
+    o[k] = { off: Math.round(off * 10) / 10, t: Date.now() };
+    try { localStorage.setItem("sdr_cal_rx", JSON.stringify(o)); } catch (e) {}
+  }
+  function calForget(k) {
+    var o = calLoad();
+    if (o[k]) { delete o[k]; try { localStorage.setItem("sdr_cal_rx", JSON.stringify(o)); } catch (e) {} }
+  }
+  /* called when a receiver is chosen: restore its own calibration, or fall back to
+     the automatic noise-floor zero for that receiver */
+  function calApplyForRx() {
+    var k = calRxKey();
+    S.calKey = k;
+    if (!k) return;
+    var e = calGet(k);
+    if (e && isFinite(e.off)) { S.smeterOffset = e.off; S.smCalManual = true; }
+    else { S.smCalManual = false; S._nf = null; S.smeterFloor = null; }
+    S.smDisp = null;
+    var o = el("sdrOffset");
+    if (o && isFinite(S.smeterOffset)) o.value = String(Math.max(-120, Math.min(0, Math.round(S.smeterOffset))));
+    try { drawSmeter(); } catch (e2) {}
+    try { calShow(); } catch (e3) {}
+  }
+  function calRemember() {
+    var k = S.calKey || calRxKey();
+    calPut(k, S.smeterOffset);
+    try { calShow(); } catch (e) {}
+  }
+  function calShow() {
+    var r = el("sdrCalRead");
+    if (!r) return;
+    var cur = S.smeterOffset;
+    var sp = (cur <= -73) ? "S" + Math.max(0, Math.round((cur + 127) / 6)) : "S9+" + Math.round(cur + 73);
+    var mode = S.smCalManual ? "manual" : "auto \u00b7 noise floor";
+    r.textContent = "S9 = " + cur.toFixed(0) + " dBm (" + sp + ")  \u00b7  " + mode;
+    var sc = el("sdrCalRx");
+    if (sc) sc.textContent = "cal for " + (S.calKey || "this receiver");
+  }
+
   /* --------------------------------------------------------------- connect */
   function wsFor(url) {
     var base = String(url).replace(/[#?].*$/, "").replace(/\/+$/, "");
@@ -584,6 +649,9 @@
     var r = S.radios[S.pick];
     if (!r || !r.url) { status("Pick a receiver at the top first.", "bad"); return; }
     disconnect(true);
+    /* each receiver carries its own S-meter calibration (his own is manual,
+       everyone else's falls back to auto zeroing on their noise floor) */
+    try { calApplyForRx(); } catch (e0) {}
 
     if (protoOf(r) === "kiwi") { kiwiConnect(); return; }
     S.proto = "owrx";
@@ -602,6 +670,8 @@
     S.openedAt = performance.now();
     S.ws.onopen = function () {
       S.connected = true;
+      /* a remembered digimode never goes through setMode(), so start its feed here */
+      try { spKick(); } catch (e) {}
       S.connectedLog = true;                   /* a later manual power-off should log */
       S.userClosed = false;                    /* this is not a manual disconnect path */
       S._reTries = 0;
@@ -905,36 +975,35 @@
     for (var i = 0; i < ks.length; i++) if (ks[i].toLowerCase() === lc) return ks[i];
     return null;
   }
+  /* The ANALOG mode whose passband a given mode is filtered with. A digimode (Speech,
+     FT8, ...) rides on an analog modulator, and that analog mode is the one with a
+     real passband - looking up the digimode's own id found nothing, which is why
+     selecting Speech made the bandwidth marker disappear. */
+  function bandMode(mode) {
+    if (!isDigiLike(mode)) return mode;
+    try {
+      var b = primaryFor(mode);
+      if (b && b !== "empty") return b;
+    } catch (e) {}
+    return mode;
+  }
   function bpFor(mode) {
     if (!mode) return null;
-    var k = bpKey(mode);
+    var bm = bandMode(mode);
+    var k = bpKey(bm) || bpKey(mode);
     var fromRx = k ? S.modeBp[k] : null;
     if (fromRx) {
       var lo = +fromRx.low_cut, hi = +fromRx.high_cut;
       if (isFinite(lo) && isFinite(hi) && hi - lo >= 50) return { lo: lo, hi: hi, from: "receiver" };
     }
-    var lc = String(mode).toLowerCase();
+    var lc = String(bm).toLowerCase();
     for (var i = 0; i < DEFAULT_BP.length; i++)
       if (DEFAULT_BP[i][0].test(lc)) return { lo: DEFAULT_BP[i][1], hi: DEFAULT_BP[i][2], from: "default" };
-    return null;              /* no adjustable passband for this mode */
+    /* Last resort: still give him something to drag, rather than no marker at all. */
+    return { lo: -3000, hi: 3000, from: "fallback" };
   }
-  /* A digimode (Speech Transcriber, FT8, CW skimmer ...) has no passband of its
-     own - it rides on an analog mode. The bandwidth handles were looked up by the
-     digimode's id, found nothing, and vanished from the spectrum. Resolve the
-     analog base first so the filter stays draggable whatever decoder is running. */
-  function analogBase() {
-    var dm = S.allModes && S.allModes[S.mode];
-    if (!dm || dm.type !== "digimode") return S.mode;
-    var u = dm.under;
-    if (Array.isArray(u) && u.length) {
-      if (S.underMode && u.indexOf(S.underMode) >= 0) return S.underMode;
-      return (u[0] === "empty") ? null : u[0];
-    }
-    return S.underMode || null;
-  }
-
   function bandCuts() {
-    var bp = bpFor(analogBase());
+    var bp = bpFor(S.mode);
     if (!bp) return null;
     /* bpFor() normalises to {lo,hi}; reading .low_cut/.high_cut here silently
        produced undefined and the handles never appeared. */
@@ -1013,8 +1082,7 @@
        mode switch and a reconnect */
     if (!S.modeBp) S.modeBp = {};
     var c = bandCuts();
-    var kb = analogBase() || S.mode;
-    if (c) S.modeBp[bpKey(kb) || String(kb).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
+    if (c) S.modeBp[bpKey(S.mode) || String(S.mode).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
     if (S.proto === "kiwi") { try { kiwiTune(); } catch (e) {} return; }
     /* Apply the new passband WITHOUT resetting the demodulator to 0. dspParams()
        zeroes offset_freq = the tuner centre, so if the owner was tuned away from
@@ -1088,12 +1156,8 @@
       if (c.hi - c.lo < 100) {                  /* keep a usable minimum window */
         if (S.bwDrag.which === "lo") c.lo = c.hi - 100; else c.hi = c.lo + 100;
       }
-      /* Store against the ANALOG mode, the same key bandCuts() reads. Storing this
-         under the digimode's id (the old behaviour) meant a drag on a decoder mode
-         wrote values nothing ever read back: the label counted up but the drawn
-         band - and the receiver's filter - never moved. */
-      var kbDrag = analogBase() || S.mode;
-      S.modeBp[bpKey(kbDrag) || String(kbDrag).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
+      var _bm = bandMode(S.mode);
+      S.modeBp[bpKey(_bm) || String(_bm).toLowerCase()] = { low_cut: c.lo, high_cut: c.hi };
       dbg.bandSet = { lo: c.lo, hi: c.hi, which: S.bwDrag.which };
       bwLabel((c.hi - c.lo).toFixed(0) + " Hz   (" + (c.lo / 1000).toFixed(1) + " / " +
               (c.hi / 1000).toFixed(1) + " k)");
@@ -1282,10 +1346,13 @@
 
       case "smeter":
         /* the value is a LINEAR POWER RATIO, not dB - using it raw is why the
-           meter read nonsense like "0.0 dBm" */
+           meter read nonsense like "0.0 dBm".
+           NOTE: this number is measured on the demodulated audio, after the
+           receiver's AGC, so loud signals are held back and read low. The RF peak
+           from the FFT (see fftPeakDb) is used instead unless S.smSrc = "rx". */
         if (j.value !== undefined && j.value !== null && +j.value > 0) {
-          S.smeterDb = 10 * Math.log10(+j.value);
-          drawSmeter();
+          if (S.smSrc === "rx") { S.smeterDb = 10 * Math.log10(+j.value); drawSmeter(); }
+          else { S.smeterRx = 10 * Math.log10(+j.value); }
         }
         break;
 
@@ -1345,6 +1412,17 @@
         dbg.bins = f.length;
         if (!S.fftSize) S.fftSize = f.length;
       S.lastFft = f;
+        /* anchor the plot to the live noise floor: an empty band (no antenna) then
+           draws its trace at the bottom of the spectrum instead of mid-scale */
+        try { nfFollow(f); } catch (e) {}
+        /* ...and drive the meter from the RF peak, not the AGC'd audio */
+        try {
+          var _pk = fftPeakDb();
+          if (_pk !== null) {
+            S.smeterFft = _pk;
+            if (S.smSrc !== "rx") { S.smeterDb = _pk; drawSmeter(); }
+          }
+        } catch (e) {}
         /* The waterfall history rows are stored in the frame captured at S.drawC.
          Drop them only on a real BAND jump (centre moved by more than a quarter
          of the received frame). Do NOT reset on every small tuning move: each
@@ -1465,9 +1543,29 @@
   }
 
   var gainNode = null;
+  var _limiter = null;
   function setGain(g) {
     if (!S.audioCtx) return;
-    if (!gainNode) { gainNode = S.audioCtx.createGain(); gainNode.connect(S.audioCtx.destination); }
+    if (!gainNode) {
+      gainNode = S.audioCtx.createGain();
+      /* A soft limiter between the volume control and the speaker. Volume runs to
+         200%, and a very strong signal already arrives near full scale - multiply
+         that by two and the DAC clips, which is the crunchy distortion on loud
+         stations. The limiter pulls the peaks down smoothly instead of squaring
+         them off. */
+      try {
+        _limiter = S.audioCtx.createDynamicsCompressor();
+        _limiter.threshold.value = -3;
+        _limiter.knee.value = 3;
+        _limiter.ratio.value = 20;
+        _limiter.attack.value = 0.002;
+        _limiter.release.value = 0.12;
+        gainNode.connect(_limiter);
+        _limiter.connect(S.audioCtx.destination);
+      } catch (e) {
+        gainNode.connect(S.audioCtx.destination);   /* no compressor support: plain path */
+      }
+    }
     gainNode.gain.value = Math.max(0, Math.min(2, g));
   }
 
@@ -1480,27 +1578,80 @@
     if (!S.nb || !i16 || !i16.length) return i16;
     var r = rate || S.rate || 12000;
     var n = i16.length;
-    var L = S.nbLvl === undefined ? 25 : S.nbLvl;
-    /* threshold multiplier: sens 100 = x2.0 (very aggressive), 1 = x4.47 (gentle).
-       A real crackle sits 3-10x above the running signal level; program peaks are
-       only ~1.4x their running mean, so this separates the two cleanly. */
-    var tMult = 4.5 - (L / 100) * 2.5;
-    if (!S._nbAvg) S._nbAvg = 240;                   /* running avg |sample| */
-    if (!S._nbHold) S._nbHold = 0;
-    var avg = S._nbAvg;
-    for (var i = 0; i < n; i++) {
-      var v = i16[i];
-      var a = v < 0 ? -v : v;
-      if (S._nbHold > 0) { i16[i] = 0; S._nbHold--; }   /* inside the guard window */
-      else if (a > avg * tMult && a > 700) {            /* an impulse: blank it */
-        i16[i] = 0;
-        S._nbHold = Math.max(1, Math.round(r * 0.0012)); /* ~1.2 ms blank after */
-      }
-      /* track running mean level - firmly follows the tone, so crackles (which are
-         brief and far above it) never lift the reference */
-      avg += (a - avg) * 0.03;
+    var st = S._nbs;
+    if (!st || st.rate !== r) {
+      /* dFloor   - running level of the sample-to-sample DIFFERENCE, which is what
+                    a crackle raises and ordinary program audio does not
+         fade     - gain ramp length so a blank never starts or stops with a step
+         duty     - how much of the recent audio we are blanking (auto back-off) */
+      st = S._nbs = { rate: r, dFloor: 700, prev: 0, gap: 0, gapLen: 0,
+                      fade: Math.max(2, Math.round(r * 0.00025)), duty: 0, kAdj: 1,
+                      gapStart: -1, seeded: false };
     }
-    S._nbAvg = avg;
+    var L = (S.nbLvl === undefined) ? 25 : S.nbLvl;
+    /* sensitivity -> threshold multiplier: 3 (aggressive) .. 12 (gentle) */
+    var k = (S.nbAuto ? 7 : (12 - (L / 100) * 9)) * st.kAdj;
+    var hold = Math.max(4, Math.round(r * 0.0015));          /* ~1.5 ms blank */
+    var blanked = 0;
+
+    for (var i = 0; i < n; i++) {
+      var x = i16[i];
+      var d = x - st.prev;
+      st.prev = x;
+      var ad = d < 0 ? -d : d;
+
+      /* --- inside a blank: shape the gain, never hard-zero it ------------------
+         Zeroing samples is what produced the crackle: cutting a waveform to 0
+         mid-cycle is itself a step, i.e. a click. A raised-cosine ramp in and out
+         has no step, so the blank is a soft dip instead of a new pop. */
+      if (st.gap > 0) {
+        var idx = st.gapLen - st.gap;
+        var f = st.fade;
+        var g;
+        if (idx < f) g = 1 - (idx + 1) / f;
+        else if (idx >= st.gapLen - f) g = (idx - (st.gapLen - f) + 1) / f;
+        else g = 0;
+        if (g < 0) g = 0;
+        if (g > 1) g = 1;
+        i16[i] = Math.round(x * (g * g * (3 - 2 * g)));      /* smoothstep */
+        st.gap--;
+        blanked++;
+        /* crackle usually arrives in trains: while the spike is still going, push
+           the end of the blank out (capped, so real audio is never swallowed) */
+        var maxGap = Math.round(st.rate * 0.006);
+        if (Math.abs(d) > st.dFloor * k * 1.2 && st.gapLen < maxGap) {
+          st.gapLen = Math.min(maxGap, st.gapLen + 2);
+          st.gap = Math.min(st.gap + 2, st.gapLen);
+        }
+        continue;
+      }
+
+      /* --- noise floor of |difference| --------------------------------------- */
+      var a = st.gap > 0 ? 0.0004 : 0.01;
+      var capped = ad > st.dFloor * 6 ? st.dFloor * 6 : ad;  /* spikes cannot lift it */
+      st.dFloor += (capped - st.dFloor) * a;
+      if (st.dFloor < 120) st.dFloor = 120;
+
+      var thr = Math.max(400, st.dFloor * k);
+      if (ad > thr) {                       /* an impulse: blank it and its tail */
+        st.gapLen = Math.min(hold, n - 1 - i);
+        st.gap = st.gapLen;
+        st.gapStart = i;
+        i16[i] = 0;
+        blanked++;
+        continue;
+      }
+    }
+
+    /* Auto mode: if we are blanking a big share of the audio the threshold is too
+       low for this band - raise it a little; if we hardly blank anything, lower it.
+       Slow on purpose, so it settles instead of pumping. */
+    if (S.nbAuto) {
+      var duty = n ? blanked / n : 0;
+      st.duty += (duty - st.duty) * 0.05;
+      if (st.duty > 0.18) st.kAdj = Math.min(3.0, st.kAdj * 1.01);
+      else if (st.duty < 0.02) st.kAdj = Math.max(0.6, st.kAdj * 0.995);
+    }
     return i16;
   }
 
@@ -1646,6 +1797,248 @@
   /* Controls when the RNNoise stage is active. */
   function rnActive() { return !!(S.rn && window.RNNoise && RNNoise.ready); }
 
+  /* --- Recorder -------------------------------------------------------------
+     Records the PCM the page is ABOUT to play, i.e. exactly what he hears (all the
+     blanker / notch / filter / denoise stages already applied). The decoder hands
+     over one buffer per chunk and reuses it, so every chunk is COPIED. On stop the
+     chunks are wrapped in a WAV header: Play plays it back from memory, Save asks
+     where to put the file (native dialog on the PC, document picker on Android). */
+  var REC = { on: false, chunks: [], n: 0, rate: 0, t0: 0, url: null, audio: null,
+              src: null, savedGain: null, file: null, fileBuf: null,
+              playStart: 0, playDur: 0, playing: null };
+  var REC_MAX_SEC = 30 * 60;
+  function recSecs() { return REC.rate ? REC.n / REC.rate : 0; }
+  function recFmt(sec) {
+    sec = Math.max(0, Math.round(sec || 0));
+    var m = Math.floor(sec / 60), s2 = sec % 60;
+    return m + ":" + (s2 < 10 ? "0" : "") + s2;
+  }
+  /* Bake the card INTO the audio strip (the volume / squelch box) exactly once.
+     No moving it around the DOM afterwards - that is what previously parked it
+     beside the noise blanker and stretched it over the page. */
+  function recAttach() {
+    var card = el("sdrRecCard"), live = el("sdrLive");
+    if (!card || !live || !live.parentNode) return false;
+    /* SIBLING, right after the strip - never INSIDE it: the strip is a flex row
+       (squelch | volume) and a card dropped in there becomes a third column that
+       stretches over the page. */
+    if (card.parentNode === live.parentNode && card.previousElementSibling === live) return true;
+    live.parentNode.insertBefore(card, live.nextSibling);
+    return true;
+  }
+  function ledFlash(id) {
+    var b = el(id);
+    if (!b) return;
+    b.classList.add("on");
+    setTimeout(function () { try { b.classList.remove("on"); } catch (e) {} }, 550);
+  }
+  var _recPlayTick = null;
+  function recPlayClockStop() {
+    if (_recPlayTick) { clearInterval(_recPlayTick); _recPlayTick = null; }
+  }
+  function recPlayClock() {
+    recPlayClockStop();
+    _recPlayTick = setInterval(function () {
+      if (!REC.playDur) { recPlayClockStop(); return; }
+      var ctx = S.audioCtx;
+      var done = ctx ? (ctx.currentTime - REC.playStart) : 0;
+      if (done > REC.playDur) done = REC.playDur;
+      if (done < 0) done = 0;
+      var pf = el("sdrRecProgFill");
+      if (pf) pf.style.width = ((done / REC.playDur) * 100).toFixed(1) + "%";
+      var t = el("sdrRecTime");
+      if (t) {
+        t.style.display = "";
+        t.textContent = recFmt(done) + " / " + recFmt(REC.playDur) + "   \u2212" + recFmt(REC.playDur - done);
+      }
+    }, 100);
+  }
+  function recPaint() {
+    var b = el("sdrRecBtn"), inf = el("sdrRecInfo"), card = el("sdrRecCard");
+    if (b) {
+      b.textContent = REC.on ? "\u25a0" : "\u25cf";
+      b.classList.toggle("rec", !!REC.on);
+    }
+    if (card) card.classList.toggle("rec", !!REC.on);
+    if (inf) {
+      if (REC.playDur) inf.textContent = "playing \u00b7 " + String(REC.playing || "").slice(0, 26);
+      else if (REC.on) inf.textContent = "recording  " + recFmt(recSecs()) + "   " + (REC.n * 2 / 1048576).toFixed(1) + " MB";
+      else if (REC.fileBuf) inf.textContent = "opened \u00b7 " + String(REC.file || "file").slice(0, 26) +
+                                              "  " + recFmt(REC.fileBuf.duration);
+      else if (REC.n) inf.textContent = recFmt(recSecs()) + " recorded \u00b7 " + (REC.n * 2 / 1048576).toFixed(1) + " MB";
+      else inf.textContent = "idle \u00b7 tap \u25cf to record";
+    }
+    if (!REC.on) recLevel(0);
+  }
+  /* live level so it is obvious the recorder is actually capturing audio */
+  function recLevel(pct) {
+    var bar = el("sdrRecLevel");
+    if (!bar) return;
+    if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+    bar.style.width = pct.toFixed(0) + "%";
+  }
+  function recAppend(i16, rate) {
+    if (!REC.on || !i16 || !i16.length) return;
+    if (!REC.rate) REC.rate = rate || S.rate || 12000;
+    REC.chunks.push(new Int16Array(i16));      /* copy - the decoder reuses its buffer */
+    REC.n += i16.length;
+    /* peak of this chunk -> level bar (RMS-ish so it moves with speech) */
+    try {
+      var pk = 0, sum = 0;
+      for (var q = 0; q < i16.length; q += 4) { var av = i16[q] < 0 ? -i16[q] : i16[q]; sum += av; if (av > pk) pk = av; }
+      var rms = (sum / Math.max(1, (i16.length / 4)));
+      recLevel(Math.min(100, (rms / 4200) * 100));
+    } catch (e) {}
+    if (recSecs() > REC_MAX_SEC) { recStop(); return; }
+    recPaint();
+  }
+  function recWavBlob() {
+    var rate = REC.rate || 12000, n = REC.n;
+    var buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+    var wr = function (o, str) { for (var i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+    wr(0, "RIFF"); dv.setUint32(4, 36 + n * 2, true); wr(8, "WAVE");
+    wr(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    wr(36, "data"); dv.setUint32(40, n * 2, true);
+    var out = new Int16Array(buf, 44), off = 0;
+    for (var c = 0; c < REC.chunks.length; c++) { out.set(REC.chunks[c], off); off += REC.chunks[c].length; }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  var _recTick = null;
+  function recStart() {
+    REC.on = true;
+    if (_recTick) clearInterval(_recTick);
+    _recTick = setInterval(function () { if (REC.on) recPaint(); else { clearInterval(_recTick); _recTick = null; } }, 500); REC.chunks = []; REC.n = 0; REC.rate = 0; REC.t0 = Date.now();
+    if (REC.audio) { try { REC.audio.pause(); } catch (e) {} REC.audio = null; }
+    try { status("Recording\u2026"); } catch (e) {}
+    recPaint();
+  }
+  function recStop() {
+    if (!REC.on) return;
+    REC.on = false;
+    try { status("Recorded " + recFmt(recSecs())); } catch (e) {}
+    recPaint();
+  }
+  function recCtx() {
+    if (S.audioCtx) return S.audioCtx;
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return null;
+    try { S.audioCtx = new A(); } catch (e) { return null; }
+    return S.audioCtx;
+  }
+  /* Play through the app's OWN audio graph. A detached <audio> element never
+     started in the WebView2 shell, which is why pressing Play did nothing. */
+  function recPlayBuffer(buf, label) {
+    var ctx = recCtx();
+    if (!ctx) { try { status("No audio engine available"); } catch (e) {} return; }
+    try { if (ctx.state === "suspended") ctx.resume(); } catch (e) {}
+    try { if (REC.src) { REC.src.onended = null; REC.src.stop(); } } catch (e) {}
+    var src = ctx.createBufferSource();
+    src.buffer = buf;
+    var g = ctx.createGain();
+    g.gain.value = 1;
+    src.connect(g); g.connect(ctx.destination);
+    /* silence the live station while the recording plays, so you hear one thing */
+    try {
+      if (gainNode) { REC.savedGain = gainNode.gain.value; gainNode.gain.value = 0; }
+    } catch (e) {}
+    src.onended = function () {
+      try { if (gainNode && REC.savedGain !== null) { gainNode.gain.value = REC.savedGain; REC.savedGain = null; } } catch (e) {}
+      REC.src = null;
+      REC.playDur = 0; REC.playing = null;
+      recPlayClockStop();
+      var pb1 = el("sdrRecPlay"); if (pb1) pb1.classList.remove("on");
+      var pf1 = el("sdrRecProgFill"); if (pf1) pf1.style.width = "0%";
+      var tt = el("sdrRecTime"); if (tt) { tt.style.display = "none"; tt.textContent = ""; }
+      recPaint();
+      try { status("Playback finished"); } catch (e) {}
+    };
+    REC.playStart = ctx.currentTime;
+    REC.playDur = buf.duration || 0;
+    REC.playing = label || "recording";
+    var pb0 = el("sdrRecPlay"); if (pb0) pb0.classList.add("on");
+    src.start(0);
+    REC.src = src;
+    recPlayClock();
+    recPaint();
+    try { status("Playing " + (label || "recording") + " \u2026"); } catch (e) {}
+  }
+  function recPlay() {
+    /* resume inside the click: after a promise the browser no longer counts this as
+       a user gesture and the context can refuse to start */
+    try { var _c0 = recCtx(); if (_c0 && _c0.state === "suspended") _c0.resume(); } catch (e) {}
+    if (REC.fileBuf) { recPlayBuffer(REC.fileBuf, REC.file || "file"); return; }
+    if (!REC.n) { try { status("Nothing recorded yet"); } catch (e) {} return; }
+    var ctx = recCtx();
+    if (!ctx) { try { status("No audio engine available"); } catch (e) {} return; }
+    recWavBlob().arrayBuffer().then(function (ab) {
+      return new Promise(function (res, rej) {
+        try { ctx.decodeAudioData(ab, res, rej); } catch (e) { rej(e); }
+      });
+    }).then(function (buf) { recPlayBuffer(buf, "recording"); })
+      .catch(function (e) { try { status("Playback failed: " + ((e && e.message) || e)); } catch (e2) {} });
+  }
+  /* Open a WAV/MP3 from disk and play it right here. */
+  function recOpen() {
+    try { ledFlash("sdrRecOpen"); } catch (e) {}
+    var inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "audio/*,.wav,.mp3,.ogg,.m4a";
+    inp.style.display = "none";
+    inp.onchange = function () {
+      try { var _c1 = recCtx(); if (_c1 && _c1.state === "suspended") _c1.resume(); } catch (e) {}
+      var f = (inp.files && inp.files[0]);
+      if (!f) return;
+      var ctx = recCtx();
+      if (!ctx) { try { status("No audio engine available"); } catch (e) {} return; }
+      f.arrayBuffer().then(function (ab) {
+        return new Promise(function (res, rej) {
+          try { ctx.decodeAudioData(ab, res, rej); } catch (e) { rej(e); }
+        });
+      }).then(function (buf) {
+        REC.fileBuf = buf; REC.file = f.name;
+        recPaint();
+        recPlayBuffer(buf, f.name);
+      }).catch(function (e) {
+        try { status("Could not open that file: " + ((e && e.message) || e)); } catch (e2) {}
+      });
+    };
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  function recStamp() {
+    var d = new Date(), p2 = function (x) { return (x < 10 ? "0" : "") + x; };
+    return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" +
+           p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  }
+  function recSave() {
+    try { ledFlash("sdrRecSave"); } catch (e) {}
+    if (!REC.n) {
+      try { status(REC.fileBuf ? "That is an opened file - Save writes your own recording"
+                               : "Nothing recorded yet"); } catch (e) {}
+      return;
+    }
+    var name = "WorldRadio-" + recStamp() + ".wav";
+    var fr = new FileReader();
+    fr.onload = function () {
+      var b64 = String(fr.result || "");
+      b64 = b64.indexOf(",") >= 0 ? b64.split(",")[1] : b64;
+      if (window.Bridge && Bridge.saveFileB64) { try { Bridge.saveFileB64(name, b64); return; } catch (e) {} }
+      fetch("http://127.0.0.1:8771/api/rec/save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name, b64: b64, ask: true })
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        try {
+          if (j && j.ok) status("Saved: " + j.path);
+          else if (j && j.cancelled) status("Save cancelled");
+          else status("Save failed: " + ((j && j.error) || "unknown"));
+        } catch (e) {}
+      }).catch(function (e) { try { status("Save failed: " + e.message); } catch (e2) {} });
+    };
+    fr.readAsDataURL(recWavBlob());
+  }
+
   /* Decoded PCM, scheduled back-to-back at the MEASURED stream rate. */
   function pushAudio(i16, rate) {
     /* Impulse noise blanker first, so it cleans everything downstream (sound + CW) */
@@ -1671,6 +2064,8 @@
         if (_rn) { i16 = _rn.pcm; rate = _rn.rate; }
       } catch (e) { /* RNNoise fault - fall through to raw audio */ }
     }
+    /* recorder taps the finished audio - what he hears is what gets saved */
+    if (REC.on && i16 && i16.length) { try { recAppend(i16, rate || S.rate || 12000); } catch (e) {} }
     if (!S.playing || !S.audioCtx || !i16.length) return;
     if (S.audioCtx.state !== "running") {      /* blocked: say so instead of silently dropping */
       dbg.blocked = (dbg.blocked || 0) + 1;
@@ -1796,25 +2191,41 @@
      is exactly why the skimmer read as plain AM on the mode display. Verified
      live against the receiver: mod:"empty" + secondary_mod:"cwskimmer" is
      accepted and streams decode output. */
+  /* Is this mode a SECONDARY decoder rather than a modulator? The receiver raises
+     "unsupported demodulator: <id>" and drops the whole demod chain if a digimode is
+     sent as `mod` - which is exactly what killed the transcriber. Never guess from
+     the mode list being loaded: an id we do not recognise as analog is a decoder. */
+  var ANALOG_IDS = /^(am|sam|nfm|fm|wfm|lsb|usb|cw|rtty|dig|empty|am-sync|ssb)$/i;
+  function isDigiLike(mode) {
+    var dm = S.allModes && S.allModes[mode];
+    if (dm) return dm.type === "digimode";
+    return !ANALOG_IDS.test(String(mode || ""));
+  }
+  function primaryFor(mode) {
+    if (!isDigiLike(mode)) return mode;
+    var dm = S.allModes && S.allModes[mode];
+    if (dm) { var p = digiPrimary(dm); if (p) return p; }
+    if (S.lastAnalog && !isDigiLike(S.lastAnalog)) return S.lastAnalog;
+    return "usb";
+  }
   function digiPrimary(dm) {
-    var u = dm && dm.under;
-    /* A digimode can ride on SEVERAL analog modes - Speech Transcriber lists
-       am, sam, nfm, wfm, lsb, usb. Taking the first entry unconditionally is why
-       picking it on an FM station dropped the demod to AM. Stay on whatever the
-       station is already tuned with, as long as this digimode accepts it. */
-    if (Array.isArray(u) && u.length) {
-      var cur = S.underMode;
-      if (cur && u.indexOf(cur) >= 0) return cur;
-      return (u[0] !== "empty") ? u[0] : "empty";
-    }
-    return (u && u !== "empty") ? u : "empty";   /* empty underlying -> EmptyMode base */
+    /* A digimode runs as secondary_mod on top of an ANALOG modulator. Some of them
+       accept several (Speech: am, sam, nfm, wfm, lsb, usb) - and taking the first
+       entry unconditionally is why picking Speech while listening on USB or LSB
+       snapped the receiver to AM. Keep the mode he is already on whenever the
+       digimode supports it, otherwise fall back to its first choice. */
+    var list = (dm && dm.underList && dm.underList.length) ? dm.underList
+             : (dm && dm.under ? [dm.under] : []);
+    if (!list.length) return "empty";
+    if (list.length === 1) return list[0] === "empty" ? "empty" : list[0];
+    var cur = S.lastAnalog;
+    if (cur && list.indexOf(cur) >= 0) return cur;      /* stay put */
+    var pick = list[0];
+    return (pick && pick !== "empty") ? pick : "empty";
   }
   function dspAtOffset(offHz) {
-    var dm = S.allModes && S.allModes[S.mode];
-    var isDigi = dm && dm.type === "digimode";
-    var primary;
-    if (isDigi) { primary = digiPrimary(dm) || S.mode; }
-    else primary = S.mode;
+    var isDigi = isDigiLike(S.mode);
+    var primary = primaryFor(S.mode) || "usb";
     var p = { mod: primary, offset_freq: (offHz === 0) ? 0 : Math.round(offHz || 0) };
     if (isDigi) p.secondary_mod = S.mode;   /* run the decoder on the analog base */
     else if (RDS_MODES[S.mode]) p.secondary_mod = "rds";
@@ -1836,15 +2247,9 @@
     /* digital modes are secondary: we keep the underlying analog modulator and
        ask the receiver to run the digital decoder on top of it (same as its own
        client does via secondary_mod). */
-    var dm = S.allModes && S.allModes[S.mode];
-    var isDigi = dm && dm.type === "digimode";
-    var primary;
-    if (isDigi) {
-      primary = digiPrimary(dm);   /* am for empty-underlying, else the analog base */
-      if (!primary) primary = "usb";
-    } else {
-      primary = S.mode;
-    }
+    var isDigi = isDigiLike(S.mode);
+    var primary = primaryFor(S.mode);
+    if (!primary) primary = "usb";
     /* where the demodulator sits: ALWAYS at the tuner centre (offset 0). The radio
        is steered to the dial with setfrequency (the magic key moves the real
        tuner), so the demod belongs at centre = exactly on the dial. Sending a live
@@ -1864,87 +2269,6 @@
   }
 
   /* keep the "more" dropdown showing the active mode when it lives in there */
-  /* ---- Speech Transcriber feed ---------------------------------------------
-     The receiver's Speech mode writes its transcript where no client can see it
-     (its own web UI has no speech handler, and service modes only write files).
-     A tiny feed on the receiver publishes the text; we poll it while Speech is
-     the active mode and drop each line into the decoder panel, so it reads like
-     any other digimode. */
-  var SPEECH_FEED = { timer: null, busy: false, lastSeq: 0, off: 0, tries: 0, idx: 0 };
-
-  function speechFeedSources() {
-    var r = S.radios && S.radios[S.pick];
-    if (!r || !r.url) return [];
-    var u = String(r.url).replace(/^\s+|\s+$/g, "");
-    var m = u.match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^\/?#]+)/i);
-    if (!m) return [];
-    var hp = String(m[1]).split(":");
-    var host = hp[0];
-    var port = hp[1] || "8073";
-    if (!host) return [];
-    /* Preferred: a static file on the receiver's OWN port - that is the address the
-       app already reaches (LAN or public), so no extra forwarded port is needed.
-       Fallback: the small feed service on 9002. */
-    return [
-      /* the receiver's web server sends no CORS header, so go through this
-         machine's own helper first (same origin as the page, wildcard header) */
-      { url: "http://127.0.0.1:8771/api/speechfeed?host=" + encodeURIComponent(host) +
-             "&port=" + encodeURIComponent(port), kind: "json" },
-      { url: "http://" + host + ":" + port + "/static/speech.json", kind: "json" },
-      { url: "http://" + host + ":9002/last", kind: "text" }
-    ];
-  }
-  function speechFeedStop() {
-    if (SPEECH_FEED.timer) { clearInterval(SPEECH_FEED.timer); SPEECH_FEED.timer = null; }
-    SPEECH_FEED.busy = false;
-  }
-  function speechFeedStart() {
-    speechFeedStop();
-    var list = speechFeedSources();
-    if (!list.length) return;
-    SPEECH_FEED.lastSeq = 0; SPEECH_FEED.off = 0; SPEECH_FEED.tries = 0; SPEECH_FEED.idx = 0;
-    decAdd({ mode: "speech", text: "reading the receiver's transcript feed \u2026" });
-    SPEECH_FEED.timer = setInterval(function () {
-      if (SPEECH_FEED.busy) return;
-      var cand = list[SPEECH_FEED.idx % list.length];
-      var url = cand.kind === "text" ? (cand.url + "?since=" + SPEECH_FEED.off) : cand.url;
-      SPEECH_FEED.busy = true;
-      fetch(url, { cache: "no-store" })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (j) {
-          SPEECH_FEED.busy = false;
-          SPEECH_FEED.tries = 0;
-          var lines = [];
-          if (j && Array.isArray(j.lines)) {
-            /* the receiver numbers its transcripts from 1 on every restart, so a
-               counter that went BACKWARDS means it restarted - start over instead
-               of waiting forever for numbers that will never be reached again. */
-            var maxSeq = 0;
-            j.lines.forEach(function (pair) { if (pair && pair[0] > maxSeq) maxSeq = pair[0]; });
-            if (maxSeq && maxSeq < SPEECH_FEED.lastSeq) SPEECH_FEED.lastSeq = 0;
-            j.lines.forEach(function (pair) {
-              if (pair && pair[0] > SPEECH_FEED.lastSeq) { lines.push(pair[1]); SPEECH_FEED.lastSeq = pair[0]; }
-            });
-          } else if (j && typeof j.text === "string") {
-            if (typeof j.offset === "number") SPEECH_FEED.off = j.offset;
-            lines = j.text.split("\n");
-          }
-          lines.forEach(function (t) {
-            t = String(t || "").trim();
-            if (!t || t.charAt(0) === "[") return;      /* "[skipping N sec]" is not speech */
-            decAdd({ mode: "speech", text: t });
-          });
-        })
-        .catch(function () {
-          SPEECH_FEED.busy = false;
-          SPEECH_FEED.tries++;
-          SPEECH_FEED.idx++;
-          if (SPEECH_FEED.tries === list.length + 1)
-            decAdd({ mode: "speech", text: "no transcript yet from " + url + " (receiver publishes one after ~20s of speech)" });
-        });
-    }, 6000);
-  }
-
   function setModeSel() {
     /* When the active mode is one of the "more" entries, the dropdown must SHOW it
        (selected option text) and look active, so you can see what you picked;
@@ -1971,8 +2295,14 @@
   function setMode(m, fromUser) {
     m = String(m || "").toLowerCase();
     if (!m) return;
+    /* remember the analog mode, so a digimode picked afterwards can ride on it */
+    try {
+      var _dmNow = S.allModes && S.allModes[m];
+      if (!_dmNow || _dmNow.type !== "digimode") S.lastAnalog = m;
+    } catch (e) {}    /* Speech runs as a service on the receiver: follow its transcript feed only
+       while it is the selected mode. */
+    try { if (/speech|transcri/i.test(m)) spStart(); else spStop(); } catch (e) {}
     var _oldM = S.mode;
-    var _prevAnalog = S.underMode;                      /* last non-digimode mode */
     S.mode = m;
     /* The client-side Morse decoder drives the ANALOG "cw" mode (a keyed beat tone
        in the audio stream). CW-variant DIGIMODES - cwskimmer, cwdecoder, rttyskimmer -
@@ -1982,11 +2312,6 @@
        decoder. */
     var dm0 = S.allModes && S.allModes[m];
     var isDigi = !!(dm0 && dm0.type === "digimode");
-    /* remember what we were listening through, so picking a digimode keeps that
-       demod instead of jumping to the first one the server lists */
-    if (!isDigi) S.underMode = m;
-    /* Speech Transcriber: read the receiver's transcript feed while it is active */
-    if (m === "speech") speechFeedStart(); else speechFeedStop();
     var isCW = (m === "cw" || /^cw-/.test(m)) && !isDigi;
     S.cwAuto = isCW;
     if (CW_DEC) {
@@ -2025,10 +2350,9 @@
            server reports as analog because the demodulator itself is analog),
            type "digimode" -> sent as secondary_mod on an underlying analog. */
         var type = x.type || "analog";
-        /* keep the whole list: digimodes such as Speech accept several analog
-           bases and we prefer the one currently in use */
-        var under = (Array.isArray(x.underlying) && x.underlying.length) ? x.underlying.slice() : null;
-        norm.push({ id: id, name: String(x.name || id).toUpperCase(), bp: x.bandpass || null, type: type, under: under, req: x.requirements || [] });
+        var underList = (Array.isArray(x.underlying) && x.underlying.length) ? x.underlying.slice() : [];
+        var under = underList.length ? underList[0] : null;
+        norm.push({ id: id, name: String(x.name || id).toUpperCase(), bp: x.bandpass || null, type: type, under: under, underList: underList, req: x.requirements || [] });
       }
     });
     if (!norm.length) norm = FALLBACK_MODES.map(function (p) { return { id: p[1], name: p[0], bp: null, type: "analog", under: null }; });
@@ -2036,9 +2360,7 @@
     S.modeBp = {};
     norm.forEach(function (m) { if (m.bp) S.modeBp[m.id] = m.bp; });
     S.allModes = {};                                   /* mode id -> {name,type,under} */
-    norm.forEach(function (m) { S.allModes[m.id] = { name: m.name, type: m.type, under: m.under }; });
-    /* default the "what are we listening through" tracker to the current mode */
-    if (!S.underMode) { var cm = S.allModes[S.mode]; S.underMode = (cm && cm.type === "digimode") ? null : S.mode; }
+    norm.forEach(function (m) { S.allModes[m.id] = { name: m.name, type: m.type, under: m.under, underList: m.underList || [] }; });
 
     var prim = [], more = [], digi = [];
     norm.forEach(function (m) {
@@ -2500,6 +2822,148 @@
     return { hz: Math.round(hz), frac: frac };
   }
 
+  /* --- Centre button ---------------------------------------------------------
+     Sliding the waterfall past the frame edge, or a tap the receiver did not
+     follow, leaves the dial outside the delivered frame: the signal walks off the
+     screen, the trace goes flat and there is nothing to tune against. This puts the
+     receiver back on the dial and re-anchors the view + waterfall history. */
+  function recentreDial() {
+    var f = Math.round(S.freq || 0);
+    if (!f) return;
+    try { send({ type: "setfrequency", params: freqParams(f) }); } catch (e) {}
+    try { send({ type: "dspcontrol", params: dspParams(f) }); } catch (e) {}
+    S.expectCenter = f;
+    S.center = f; S.visCenter = f; S.drawC = f;
+    S.panHz = 0;
+    S.userTuneAt = Date.now();
+    try { resetWaterfall(); } catch (e) {}
+    try { drawFreq(); drawScale(); } catch (e) {}
+    try { scheduleDisplay(); } catch (e) {}
+    try { status("Centred on " + fmtShort(f)); } catch (e) {}
+    try { dbg("centre " + (f / 1e6).toFixed(4) + " MHz"); } catch (e) {}
+  }
+
+  /* --- Hover frequency readout ----------------------------------------------
+     A fixed pill that follows the cursor over the spectrum and the waterfall and
+     says which frequency is under the pointer. It is a DOM element, not canvas
+     text, because both canvases redraw many times a second and painted text would
+     flicker and get wiped by the next frame. */
+  var _freqTip = null;
+  function freqTipEl() {
+    if (_freqTip) return _freqTip;
+    var d = document.createElement("div");
+    d.id = "sdrFreqTip";
+    d.style.cssText = "position:fixed;z-index:9999;pointer-events:none;display:none;" +
+      "background:rgba(6,10,18,.94);border:1px solid rgba(53,224,255,.5);" +
+      "color:#c9ecff;font:700 12px ui-monospace,Menlo,Consolas,monospace;" +
+      "padding:3px 8px;border-radius:8px;white-space:nowrap;" +
+      "box-shadow:0 6px 18px rgba(0,0,0,.55)";
+    document.body.appendChild(d);
+    _freqTip = d;
+    return d;
+  }
+  function showFreqTip(ev, cv) {
+    var t = null;
+    try { t = tuneFromX(cv, ev.clientX); } catch (e) { t = null; }
+    if (!t || !isFinite(t.hz)) return;
+    var d = freqTipEl();
+    var hz = t.hz;
+    d.textContent = (hz >= 1e6 ? (hz / 1e6).toFixed(5) + " MHz" : (hz / 1e3).toFixed(1) + " kHz")
+                  + "  \u00b7  " + Math.round(hz / 1000) + " kHz";
+    d.style.display = "block";
+    var w = d.offsetWidth || 150;
+    var x = ev.clientX + 14;
+    if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;   /* flip at the edge */
+    d.style.left = Math.round(x) + "px";
+    d.style.top = Math.round(ev.clientY - 30) + "px";
+  }
+  function hideFreqTip() { if (_freqTip) _freqTip.style.display = "none"; }
+
+  /* --- Speech / transcribe feed ---------------------------------------------
+     The receiver's Speech digimode is a SERVICE mode: it never streams the text.
+     It writes it to /static/speech.json as {"seq":N,"lines":[[n,"text"],...]} and
+     the receiver sends no CORS header, so the page cannot read it directly. That is
+     why the receiver transcribed happily while the app showed nothing. Poll the feed
+     while that mode is selected and drop the new lines into the decoder panel. */
+  var _spTimer = null, _spSeq = -1, _spCb = 0;
+  var _spStats = { poll: 0, ok: 0, fail: 0, seq: null, host: null, said: false };
+  function spActive() {
+    var m = String(S.mode || "");
+    var dm = S.allModes && S.allModes[m];
+    var nm = (dm && dm.name) ? String(dm.name) : "";
+    return /speech|transcri/i.test(m) || /speech|transcri/i.test(nm);
+  }
+  function spBase() {
+    var r = (S.radios && S.radios[S.pick]) || null;
+    var u = (r && r.url) ? String(r.url) : "";
+    var m = u.match(/^(https?):\/\/([^\/:]+)(?::(\d+))?/i);
+    if (!m) return null;
+    return { proto: m[1], host: m[2], port: m[3] || (m[1] === "https" ? "443" : "80") };
+  }
+  function spApply(txt) {
+    var d = null;
+    try { d = JSON.parse(txt); } catch (e) { return; }
+    if (!d || !d.lines || !d.lines.length) return;
+    var seq = +d.seq || 0;
+    if (seq < _spSeq) _spSeq = -1;
+    var added = 0;
+    for (var i = 0; i < d.lines.length; i++) {
+      var num = +d.lines[i][0], line = String(d.lines[i][1] || "").trim();
+      if (!line || !(num > _spSeq)) continue;
+      _spSeq = num;
+      try { decAdd({ mode: "SPEECH", text: line }); } catch (e) {}
+      added++;
+    }
+    if (added) { try { decShow(true); } catch (e) {} }
+  }
+  function spTick() {
+    if (!spActive()) { spStop(); return; }
+    var b = spBase();
+    if (!b) return;
+    if (window.Bridge && Bridge.fetchUrlH) {
+      var cb = "__wrSp" + (++_spCb);
+      window[cb] = function (body) {
+        try { spApply(body); } catch (e) {}
+        try { delete window[cb]; } catch (e) {}
+      };
+      try { Bridge.fetchUrlH(b.proto + "://" + b.host + ":" + b.port + "/static/speech.json", "", "", cb); } catch (e) {}
+      return;
+    }
+    var q = "?host=" + encodeURIComponent(b.host) + "&port=" + encodeURIComponent(b.port);
+    var tries = ["/api/speechfeed" + q, "http://127.0.0.1:8771/api/speechfeed" + q];
+    _spStats.host = b.host + ":" + b.port;
+    (function next(i) {
+      if (i >= tries.length) { _spStats.fail++; return; }
+      _spStats.poll++;
+      fetch(tries[i], { cache: "no-store" })
+        .then(function (r) { return r.text(); })
+        .then(function (txt) {
+          var d = null;
+          try { d = JSON.parse(txt); } catch (e) { return next(i + 1); }   /* not JSON: try the next route */
+          if (!d || !d.lines) return next(i + 1);
+          _spStats.ok++;
+          _spStats.seq = d.seq;
+          spApply(txt);
+        })
+        .catch(function () { next(i + 1); });
+    })(0);
+  }
+  function spStart() {
+    if (_spTimer) return;
+    _spStats.said = false;
+    try { decShow(true); } catch (e) {}
+    /* one visible line straight away: an empty panel looked like "nothing works" */
+    try {
+      var b0 = spBase();
+      decAdd({ mode: "SPEECH", text: "waiting for the receiver's transcript" +
+               (b0 ? " (" + b0.host + ":" + b0.port + ")" : " (no receiver selected)") + " \u2026" });
+    } catch (e) {}
+    try { spTick(); } catch (e) {}
+    _spTimer = setInterval(spTick, 3000);
+  }
+  function spStop() { if (_spTimer) { clearInterval(_spTimer); _spTimer = null; } }
+  function spKick() { try { if (spActive()) spStart(); else spStop(); } catch (e) {} }
+
   var tuneDrag = { on: false, last: 0 };
   var pinch = null, pointers = {};
   function wireTuneCanvas(cv) {
@@ -2645,6 +3109,17 @@
           try { send({ type: "dspcontrol", params: dspParams(t.hz) }); } catch (e) {}
           S.expectCenter = t.hz;
           try { dbg("tap " + (t.hz / 1e6).toFixed(4) + " MHz"); } catch (e) {}
+          /* The station you just tapped can appear to VANISH: if the receiver rounds
+             or ignores the move, the app keeps drawing the old frame anchor while
+             the dial has moved, so the signal slides out of the window. Check shortly
+             afterwards and force the re-anchor when it did not follow. */
+          (function (want) {
+            setTimeout(function () {
+              if (!S.connected) return;
+              var c = S.center || 0;
+              if (c && Math.abs(c - want) > Math.max(1500, (S.bw || 0) * 0.30)) recentreDial();
+            }, 1300);
+          })(t.hz);
         }
       }
       setTimeout(function () { if (!tuneDrag.on) S.tuneAt = null; }, 1200);
@@ -2654,6 +3129,13 @@
     cv.addEventListener("pointermove", move);
     cv.addEventListener("pointerup", function (ev) { up(ev, false); });
     cv.addEventListener("pointercancel", function (ev) { up(ev, true); });
+    /* hover readout: which frequency is under the mouse */
+    cv.addEventListener("pointermove", function (ev) {
+      if (tuneDrag.on) { hideFreqTip(); return; }
+      showFreqTip(ev, cv);
+    }, { passive: true });
+    cv.addEventListener("pointerleave", hideFreqTip);
+    cv.addEventListener("pointerdown", hideFreqTip);
     cv.addEventListener("pointerleave", function (ev) { up(ev, true); });
     cv.addEventListener("wheel", function (ev) {              /* desktop: wheel = zoom */
       try { ev.preventDefault(); } catch (e) {}
@@ -2663,6 +3145,15 @@
   function wireTune() {
     wireTuneCanvas(el("sdrWater"));
     wireTuneCanvas(el("sdrSpectrum"));
+    var cbtn = el("sdrCentre");
+    if (cbtn) cbtn.onclick = function () { recentreDial(); };    var rb = el("sdrRecBtn"), rp = el("sdrRecPlay"), rs2 = el("sdrRecSave"), ro = el("sdrRecOpen");
+    if (ro) ro.onclick = recOpen;
+    if (rb) rb.onclick = function () { REC.on ? recStop() : recStart(); };
+    if (rp) rp.onclick = recPlay;
+    if (rs2) rs2.onclick = recSave;
+    try { recPaint(); } catch (e) {}
+    if (!recAttach()) { setTimeout(recAttach, 400); setTimeout(recAttach, 1500); }
+    window.addEventListener("scroll", hideFreqTip, true);
     wireZoomUI();
     wireWfUI();
     wireRds();
@@ -2719,6 +3210,8 @@
     if (S.wfMax - S.wfMin < 6) S.wfMax = S.wfMin + 6;      /* never collapse the window */
     if (byUser) {
       S.wfUser = true;
+      S.wfAuto = false;             /* a hand-set window wins over the follower */
+      try { var _ac = el("sdrWfAutoLvl"); if (_ac) _ac.checked = false; } catch (e) {}
       S.wfTouchAt = Date.now();      /* hands off the auto-refit while he is adjusting */
       try { localStorage.setItem("sdr_wfuser", "1"); } catch (e) {}   /* persist the choice across servers/sessions */
     }
@@ -2737,6 +3230,74 @@
     redrawLast();
   }
   /* fit the window to what is actually arriving (5th-95th percentile of the frame) */
+  /* Coarse 3 dB histogram -> 20th percentile = the band noise floor. A percentile is
+     used instead of the mean so signals (a few bins) cannot drag the floor up. */
+  function nfEstimate(f) {
+    if (!f || !f.length) return null;
+    var lo = -160, step = 3, hist = new Int32Array(64), tot = 0, i, v, b;
+    for (i = 0; i < f.length; i++) {
+      v = f[i];
+      if (!isFinite(v)) continue;
+      b = Math.floor((v - lo) / step);
+      if (b < 0) b = 0; if (b > 63) b = 63;
+      hist[b]++; tot++;
+    }
+    if (tot < 8) return null;
+    var want = tot * 0.20, acc = 0;
+    for (b = 0; b < 64; b++) { acc += hist[b]; if (acc >= want) return lo + (b + 0.5) * step; }
+    return lo + 32 * step;
+  }
+  /* Keep the spectrum window anchored to the live noise floor, so an empty band
+     draws its trace at the BOTTOM of the plot (S0-S1) instead of floating mid-screen
+     like an S7 signal. 60 dB of span above the floor covers S0 -> S9+6. */
+  /* Peak level of the tuned signal taken from the FFT itself.
+     The receiver's own "smeter" message is measured on the DEMODULATED AUDIO, i.e.
+     AFTER its AGC. AGC does exactly what it is for - it holds loud signals back -
+     so a station 60 dB above the noise floor arrives at the meter as maybe 30 dB.
+     That is why the spectrum (a true RF measurement) showed a big signal while the
+     needle sat at +30. Reading the peak bin around the dial gives a level that does
+     not depend on the audio AGC, so the needle and the plot finally agree. */
+  function fftPeakDb() {
+    var f = S.lastFft;
+    if (!f || !f.length) return null;
+    var n = f.length;
+    var c = S.drawC || S.center || 0;
+    var bw = S.bw || 0;
+    var dial = S.freq || 0;
+    if (!c || !bw || !dial) return null;
+    var halfWin = 3000;                       /* +/-3 kHz around the dial */
+    var base = c - bw / 2;
+    var lo = Math.round((dial - halfWin - base) / bw * n);
+    var hi = Math.round((dial + halfWin - base) / bw * n);
+    if (lo < 0) lo = 0;
+    if (hi > n - 1) hi = n - 1;
+    if (hi < lo) return null;
+    var mx = -Infinity;
+    for (var i = lo; i <= hi; i++) { var v = f[i]; if (isFinite(v) && v > mx) mx = v; }
+    return isFinite(mx) ? mx : null;
+  }
+  function nfFollow(f) {
+    if (S.wfAuto === false) return;
+    var nf = nfEstimate(f);
+    if (nf === null) return;
+    if (S._nf === undefined || S._nf === null) S._nf = nf;
+    else S._nf += (nf - S._nf) * 0.12;                 /* slow: no pumping */
+    /* Until he calibrates by hand, the noise floor defines S0. The receiver only
+       reports RELATIVE dBFS, so without this the meter has no true zero: an empty
+       band was showing S6-S7 and a strong signal showed S9+48. The floor is measured
+       here anyway, so use it as the reference. Pressing Set S0 or moving the cal
+       slider sets smCalManual and this stops touching his setting. */
+    if (!S.smCalManual && !calGet(S.calKey || calRxKey())) {
+      var wantOff = Math.round(DB_S0 - S._nf);
+      if (wantOff > -120 && wantOff < 0 && wantOff !== S.smeterOffset) {
+        S.smeterOffset = wantOff;
+        try { var _o = el("sdrOffset"); if (_o) _o.value = String(wantOff); } catch (e) {}
+      }
+    }
+    var lo = Math.round(S._nf - 4), hi = lo + 60;
+    /* only re-fit when the floor really moved, so the plot does not twitch */
+    if (Math.abs(lo - S.wfMin) > 3 || Math.abs(hi - S.wfMax) > 6) wfSet(lo, hi, false);
+  }
   function wfAuto() {
     var f = S.lastFft;
     if (!f || !f.length) { status("Auto needs a live signal first."); return; }
@@ -2764,6 +3325,7 @@
                      '<input id="sdrWfMax" type="range" min="-80" max="0" value="-20"></div>' +
                      '<div class="sdr-row"><label id="sdrWfVal" style="font-weight:600;color:#00e5ff">\u2014</label>' +
                      '<span style="display:flex;gap:6px">' +
+                     '<label style="display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap"><input id="sdrWfAutoLvl" type="checkbox" style="width:16px;height:16px">Auto level</label>' +
                      '<button type="button" class="mini" id="sdrWfAuto">Auto</button>' +
                      '<button type="button" class="mini" id="sdrWfRst">Reset</button></span></div>';
     var bands = el("sdrBands");
@@ -2776,6 +3338,21 @@
     if (a) a.oninput = function () { wfSet(a.value, undefined, true); };
     if (b) b.oninput = function () { wfSet(undefined, b.value, true); };
     var au = el("sdrWfAuto"); if (au) au.onclick = wfAuto;
+    /* Auto level: keep the window glued to the noise floor (default ON, because a
+       floating floor is what made an empty antenna look like S6-S7). */
+    var auLvl = el("sdrWfAutoLvl");
+    if (S.wfAuto === undefined) {
+      try { S.wfAuto = (localStorage.getItem("sdr_wfautolvl") !== "0"); } catch (e) { S.wfAuto = true; }
+    }
+    if (auLvl) {
+      auLvl.checked = (S.wfAuto !== false);
+      auLvl.onchange = function () {
+        S.wfAuto = !!auLvl.checked;
+        try { localStorage.setItem("sdr_wfautolvl", S.wfAuto ? "1" : "0"); } catch (e) {}
+        if (S.wfAuto) { S._nf = null; if (S.lastFft) nfFollow(S.lastFft); }
+        logW("info", "Spectrum auto level " + (S.wfAuto ? "ON (follows the noise floor)" : "OFF"), "sdr");
+      };
+    }
     var rs = el("sdrWfRst"); if (rs) rs.onclick = function () { S.wfUser = false;
       try { localStorage.removeItem("sdr_wfuser"); } catch (e) {}
       wfSet(-110, -32, false);
@@ -2784,7 +3361,7 @@
          waterfall floor -110 / top -32; -73 is used instead of -32 for the S-meter
          because -32 dBm would read S9 far too hot (S9+41) and move the meter away
          from the standard. Change to -32 here if a device-specific calibration is wanted. */
-      S.smeterOffset = SDR_OFF_DEFAULT; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+      S.smeterOffset = -73; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
       var off = el("sdrOffset"); if (off) off.value = String(S.smeterOffset);
       try { drawSmeter(); } catch (e) {}
       try { drawCalRule(); } catch (e) {}
@@ -3929,7 +4506,28 @@
     var labels = [];
     dbg.rulerTicks = [];
     g.save();
-    g.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
+    /* The scale sits in its own inset panel, like the VFO window moulded into the
+       front of a real radio: a slightly blue-grey band, a shadow line where it
+       drops away from the spectrum and a soft highlight along its inside edge. */
+    var stripH = 20;
+    var stripY = bottom ? (H - stripH) : 0;
+    var grd = g.createLinearGradient(0, stripY, 0, stripY + stripH);
+    grd.addColorStop(0, "#13212e");
+    grd.addColorStop(0.55, "#0d1823");
+    grd.addColorStop(1, "#091119");
+    g.fillStyle = grd;
+    g.fillRect(0, stripY, W, stripH);
+    /* inner highlight (top) + recessed shadow (bottom) = looks cut into the panel */
+    var edgeTop = bottom ? stripY : 0;
+    var edgeBot = bottom ? stripY + stripH : stripH;
+    g.strokeStyle = "rgba(255,255,255,.10)";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, edgeTop + 0.5); g.lineTo(W, edgeTop + 0.5); g.stroke();
+    g.strokeStyle = "rgba(0,0,0,.55)";
+    g.beginPath(); g.moveTo(0, edgeBot - 0.5); g.lineTo(W, edgeBot - 0.5); g.stroke();
+    g.strokeStyle = "rgba(110,165,200,.28)";
+    g.beginPath(); g.moveTo(0, edgeBot + 0.5); g.lineTo(W, edgeBot + 0.5); g.stroke();
+    g.font = "600 12.5px ui-monospace, Menlo, Consolas, monospace";
     g.textAlign = "center";
     g.textBaseline = "top";
     for (var f = first; f <= hi; f += step) {
@@ -3953,12 +4551,10 @@
          "centre" branch snapped that one tick to the exact middle and rounded it
          to the dial, which made it stand out, read inaccurately and crowd the
          ruler. The dial itself is still marked by the drawn centre line/marker. */
-      g.font = "600 11px ui-monospace, Menlo, Consolas, monospace";
-      var tw = g.measureText(lbl).width;
-      g.fillStyle = "rgba(0,0,0,.55)";
-      g.fillRect(x - tw / 2 - 2, y, tw + 4, 12);
-      g.fillStyle = "rgba(207,216,227,.93)";
-      g.fillText(lbl, x, y + 0.5);
+      g.font = "600 12.5px ui-monospace, Menlo, Consolas, monospace";
+      /* dimmer than before - the owner said it was too bright against the panel */
+      g.fillStyle = "rgba(168,199,216,.92)";
+      g.fillText(lbl, x, y + 3);
     }
     /* Minor subdivision ticks between the labelled marks - like a VFO ruler.
        Each labelled step is split into 4 equal parts so you get a small bar at
@@ -4199,158 +4795,12 @@
     return true;
   }
 
-  /* ---- decoder board: copy / save ----------------------------------------
-     A WebView gives no context menu of its own, so right-click (or a long press
-     on a phone) opens ours: copy everything, copy the selection, save the board
-     to a text file, or clear it. The board text is selectable now too. */
-  function decBoardText() {
-    var box = el("sdrDecLog");
-    if (!box) return "";
-    var out = [];
-    box.querySelectorAll(".dmsg").forEach(function (row) {
-      var t = (row.textContent || "").replace(/\s+/g, " ").trim();
-      if (t) out.push(t);
-    });
-    return out.reverse().join("\n");     /* the log is newest-first on screen */
-  }
-  function copyText(txt) {
-    if (!txt) return false;
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt);
-        return true;
-      }
-    } catch (e) {}
-    try {                                  /* WebView fallback */
-      var ta = document.createElement("textarea");
-      ta.value = txt;
-      ta.style.position = "fixed"; ta.style.left = "-9999px";
-      document.body.appendChild(ta);
-      ta.select();
-      var ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return ok;
-    } catch (e) { return false; }
-  }
-  function decSave() {
-    var txt = decBoardText();
-    if (!txt) return;
-    var fname = "worldradio-decoder-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".txt";
-    /* Android shell: its own save dialog */
-    try {
-      if (window.Bridge && typeof window.Bridge.saveFile === "function") {
-        window.Bridge.saveFile(fname, txt);
-        return;
-      }
-    } catch (e) {}
-    /* desktop: the helper next to the app asks where to put it */
-    try {
-      fetch("http://127.0.0.1:8771/api/text/save", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: fname, data: txt, ask: true })
-      }).catch(function () {});
-      return;
-    } catch (e) {}
-    try {                                  /* last resort: a download */
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
-      a.download = fname; a.click();
-    } catch (e) {}
-  }
-  /* Pull everything the receiver still has on disk (the whole session, not just
-     the recent ring) and merge it into the board without duplicating lines. */
-  function decLoadHistory() {
-    var r = S.radios && S.radios[S.pick];
-    if (!r || !r.url) return;
-    var m = String(r.url).match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?([^\/?#]+)/i);
-    if (!m) return;
-    var hp = String(m[1]).split(":");
-    var host = hp[0], port = hp[1] || "8073";
-    var url = "http://127.0.0.1:8771/api/speechfeed?file=speech-all.json&host=" +
-              encodeURIComponent(host) + "&port=" + encodeURIComponent(port);
-    decAdd({ mode: "speech", text: "loading saved history from the receiver \u2026" });
-    fetch(url, { cache: "no-store" })
-      .then(function (r2) { if (!r2.ok) throw new Error(r2.status); return r2.json(); })
-      .then(function (j) {
-        var txt = (j && j.text) || "";
-        if (!txt) { decAdd({ mode: "speech", text: "the receiver has no saved history yet" }); return; }
-        var box = el("sdrDecLog");
-        if (!box) return;
-        var have = {};
-        box.querySelectorAll(".dmsg .dbody").forEach(function (n) { have[(n.textContent || "").trim()] = 1; });
-        var lines = txt.split("\n").map(function (t) { return t.trim(); }).filter(Boolean);
-        var added = 0;
-        lines.slice().reverse().forEach(function (t) {     /* oldest first in the log */
-          if (have[t]) return;
-          decAdd({ mode: "speech", text: t });
-          added++;
-        });
-        decAdd({ mode: "speech", text: "loaded " + added + " older transcript" + (added === 1 ? "" : "s") });
-      })
-      .catch(function () { decAdd({ mode: "speech", text: "could not load history from the receiver" }); });
-  }
-
-  function decMenuShow(x, y) {
-    var m = el("decMenu");
-    if (!m) {
-      m = document.createElement("div");
-      m.id = "decMenu";
-      m.innerHTML =
-        '<button data-a="all">Copy everything</button>' +
-        '<button data-a="sel">Copy selection</button>' +
-        '<button data-a="hist">Load full history</button>' +
-        '<button data-a="save">Save as text file\u2026</button>' +
-        '<button data-a="clear">Clear board</button>';
-      document.body.appendChild(m);
-      m.addEventListener("click", function (ev) {
-        var b = ev.target.closest("button[data-a]");
-        if (!b) return;
-        var a = b.getAttribute("data-a");
-        m.classList.remove("on");
-        if (a === "all") copyText(decBoardText());
-        else if (a === "sel") { var sel = String(window.getSelection ? window.getSelection() : ""); if (sel) copyText(sel); }
-        else if (a === "hist") decLoadHistory();
-        else if (a === "save") decSave();
-        else if (a === "clear") { var box = el("sdrDecLog"); if (box) box.innerHTML = ""; }
-      });
-      document.addEventListener("click", function () { m.classList.remove("on"); });
-    }
-    var w = m.offsetWidth || 180, hgt = m.offsetHeight || 160;
-    m.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 8)) + "px";
-    m.style.top = Math.max(6, Math.min(y, window.innerHeight - hgt - 8)) + "px";
-    m.classList.add("on");
-  }
-  function decBoardArm() {
-    var box = el("sdrDecLog");
-    if (box && !box.__menuArmed) {
-      box.__menuArmed = true;
-      box.addEventListener("contextmenu", function (ev) {
-        ev.preventDefault();
-        decMenuShow(ev.clientX, ev.clientY);
-      });
-      /* long press on a touch screen: same menu */
-      var hold = null;
-      box.addEventListener("touchstart", function (ev) {
-        var t0 = ev.touches[0];
-        hold = setTimeout(function () { decMenuShow(t0.clientX, t0.clientY); }, 650);
-      }, { passive: true });
-      box.addEventListener("touchend", function () { if (hold) clearTimeout(hold); });
-      box.addEventListener("touchmove", function () { if (hold) clearTimeout(hold); }, { passive: true });
-    }
-    var c = el("sdrDecCopy");
-    if (c && !c.onclick) c.onclick = function () { copyText(decBoardText()); };
-    var sv = el("sdrDecSave");
-    if (sv && !sv.onclick) sv.onclick = decSave;
-  }
-
   function decShow(show) {
-    try { decBoardArm(); } catch (e) {}
     var p = el("sdrDec");
     if (p) (show ? p.classList.remove("hide") : p.classList.add("hide"));
   }
   function decAdd(v) {
     if (!v || typeof v !== "object") return;
-    try { decBoardArm(); } catch (e) {}
     var txt = decText(v);
     if (!txt) return;
     var mode = v.mode || S.mode || "DIG";
@@ -4929,8 +5379,12 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
        holds fewer than three of them */
     function rungsIn(ladder) {
       var out = [];
+      /* The axis is dBFS but the ladder is in dBm: convert with the SAME offset the
+         meter uses (dBFS = dBm - offset), or the labels sit at the wrong height and
+         an empty band shows its noise floor as "S7". */
+      var _off = (S.smeterOffset === undefined ? -73 : S.smeterOffset);
       for (var k = ladder.length - 1; k >= 0; k--) {
-        var db = DB_S0 + ladder[k][0];
+        var db = DB_S0 + ladder[k][0] - _off;
         if (db < lo || db > hi) continue;
         var fr = (db - lo) / (hi - lo);
         out.push({ lbl: ladder[k][1], db: db, y: Math.round((1 - fr) * (H - 2)) + 1 });
@@ -5433,16 +5887,13 @@ function drawSmeter() {
       var f = localStorage.getItem("sdr_freq");
       if (f) S.freq = +f;
       var m = localStorage.getItem("sdr_mode");
-      /* a mode restored from storage never passes through setMode(), so the
-         transcript feed has to be armed here too */
-      if (String(m || "").toLowerCase() === "speech") setTimeout(function () { try { speechFeedStart(); } catch (e) {} }, 1200);
       if (m) {
         /* a previously saved display NAME ("FM") is not a valid id ("nfm") */
         var alias = { fm: "nfm", wfm: "wfm", bcfm: "bcfm" };
         S.mode = alias[m.toLowerCase()] || m.toLowerCase();
       }
       var o = localStorage.getItem("sdr_off");
-      S.smeterOffset = (o !== null && o !== "" && isFinite(+o)) ? +o : SDR_OFF_DEFAULT;
+      if (o !== null) S.smeterOffset = +o;
       var ag = localStorage.getItem("sdr_smagc");
       if (ag && (ag === "off" || SM_TAU[ag] !== undefined)) S.smAgc = ag;
       var st = localStorage.getItem("sdr_step");
@@ -5687,6 +6138,7 @@ function drawSmeter() {
     }
 
     var off = el("sdrOffset");
+    try { if (localStorage.getItem("sdr_offmanual") === "1") S.smCalManual = true; } catch (e) {}
     if (off) {
       off.value = String(S.smeterOffset);
       /* Reference numbers under the cal slider: each position is a dBm the meter
@@ -5713,20 +6165,63 @@ function drawSmeter() {
           var s = (cur <= -73) ? "S" + Math.max(0, Math.round((cur + 127) / 6))
                                : "S9+" + (cur + 73);
           elv.textContent = "S9 = " + cur.toFixed(0) + " dBm (" + s + ")";
+          try { calShow(); } catch (e) {}
         }
       }
-      drawCalRule();
-      var defBtn = el("sdrCalDefault");
-      if (defBtn) defBtn.onclick = function () {
-        S.smeterOffset = SDR_OFF_DEFAULT;
+      /* Live raw level. The receiver reports dBFS, which is a RELATIVE scale - the
+         offset is what turns it into dBm. Seeing the raw number removes the
+         guesswork: with no antenna connected it should be well down, and if it is
+         not, the RF gain is being driven up (AGC) rather than the meter lying. */
+      function drawCalRaw() {
+        var r = el("sdrCalRaw"); if (!r) return;
+        var raw = S.smeterDb;
+        if (raw === null || raw === undefined || !isFinite(raw)) { r.textContent = "raw —"; return; }
+        var txt = "raw " + raw.toFixed(1) + " dBFS";
+        if (S._nf !== undefined && S._nf !== null && isFinite(S._nf)) {
+          txt += "  ·  " + Math.round(raw - S._nf) + " dB over noise";
+        }
+        r.textContent = txt;
+      }
+      /* One-press zero: whatever the receiver hears right now becomes S0 (-127 dBm).
+         Press it with NO antenna (or on an empty channel) and the meter stops
+         showing S7 on an empty band. */
+      var zeroBtn = el("sdrCalZero");
+      if (zeroBtn) zeroBtn.onclick = function () {
+        var raw = S.smeterDb;
+        if (raw === null || raw === undefined || !isFinite(raw)) {
+          logW("warn", "S-meter not running yet - start a receiver, then press Set S0", "sdr");
+          return;
+        }
+        S.smeterOffset = DB_S0 - raw;
+        S.smCalManual = true;
         try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
-        off.value = String(S.smeterOffset);
-        drawSmeter();
-        drawCalRule();
+        try { localStorage.setItem("sdr_offmanual", "1"); } catch (e) {}
+        try { calRemember(); } catch (e) {}
+        if (off) off.value = String(Math.max(-120, Math.min(0, Math.round(S.smeterOffset))));
+        S.smDisp = null;
+        try { drawSmeter(); } catch (e) {}
+        drawCalRule(); drawCalRaw();
+        logW("info", "S-meter zeroed: noise floor " + raw.toFixed(1) + " dBFS is now S0 (S9 = "
+             + S.smeterOffset.toFixed(0) + " dBm)", "sdr");
       };
+      var autoBtn = el("sdrCalAuto");
+      if (autoBtn) autoBtn.onclick = function () {
+        calForget(S.calKey || calRxKey());
+        S.smCalManual = false;
+        S._nf = null; S.smeterFloor = null; S.smDisp = null;
+        try { localStorage.removeItem("sdr_offmanual"); } catch (e) {}
+        try { drawSmeter(); } catch (e) {}
+        drawCalRule(); drawCalRaw();
+        calShow();
+        logW("info", "S-meter back to AUTO for this receiver (zeroes itself on its own noise floor)", "sdr");
+      };
+      drawCalRule();
       off.oninput = function () {
         S.smeterOffset = +off.value;
+        S.smCalManual = true;
         try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+        try { localStorage.setItem("sdr_offmanual", "1"); } catch (e) {}
+        try { calRemember(); } catch (e) {}      /* stored for THIS receiver only */
         drawSmeter();
         drawCalRule();
       };
@@ -5946,7 +6441,7 @@ function drawSmeter() {
     var r2 = document.createElement("div"); r2.className = "sdr-row";
     r2.innerHTML = '<label>Hold seconds</label><input id="sdrScanSecs" type="number" min="1" max="60" value="3">';
     var r3 = document.createElement("div"); r3.className = "sdr-row";
-    r3.innerHTML = '<label>Favourites</label><button type="button" id="sdrFavOpenMenu" class="mini text">Open list</button>';
+    r3.innerHTML = '<label>Favourites</label><button type="button" id="sdrFavOpenMenu" class="mini">Open list</button>';
     sheet.appendChild(r1); sheet.appendChild(r2); sheet.appendChild(r3);
     el("sdrScanResume").onchange = function () { SCAN.mode = this.value; scanModeSave(); };
     el("sdrScanSecs").onchange = function () { var v = +this.value; if (v >= 1 && v <= 60) SCAN.secs = v; else this.value = String(SCAN.secs); scanModeSave(); };
@@ -5954,7 +6449,7 @@ function drawSmeter() {
     /* the star beside the frequency was removed at the owner's request, so give SAVING a clear
        home - this opens exactly the same naming row the bottom ☆ Save button uses */
     var r4 = document.createElement("div"); r4.className = "sdr-row";
-    r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini text">\u2606 Save this frequency</button>';
+    r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini">\u2606 Save this frequency</button>';
     sheet.appendChild(r4);
     el("sdrFavSaveMenu").onclick = function (ev) { ev.stopPropagation(); sheetToggle(false); favSaveRow(true); };
     scanModeLabel();
@@ -6504,7 +6999,7 @@ function drawSmeter() {
     host.innerHTML = l.map(function (g, i) {
       return '<div class="sdr-row"><input type="text" data-i="' + i + '" value="' + g.replace(/"/g, "&quot;") + '">' +
              '<button type="button" class="mini grp-del" data-i="' + i + '">\u2715</button></div>';
-    }).join("") + '<div class="sdr-row"><label></label><button type="button" class="mini text" id="sdrGrpAdd">\u002b Add bank</button></div>';
+    }).join("") + '<div class="sdr-row"><label></label><button type="button" class="mini" id="sdrGrpAdd">\u002b Add bank</button></div>';
     host.querySelectorAll("input[data-i]").forEach(function (inp) {
       inp.onchange = function () {
         var i = +inp.dataset.i, l2 = groupsList(), old = l2[i];
@@ -6708,6 +7203,7 @@ function drawSmeter() {
     if (anchor && anchor.nextSibling) host.insertBefore(box, anchor.nextSibling);
     else host.appendChild(box);
     var sq = el("sdrSquelch"), vol = el("sdrVol");
+    try { recAttach(); } catch (e) {}
     var s1 = el("sdrSqlLite"), v1 = el("sdrVolLite");
     if (sq && s1) { s1.min = sq.min; s1.max = sq.max; }
     if (vol && v1) { v1.min = vol.min; v1.max = vol.max; }
@@ -6744,6 +7240,24 @@ function drawSmeter() {
                favAdd: favAdd, favRemove: favRemove, favList: favList, favRender: favRender,
                favHitTest: favHitTest, favSaveRow: favSaveRow, drawFavs: drawFavs,
                dvMeta: dvMeta, dvLabel: dvLabel },
+    /* speech / transcribe feed: exposed so the path can be exercised without
+       guessing (and so a stuck feed can be kicked by hand) */
+    speech: { active: function () { return spActive(); },
+              base: function () { return spBase(); },
+              tick: function () { try { spTick(); } catch (e) { return String(e); } },
+              start: function () { spStart(); }, stop: function () { spStop(); },
+              apply: function (t) { spApply(t); },
+              reset: function () { _spSeq = -1; },
+              seq: function () { return _spSeq; },
+              mode: function () { try { return S.mode; } catch (e) { return null; } },
+              log: function () { var b = el("sdrDecLog"); return b ? b.textContent : ""; },
+              stats: function () { return JSON.parse(JSON.stringify(_spStats)); },
+              kick: function () { spKick(); } },
+    rec: { start: function () { recStart(); }, stop: function () { recStop(); },
+           play: function () { recPlay(); }, save: function () { recSave(); },
+           secs: function () { return recSecs(); }, samples: function () { return REC.n; },
+           rate: function () { return REC.rate; }, on: function () { return REC.on; },
+           wavBytes: function () { return recWavBlob().size; } },
     /* entry point for other pages (the shortwave list): tune the receiver to a
        frequency and optionally switch mode */
     /* what the receiver is showing right now (Hz) - the shortwave page uses it
@@ -6754,6 +7268,7 @@ function drawSmeter() {
       setFreq(hz, true);
     },
     onShow: function () { startAutoFit();
+      try { spKick(); } catch (e) {}
       wire();
       try { fitSdr(); } catch (e) {}
       buildPick();
@@ -6818,9 +7333,6 @@ function drawSmeter() {
    is edited. Safe to run several times; if the header is built late it
    retries itself.
    ===================================================================== */
-var SDR_OFF_DEFAULT = -8;   /* dBm the meter calls S9 - the owner's own calibration,
-                               verified against a known-good radio (shows S9+65) */
-
 (function () {
   "use strict";
 
