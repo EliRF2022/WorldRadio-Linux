@@ -1083,7 +1083,7 @@
      or gap-ridden window producing a nonsense rate. Exposed through
      sdrPage.testing so the harness can assert it directly. */
   function rateAcceptable(type, hz) {
-    var expect = (type === 2) ? 12000 : 48000;
+    var expect = (type === 2) ? (dvAudioRate() || 12000) : 48000;
     if (!isFinite(hz) || hz <= 0) return false;
     return Math.abs(hz - expect) / expect <= 0.25;
   }
@@ -1330,7 +1330,26 @@
      each move an audible pitch/tempo step ("sounds like it keeps changing filters").
      The receiver's own audio never changed: tone (zcr 2862->2888) and level
      (rms 9430->9570) were flat the whole time. Fixed rates, always. */
+  /* Every digital-VOICE chain (FreeDV, DMR, D-Star, YSF, NXDN, P25, M17, TETRA,
+     RADE and the other Codec2 ones) declares a FIXED 8 kHz audio rate, while
+     ordinary analog/digimode streams run at 12 kHz. Playing 8 kHz speech as if it
+     were 12 kHz makes it run 1.5x fast - the "chipmunk" symptom - so the rate is
+     taken from the mode, not assumed. */
+  var DV_8K = {
+    freedv: 1, dmr: 1, dstar: 1, dect: 1, ysf: 1, nxdn: 1, p25: 1, m17: 1, tetra: 1,
+    dpmr: 1, radel: 1, radeu: 1, rade: 1, dstar_: 1, dstarx: 1
+  };
+  function dvAudioRate() {
+    var m = String(S.mode || "").toLowerCase();
+    if (DV_8K[m]) return 8000;
+    return 0;
+  }
+
   function rateForType(type, count) {
+    if (type === 2) {
+      var dv = dvAudioRate();
+      if (dv) return dv;                 /* digital voice: the chain says 8 kHz */
+    }
     var FIXED = { 2: 12000, 4: 48000, 6: 48000 };
     if (!S.rateOf) S.rateOf = { 2: 12000, 4: 48000, 6: 48000 };
     if (FIXED[type]) {
