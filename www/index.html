@@ -801,10 +801,14 @@
     font:700 11.5px ui-monospace,monospace;background:rgba(53,140,220,.14);
     border:1px solid rgba(53,140,220,.35);color:#bfe0ff}
   .wx-rainnow.wet{background:rgba(40,120,200,.22);border-color:rgba(80,170,255,.6);color:#e6f4ff}
+  /* the strip sat inside a flex column and was being shrunk to 15px, so only the
+     scrollbar showed - it now refuses to shrink and has a real height */
   .wx-hourly{display:flex;gap:7px;overflow-x:auto;padding:6px 2px 9px;margin:2px 0 4px;
-    scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-  .wx-hour{flex:0 0 auto;width:56px;padding:6px 4px;border-radius:10px;text-align:center;
-    background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16)}
+    scrollbar-width:thin;-webkit-overflow-scrolling:touch;
+    flex:0 0 auto;min-height:92px;align-items:stretch}
+  .wx-hour{flex:0 0 auto;width:56px;min-height:82px;padding:6px 4px;border-radius:10px;text-align:center;
+    background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16);
+    display:flex;flex-direction:column;justify-content:center;gap:1px}
   .wx-hour.now{border-color:rgba(53,224,255,.6);box-shadow:0 0 9px rgba(53,224,255,.28)}
   .wx-hour .h-t{font:700 10px ui-monospace,monospace;color:#8fb3c6}
   .wx-hour .h-i{font-size:17px;line-height:1.25}
@@ -842,6 +846,22 @@
   .wxm-foot{margin-top:6px;font:600 9.5px ui-monospace,monospace;color:#5f7f93;text-align:center}
   .wxm-num{color:#08121a;font:800 10px ui-monospace,monospace;text-shadow:0 0 3px rgba(255,255,255,.85);
     text-align:center;pointer-events:none}
+
+  .wxm-note{margin-top:5px;font:700 10px ui-monospace,monospace;color:#ffca6b;text-align:center;min-height:12px}
+  .wxm-owm{display:flex;gap:6px;margin-top:6px}
+  .wxm-owm input{flex:1 1 auto;min-width:0;background:#0d1a24;border:1px solid #21415a;border-radius:7px;
+    color:#cfe6f5;font:600 10.5px ui-monospace,monospace;padding:5px 8px}
+  .wxm-owm button{flex:0 0 auto;border:1px solid #2b5f7f;background:#12293a;color:#bfe4ff;
+    font:800 10.5px system-ui,sans-serif;border-radius:8px;padding:5px 9px;cursor:pointer}
+  /* small "check for updates" control next to the version pill */
+  .upd-chk{margin-left:8px;border:1px solid rgba(120,200,255,.45);background:rgba(20,40,60,.75);
+    color:#bfe4ff;font:700 10.5px system-ui,sans-serif;border-radius:9px;padding:5px 9px;cursor:pointer;
+    vertical-align:middle;white-space:nowrap}
+  .upd-chk:hover{background:rgba(30,70,105,.85)}
+  .upd-chk.busy{opacity:.65}
+  .upd-chk.ok{border-color:rgba(92,255,176,.6);color:#c9ffe4}
+  .upd-chk.bad{border-color:rgba(255,140,140,.55);color:#ffd3d3}
+  .wxm-btn.on{background:rgba(92,255,176,.25);color:#eafff5;transform:scale(.94)}
 
   /* on-map values: white with a black halo so they read over any colour -
      this is what makes cold/hot areas obvious at a glance (Windy does the same) */
@@ -956,7 +976,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1464</span>
+        <span id="ldBuild" class="ld-ver">v2.1469</span>
       </div>
     </div>
 
@@ -1829,6 +1849,8 @@
       <div id="wxTempMap" class="wxm-map"></div>
       <div id="wxTempLegend" class="wxm-legend"></div>
       <div class="wxm-foot">Temperatures · Open-Meteo · colour field · numbers = °</div>
+      <div id="wxTempNote" class="wxm-note"></div>
+      <div class="wxm-owm"><input id="owmKey" type="text" placeholder="OpenWeatherMap key (optional, sharper tiles)" /><button id="owmSave" type="button">Use tiles</button></div>
     </div>
   </div>
   <div id="wxCloudsTab" class="hide wx-map-tab" style="display:none">
@@ -1943,9 +1965,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1464"></script>
-<script src="three.min.js?v=2.1464"></script>
-<script src="satellite.min.js?v=2.1464"></script>
+<script src="leaflet.js?v=2.1469"></script>
+<script src="three.min.js?v=2.1469"></script>
+<script src="satellite.min.js?v=2.1469"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -1979,7 +2001,14 @@
      companion python server (fallback-python, port 8771) has the current
      implementation, so read news + markets from it first and keep the exe's
      endpoints only as a fallback. */
-  var FRESH_API = 'http://127.0.0.1:8771';
+  /* The companion data servers do not always agree on a port: the packaged .exe
+     answers on 8770 (older code), the desktop sidecar on 8771, and its LAN data
+     server on 8772 (the one that carries the current weather code, including the
+     fallback host used when Open-Meteo's main API is rate limited). Trying all of
+     them means "no forecast for this location" cannot happen just because the
+     wrong one is missing. */
+  var FRESH_APIS = ['http://127.0.0.1:8771', 'http://127.0.0.1:8772'];
+  var FRESH_API = FRESH_APIS[0];
   function fresh(path, cb, fallback) {
     /* A real payload from the companion server ALWAYS wins, even if it arrives
        after the fallback fired. The old version latched the fallback permanently,
@@ -1988,16 +2017,20 @@
     var gave = false;
     function fb() { if (!gave) { gave = true; call(path, cb, fallback); } }
     var to = setTimeout(fb, 20000);
-    fetch(FRESH_API + path, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    }).then(function (t) {
-      clearTimeout(to);
-      if (t && t.length > 4) cb(t); else fb();
-    }).catch(function () {
-      clearTimeout(to);
-      fb();                            /* sidecar not running - use the app's own */
-    });
+    var i = 0;
+    function attempt() {
+      if (i >= FRESH_APIS.length) { clearTimeout(to); fb(); return; }
+      fetch(FRESH_APIS[i++] + path, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        /* a companion server that answers with an error object is no better than
+           a missing one - move on to the next candidate */
+        if (t && t.length > 4 && t.indexOf('"error"') !== 0) { clearTimeout(to); cb(t); }
+        else attempt();
+      }).catch(attempt);
+    }
+    attempt();
   }
 
   /* MERGE, never replace: on Android window.Bridge is the native interface
@@ -4122,8 +4155,44 @@ document.addEventListener('click', function (e) {
    city you picked is left alone. Before this, EVERY load asked for GPS and
    overwrote the choice with "My Location", which is why tapping a favourite city
    never changed anything. */
+/* Per-city forecast cache. Switching cities used to blank the page and wait for
+   a round trip every time; now a city you have already looked at paints
+   immediately from the device and refreshes quietly behind the scenes. */
+function wxCacheKey(){
+  return 'wxc:' + (+wxPlace.lat).toFixed(1) + ',' + (+wxPlace.lon).toFixed(1);
+}
+function wxCacheGet(){
+  try {
+    var v = localStorage.getItem(wxCacheKey());
+    if (!v) return null;
+    var o = JSON.parse(v);
+    if (!o || !o.json || Date.now() - o.at > 3 * 3600 * 1000) return null;
+    return o.json;
+  } catch (e) { return null; }
+}
+function wxCacheSet(json){
+  try {
+    localStorage.setItem(wxCacheKey(), JSON.stringify({ at: Date.now(), json: json }));
+    /* keep the store small: newest 14 cities only */
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('wxc:') === 0) keys.push(k);
+    }
+    if (keys.length > 14) {
+      keys.sort(function (a, b) {
+        try { return JSON.parse(localStorage.getItem(a)).at - JSON.parse(localStorage.getItem(b)).at; }
+        catch (e) { return 0; }
+      });
+      while (keys.length > 14) localStorage.removeItem(keys.shift());
+    }
+  } catch (e) {}
+}
+
 function wxFetch(){
   if (typeof Bridge !== 'undefined' && Bridge.fetchWeather) {
+    var hit = wxCacheGet();
+    if (hit) { try { window.onWeather(hit); } catch (e) {} }   /* instant */
     Bridge.fetchWeather(wxPlace.lat, wxPlace.lon);
     wxLoaded = true;
     return true;
@@ -4148,6 +4217,7 @@ function loadWeather(opts){
 window.onWeather = function(json){
   try {
     wxLast = JSON.parse(json);
+    try { wxCacheSet(json); } catch (e) {}
     /* sunrise/sunset must read in the TARGET city's clock, not this machine's */
     try { if (wxLast && wxLast.timezone) window.wxTz = wxLast.timezone; } catch (e) {}
     renderWeather(wxLast);
@@ -7502,14 +7572,14 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="skypath.js?v=2.1464"></script>
-<script src="wxplus.js?v=2.1464"></script>
-<script src="wxmap.js?v=2.1464"></script>
-<script src="update.js?v=2.1464"></script>
-<script src="sdr_page.js?v=2.1464"></script>
-<script src="sw_page.js?v=2.1464"></script>
-<script src="vu_page.js?v=2.1464"></script>
-<script src="rnnoise.js?v=2.1464"></script>
+<script src="skypath.js?v=2.1469"></script>
+<script src="wxplus.js?v=2.1469"></script>
+<script src="wxmap.js?v=2.1469"></script>
+<script src="update.js?v=2.1469"></script>
+<script src="sdr_page.js?v=2.1469"></script>
+<script src="sw_page.js?v=2.1469"></script>
+<script src="vu_page.js?v=2.1469"></script>
+<script src="rnnoise.js?v=2.1469"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7738,7 +7808,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1464"></script>
+<script src="hls.min.js?v=2.1469"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
