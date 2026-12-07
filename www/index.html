@@ -761,6 +761,17 @@
     font:800 12px/1 system-ui;padding:3px 6px;border-radius:7px;
     white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.5)}
   /* the big "now" temperature picks up the same scale */
+  /* ---- in-app update strip (home page) ---- */
+  .upd-bar{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:9px 11px;border-radius:12px;
+    background:linear-gradient(90deg,#123a2c,#0f4a34);border:1px solid rgba(53,255,180,.45);
+    color:#d8ffe9;font:700 12px/1.25 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .upd-ico{font-size:15px;color:#5cffb0;flex:0 0 auto}
+  .upd-txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .upd-go,.upd-x{flex:0 0 auto;border:1px solid rgba(92,255,176,.6);background:rgba(0,0,0,.22);
+    color:#c9ffe4;font:800 11px system-ui,sans-serif;border-radius:8px;padding:6px 10px;cursor:pointer}
+  .upd-go:disabled{opacity:.55}
+  .upd-x{border-color:rgba(255,255,255,.3);color:#e8fff6}
+
   /* ---- alert banner, home widget, next-hours strip, daily log ---- */
   .wx-alert{position:fixed;left:0;right:0;top:0;z-index:95;display:flex;align-items:center;gap:8px;
     padding:7px 10px;background:linear-gradient(90deg,#7a1414,#b3261e);color:#fff;
@@ -940,7 +951,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1457</span>
+        <span id="ldBuild" class="ld-ver">v2.1462</span>
       </div>
     </div>
 
@@ -1927,9 +1938,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1457"></script>
-<script src="three.min.js?v=2.1457"></script>
-<script src="satellite.min.js?v=2.1457"></script>
+<script src="leaflet.js?v=2.1462"></script>
+<script src="three.min.js?v=2.1462"></script>
+<script src="satellite.min.js?v=2.1462"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -2066,8 +2077,13 @@
             function (t) { window.onLocalNews(t); }, '[]');
     },
     fetchWeather: function (la, lo) {
-      call('/api/weather?lat=' + la + '&lon=' + lo,
-           function (t) { window.onWeather(t); }, '{}');
+      /* The packaged .exe serves this page from its OWN server on 8770, whose
+         /api/weather is an older build (no pressure, no hourly, no 15-minute
+         rain), so the Weather page showed "Pressure n/a" and an empty hourly
+         strip. The companion server on 8771 has the current implementation -
+         read it first, exactly like news and markets already do. */
+      fresh('/api/weather?lat=' + la + '&lon=' + lo,
+            function (t) { window.onWeather(t); }, '{}');
     },
     fetchTemps: function () {
       call('/api/temps', function (t) { window.onTemps(t); }, null);
@@ -7455,13 +7471,14 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="skypath.js?v=2.1457"></script>
-<script src="wxplus.js?v=2.1457"></script>
-<script src="wxmap.js?v=2.1457"></script>
-<script src="sdr_page.js?v=2.1457"></script>
-<script src="sw_page.js?v=2.1457"></script>
-<script src="vu_page.js?v=2.1457"></script>
-<script src="rnnoise.js?v=2.1457"></script>
+<script src="skypath.js?v=2.1462"></script>
+<script src="wxplus.js?v=2.1462"></script>
+<script src="wxmap.js?v=2.1462"></script>
+<script src="update.js?v=2.1462"></script>
+<script src="sdr_page.js?v=2.1462"></script>
+<script src="sw_page.js?v=2.1462"></script>
+<script src="vu_page.js?v=2.1462"></script>
+<script src="rnnoise.js?v=2.1462"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7690,7 +7707,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1457"></script>
+<script src="hls.min.js?v=2.1462"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &

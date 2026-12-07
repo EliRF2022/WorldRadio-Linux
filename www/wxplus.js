@@ -383,6 +383,20 @@
   };
   try { renderWeather = window.renderWeather; } catch (e) { }
 
+  /* The weather view's key is 'wx'. Calling setView('weather') matched no panel,
+     so every view was hidden and the screen went blank - that is what the
+     banner's Details button did. */
+  function openWeatherView() {
+    try { setView('wx'); } catch (e) {}
+    try { wxLoaded = false; loadWeather(); } catch (e) {}
+    try {
+      var v = document.getElementById('wxView');
+      if (v && v.scrollTo) v.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+    } catch (e) {}
+  }
+  window.openWeatherView = openWeatherView;
+
   /* banner buttons */
   function boot() {
     var x = $('wxAlertX'), go = $('wxAlertGo');
@@ -391,17 +405,24 @@
       try { toast('Alert hidden until the warning changes'); } catch (e) {}
     };
     if (go) go.onclick = function () {
-      try { setView('weather'); } catch (e) {}
-      try { loadWeather(); } catch (e) {}
+      openWeatherView();
     };
     var home = $('homeWx');
-    if (home) home.onclick = function () {
-      try { setView('weather'); } catch (e) {}
-      try { if (!wxLoaded) loadWeather(); } catch (e) {}
-    };
+    if (home) home.onclick = function () { openWeatherView(); };
     try { renderLog(); } catch (e) {}
     /* if a forecast is already in memory (warm start), use it */
-    try { if (window.wxLast) seen(window.wxLast); } catch (e) {}
+    /* wxLast is declared with `let` in index.html, so it is NOT window.wxLast -
+       reading window.wxLast always gave undefined */
+    try { if (typeof wxLast !== 'undefined' && wxLast) seen(wxLast); } catch (e) {}
+    /* the home widget used to sit on "Weather loading…" until the Weather tab had
+       been opened once, because nothing fetched at startup. Fetch once, quietly. */
+    try {
+      var haveWx = false;
+      try { haveWx = (typeof wxLast !== 'undefined' && !!wxLast); } catch (e) {}
+      if (!haveWx && typeof Bridge !== 'undefined' && Bridge.fetchWeather) {
+        window.setTimeout(function () { try { loadWeather(); } catch (e) {} }, 1200);
+      }
+    } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
