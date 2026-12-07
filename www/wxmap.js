@@ -2,7 +2,8 @@
  *
  * Replaces the three Windy iframes with our own Leaflet maps:
  *   radar  - RainViewer tiles, animated, with a time label and opacity slider
- *   temp   - Open-Meteo temperature grid drawn as coloured dots + legend
+ *   temp   - Open-Meteo temperature drawn as a smooth colour field covering the
+ *            whole visible area (Windy-style raster, not dots) + legend
  *   clouds - Open-Meteo cloud-cover grid drawn as soft white blobs
  *
  * Both feeds are keyless and CORS-open, so nothing is proxied. Leaflet and the
@@ -34,6 +35,16 @@
 
   var ATTR = '&copy; OpenStreetMap';
   var TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  /* the temperature map uses a DARK basemap with place labels drawn ABOVE the
+     colour field, the way Windy does it - over a white basemap the field turns
+     to pastel and the place names disappear under it */
+  /* CARTO's basemaps are now API-key gated (they answer with "API KEY REQUIRED"
+     stamped over the tile), so labels come from Esri's ArcGIS reference layer,
+     which is keyless, transparent and carries no watermark */
+  var LABEL_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+  var ESRI_ATTR = ' &copy; Esri';
+  var GEO_STATES = 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json';
+  var GEO_WORLD = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
 
   function ensure(kind, divId, zoom) {
     var m = maps[kind];
@@ -49,8 +60,38 @@
     if (!el) return null;
     m = L.map(el, { zoomControl: true, worldCopyJump: true, preferCanvas: true })
       .setView([place().lat, place().lon], zoom || 7);
-    L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR }).addTo(m);
+    if (kind === 'temp') {
+      L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR + ESRI_ATTR }).addTo(m);
+      /* the field sits in the normal overlay pane; borders and place names need
+         to sit ABOVE it, so they get their own panes */
+      m.createPane('wxBorders'); m.getPane('wxBorders').style.zIndex = 420;
+      m.getPane('wxBorders').style.pointerEvents = 'none';
+      m.createPane('wxLabels'); m.getPane('wxLabels').style.zIndex = 450;
+      m.getPane('wxLabels').style.pointerEvents = 'none';
+      /* the reference labels are thin white text; over a bright field they vanish
+         unless they get a dark halo (Windy's labels are white on black casing) */
+      m.getPane('wxLabels').style.filter =
+        'drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,.95))';
+      layers.tempLabels = L.tileLayer(LABEL_TILES, { maxZoom: 12, opacity: 1,
+        pane: 'wxLabels', attribution: '' }).addTo(m);
+      loadBorders(m);
+    } else {
+      L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR }).addTo(m);
+    }
     maps[kind] = m;
+    if (kind === 'temp') {
+      /* a raster has to be re-sampled for the new view, otherwise the field
+         stays over the old area when the map is dragged or zoomed */
+      m.on('moveend', function () {
+        window.clearTimeout(m._wxT);
+        m._wxT = window.setTimeout(function () {
+          var box = $(divId);
+          if (!box || box.style.display === 'none') return;
+          syncTempLayers();
+          loadTempRaster(false);
+        }, 700);
+      });
+    }
     /* a map created while its panel is hidden measures 0x0 */
     window.setTimeout(function () { try { m.invalidateSize(); } catch (e) {} }, 180);
     window.setTimeout(function () { try { m.invalidateSize(); } catch (e) {} }, 600);
@@ -147,7 +188,10 @@
     var m = maps[kind];
     if (!m) return;
     var g = gridPoints(m);
-    var key = kind + ':' + g.lats[0].toFixed(0) + ',' + g.lons[0].toFixed(0) + ':' + g.lats[g.lats.length - 1].toFixed(0) + ':' + g.z;
+    var key = (kind === 'temp')
+      ? ('temp:' + g.nx + 'x' + g.ny + ':' + Math.round(g.south) + ',' + Math.round(g.west) +
+         ':' + Math.round(g.north) + ',' + Math.round(g.east))
+      : (kind + ':' + g.lats[0].toFixed(0) + ',' + g.lons[0].toFixed(0) + ':' + g.lats[g.lats.length - 1].toFixed(0) + ':' + g.z);
     var now = Date.now();
     if (!force && gridCache[key] && now - gridCache[key].at < 600000) {
       drawGrid(kind, gridCache[key].data, g);
@@ -224,13 +268,351 @@
     }
   }
 
+  /* ------------------------------------------------------- borders (states)
+     Windy draws dark state/country lines over the colour field - without them a
+     smooth field is unreadable because you cannot see where you are looking.
+     Both files are keyless with CORS open, and cached so they cost one download
+     ever (89 KB for US states, 840 KB for world countries). */
+  var bordersLoading = false;
+
+  function cachedGeo(key, url, cb) {
+    var t = null;
+    try { t = localStorage.getItem(key); } catch (e) {}
+    if (t) {
+      try { cb(JSON.parse(t)); return; } catch (e) { try { localStorage.removeItem(key); } catch (e2) {} }
+    }
+    fetch(url, { cache: 'force-cache' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        try { localStorage.setItem(key, JSON.stringify(j)); } catch (e) {}
+        cb(j);
+      })
+      .catch(function () { cb(null); });
+  }
+
+  function loadBorders(m) {
+    if (!m || bordersLoading) return;
+    bordersLoading = true;
+    var style = { color: '#05121b', weight: 0.9, opacity: 0.34, fill: false, interactive: false };
+    cachedGeo('wr_geo_states_v1', GEO_STATES, function (j) {
+      if (j && m) { try { L.geoJSON(j, { style: style, pane: 'wxBorders' }).addTo(m); } catch (e) {} }
+    });
+    cachedGeo('wr_geo_world_v1', GEO_WORLD, function (j) {
+      if (j && m) { try { L.geoJSON(j, { style: style, pane: 'wxBorders' }).addTo(m); } catch (e) {} }
+    });
+  }
+
+  /* ------------------------------------------------------ temperature raster
+     Windy-style: one continuous colour field over the whole map, never dots.
+
+     TWO layers, because Open-Meteo bills one API "call" per grid point (free
+     tier: 600/minute but only 5,000/hour) and a layer that re-samples on every
+     pan burns that in seconds:
+       base   - the whole world on a 20x10 grid, kept for 3 hours. It is always
+                on the map, so the view is never blank and zooming out is instant.
+       refine - a 12x8-ish grid of just the area you are looking at, drawn on top
+                when it arrives (at most one new area every 90 s, kept an hour).
+     Both are painted into a tiny canvas, then scaled up with bilinear smoothing
+     so the result is a smooth field instead of squares. */
+  var TEMP_TTL = 60 * 60000, WORLD_TTL = 3 * 3600000;
+  var TEMP_MIN_GAP = 25000, TEMP_COOLDOWN = 300000;
+  var TEMP_HOURLY_CAP = 28;                 /* 28 x 160 points = 4,480 calls */
+  var tempLastAt = 0, tempTimer = null, tempBusy = false;
+  var tempBaseInfo = null, tempRefBox = null;      /* what is on screen right now */
+  var tempCache = {};
+  try { tempCache = JSON.parse(localStorage.getItem('wr_wxtemp_cache') || '{}') || {}; } catch (e) { tempCache = {}; }
+
+  function tempKey(g) {
+    return g.nx + 'x' + g.ny + ':' + Math.round(g.south) + ',' + Math.round(g.west) +
+      ':' + Math.round(g.north) + ',' + Math.round(g.east);
+  }
+  function tempSave() {
+    try {
+      var keys = Object.keys(tempCache);
+      if (keys.length > 14) {
+        keys.sort(function (x, y) { return tempCache[x].at - tempCache[y].at; });
+        while (keys.length > 14) delete tempCache[keys.shift()];
+      }
+      localStorage.setItem('wr_wxtemp_cache', JSON.stringify(tempCache));
+    } catch (e) {}
+  }
+  function tempLabel(t) { var el = $('wxTempNow'); if (el) el.textContent = t; }
+
+  /* Two translucent rasters on top of each other double up into a paler, edge-
+     visible rectangle, so exactly one is on the map: the fine field whenever it
+     covers the view, otherwise the coarse world field. */
+  function syncTempLayers() {
+    var m = maps.temp;
+    if (!m) return;
+    var b = m.getBounds(), ok = false;
+    if (tempRefBox) {
+      ok = b.getSouth() >= tempRefBox.south - 0.01 && b.getNorth() <= tempRefBox.north + 0.01 &&
+           b.getWest() >= tempRefBox.west - 0.01 && b.getEast() <= tempRefBox.east + 0.01;
+    }
+    if (layers.tempRef && !m.hasLayer(layers.tempRef)) { if (ok) layers.tempRef.addTo(m); }
+    if (layers.tempRef && !ok && m.hasLayer(layers.tempRef)) m.removeLayer(layers.tempRef);
+    /* the numbers are samples of the FINE grid - over the coarse background they
+       point at values the picture does not show, which reads as "the colours are
+       wrong". They only appear while that grid is the one on screen. */
+    if (layers.tempNums) {
+      if (ok) { if (!m.hasLayer(layers.tempNums)) layers.tempNums.addTo(m); }
+      else if (m.hasLayer(layers.tempNums)) m.removeLayer(layers.tempNums);
+    }
+    if (layers.temp) {
+      if (ok) { if (m.hasLayer(layers.temp)) m.removeLayer(layers.temp); }
+      else if (!m.hasLayer(layers.temp)) layers.temp.addTo(m);
+    }
+  }
+
+  /* a grid over an explicit box, used for the whole-world base layer */
+  function boxGrid(south, north, west, east, nx, ny) {
+    var dLat = (north - south) / ny, dLon = (east - west) / nx;
+    var lats = [], lons = [];
+    for (var i = 0; i < ny; i++) {
+      var la = north - dLat * (i + 0.5);
+      for (var j = 0; j < nx; j++) {
+        lats.push(+la.toFixed(2));
+        lons.push(+(west + dLon * (j + 0.5)).toFixed(2));
+      }
+    }
+    return { lats: lats, lons: lons, nx: nx, ny: ny, dLat: dLat, dLon: dLon,
+             south: south, north: north, west: west, east: east };
+  }
+
+  function tempGrid(m) {
+    var b = m.getBounds();
+    var south = Math.max(-85, Math.min(85, b.getSouth()));
+    var north = Math.max(-85, Math.min(85, b.getNorth()));
+    var west = b.getWest(), east = b.getEast();
+    while (west < -180) { west += 360; east += 360; }        /* worldCopyJump */
+    if (east - west > 360) { west = -180; east = 180; }
+    west = Math.max(-180, west); east = Math.min(180, east);
+    if (north - south < 2) { var ml = (north + south) / 2; south = ml - 1; north = ml + 1; }
+    if (east - west < 2) { var mo = (east + west) / 2; west = mo - 1; east = mo + 1; }
+
+    /* pad the sampled box ~12% each way: a small pan then stays inside the
+       field we already have instead of dropping back to the coarse world layer */
+    var padLat = (north - south) * 0.25, padLon = (east - west) * 0.25;
+    south = Math.max(-85, south - padLat); north = Math.min(85, north + padLat);
+    west = Math.max(-180, west - padLon); east = Math.min(180, east + padLon);
+
+    var nx = 16;
+    var ny = Math.max(5, Math.min(10, Math.round(nx * (north - south) / (east - west))));
+    /* samples sit at cell centres, so the image spans exactly this box - padding
+       it made neighbouring world copies overlap and show a double-drawn seam */
+    return boxGrid(south, north, west, east, nx, ny);
+  }
+
+  function fetchTemps(g, onOk, onFail) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lats.join(',') +
+      '&longitude=' + g.lons.join(',') + '&current=temperature_2m&timezone=auto';
+    fetch(url, { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (res) {
+        var arr = res.j;
+        if (!res.ok || (arr && arr.error)) {
+          onFail(String((arr && arr.reason) || ('HTTP ' + res.status)));
+          return;
+        }
+        arr = Array.isArray(arr) ? arr : [arr];
+        var vals = [];
+        for (var k = 0; k < arr.length; k++) {
+          var cur = (arr[k] && arr[k].current) || {};
+          var t = cur.temperature_2m;
+          vals.push((t === null || t === undefined || !isFinite(t)) ? null : +t);
+        }
+        onOk(vals);
+      })
+      .catch(function (e) { onFail('check the connection'); });
+  }
+
+  /* paint one grid into a layer slot ('temp' = base, 'tempRef' = refined) */
+  function paintTemp(vals, g, slot) {
+    var m = maps.temp;
+    if (!m) return null;
+    if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
+    var nx = g.nx, ny = g.ny, n = nx * ny, i;
+    var lo = null, hi = null, sum = 0, cnt = 0;
+    for (i = 0; i < n; i++) {
+      var t = vals[i];
+      if (t === null || t === undefined || !isFinite(t)) continue;
+      sum += t; cnt++;
+      if (lo === null || t < lo) lo = t;
+      if (hi === null || t > hi) hi = t;
+    }
+    if (!cnt) return null;
+    var avg = sum / cnt;
+
+    var small = document.createElement('canvas');
+    small.width = nx; small.height = ny;
+    var sctx = small.getContext('2d');
+    var img = sctx.createImageData(nx, ny);
+    for (i = 0; i < n; i++) {
+      var v = (vals[i] === null || vals[i] === undefined || !isFinite(vals[i])) ? avg : vals[i];
+      var c = (typeof window.windyTempArr === 'function') ? window.windyTempArr(v) : [120, 160, 200];
+      var o = i * 4;
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+    }
+    sctx.putImageData(img, 0, 0);
+
+    var S = 18, big = document.createElement('canvas');
+    big.width = nx * S; big.height = ny * S;
+    var bctx = big.getContext('2d');
+    bctx.imageSmoothingEnabled = true;
+    try { bctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    /* a hair of blur to hide the cell edges, then saturation/contrast: Windy's
+       field is vivid, and at low saturation a 20-degree range looks like one flat
+       smear */
+    try { bctx.filter = 'blur(1px) saturate(1.18) contrast(1.06)'; } catch (e) {}
+    bctx.drawImage(small, 0, 0, big.width, big.height);
+
+    var url;
+    try { url = big.toDataURL('image/png'); } catch (e) { return null; }
+
+    /* zoomed out, Leaflet repeats the world side by side - draw a copy of the
+       field for each visible copy, or everything past the antimeridian is bare */
+    var group = L.layerGroup();
+    var raw = m.getBounds();
+    var k0 = Math.floor((raw.getWest() + 180) / 360), k1 = Math.ceil((raw.getEast() - 180) / 360);
+    if (k1 < k0) k1 = k0;
+    if (k1 - k0 > 4) { k0 = -1; k1 = 1; }
+    for (var kk = k0; kk <= k1; kk++) {
+      var sh = kk * 360;
+      L.imageOverlay(url, [[g.south, g.west + sh], [g.north, g.east + sh]],
+                     { opacity: 0.93, interactive: false, zIndex: 3 }).addTo(group);
+    }
+    layers[slot] = group;
+    group.addTo(m);
+    syncTempLayers();
+    return { lo: lo, hi: hi, vals: vals };
+  }
+
+  /* the always-present world layer */
+  function loadTempBase() {
+    var g = boxGrid(-85, 85, -180, 180, 32, 16);        /* 512 points, 3 hours */
+    var key = 'world', hit = tempCache[key];
+    if (hit && Date.now() - hit.at < WORLD_TTL) { tempBaseInfo = paintTemp(hit.v, g, 'temp'); return; }
+    fetchTemps(g, function (vals) {
+      tempCache[key] = { at: Date.now(), v: vals };
+      tempSave();
+      tempBaseInfo = paintTemp(vals, g, 'temp');
+    }, function () { /* the refined layer or the last field stays on screen */ });
+  }
+
+  function loadTempRaster(force) {
+    var m = maps.temp;
+    if (!m) return;
+    loadTempBase();                                     /* cheap: cached for 3 h */
+    if (tempBusy) return;
+    var g = tempGrid(m), key = tempKey(g), hit = tempCache[key], now = Date.now();
+
+    /* zoomed out past the area the refined field covers? take it off, otherwise a
+       stale patch sits on top of the world background */
+    if (tempRefBox && ((g.east - g.west) > (tempRefBox.east - tempRefBox.west) * 2.5 ||
+                       (g.north - g.south) > (tempRefBox.north - tempRefBox.south) * 2.5)) {
+      if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} layers.tempRef = null; }
+      tempRefBox = null;
+      syncTempLayers();
+      if (tempBaseInfo) tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' +
+                                  fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
+    }
+
+    if (hit && !force && now - hit.at < TEMP_TTL) {
+      var r0 = paintTemp(hit.v, g, 'tempRef');
+      if (r0) tempLabel('This area \u00b7 ' + fmtT(r0.lo) + ' to ' + fmtT(r0.hi) + ' \u00b7 ' + clock());
+      return;
+    }
+    /* spacing first, budget second - a deferred attempt must not burn a token */
+    var wait = TEMP_MIN_GAP - (now - tempLastAt);
+    if (wait > 0) {
+      window.clearTimeout(tempTimer);
+      tempTimer = window.setTimeout(function () { loadTempRaster(true); }, Math.max(1000, wait + 250));
+      return;                                            /* coarse field still shown */
+    }
+    if (!tempBudgetTake()) {
+      tempLabel('Hourly samples used \u2014 world field until the hour resets');
+      window.clearTimeout(tempTimer);
+      tempTimer = window.setTimeout(function () { loadTempRaster(true); }, TEMP_COOLDOWN);
+      return;
+    }
+
+    tempBusy = true; tempLastAt = now;
+    fetchTemps(g, function (vals) {
+      tempBusy = false;
+      tempCache[key] = { at: Date.now(), v: vals };
+      tempSave();
+      var r = paintTemp(vals, g, 'tempRef');
+      if (r) {
+        tempRefBox = g;
+        syncTempLayers();                 /* now that the box is known, pick one */
+        tempNumbers(vals, g);
+        var whole = (g.east - g.west) > 340;
+        tempLabel((whole ? 'Whole world' : 'This area') + ' \u00b7 ' +
+                  fmtT(r.lo) + ' to ' + fmtT(r.hi) + ' \u00b7 ' + clock());
+        legendTemp(r.lo, r.hi);
+      }
+    }, function (why) {
+      tempBusy = false;
+      var hourly = /hour/i.test(why);
+      tempLabel(hourly ? 'Open-Meteo hourly limit \u2014 finer detail later'
+                       : (/limit/i.test(why) ? 'Open-Meteo busy \u2014 finer detail in a minute' : 'Data unavailable'));
+      window.clearTimeout(tempTimer);
+      tempTimer = window.setTimeout(function () { loadTempRaster(true); },
+                                    hourly ? TEMP_COOLDOWN : 61000);
+    });
+  }
+
+  /* a scatter of readable values, like the numbers Windy prints over the map -
+     only on the finer layer and only when zoomed in enough not to be a mess */
+  function tempNumbers(vals, g) {
+    var m = maps.temp;
+    if (!m) return;
+    if (layers.tempNums) { try { m.removeLayer(layers.tempNums); } catch (e) {} layers.tempNums = null; }
+    if (m.getZoom() < 5) return;
+    var stepX = g.nx > 8 ? 3 : 2, stepY = g.ny > 7 ? 3 : 2;
+    var group = L.layerGroup().addTo(m), shown = 0;
+    for (var i = 0; i < g.ny; i += stepY) {
+      for (var j = 0; j < g.nx; j += stepX) {
+        var k = i * g.nx + j, v = vals[k];
+        if (v === null || v === undefined || !isFinite(v)) continue;
+        var la = g.north - g.dLat * (i + 0.5), lo = g.west + g.dLon * (j + 0.5);
+        L.marker([la, lo], {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'wxm-num2', html: fmtT(v, false) + '\u00b0', iconSize: [34, 15] })
+        }).addTo(group);
+        shown++;
+      }
+    }
+    if (shown) layers.tempNums = group;
+    else { try { m.removeLayer(group); } catch (e) {} }
+  }
+
+  /* how many fine samples were taken in the last hour (kept on the device) */
+  function tempBudgetTake() {
+    var now = Date.now(), arr = [];
+    try { arr = JSON.parse(localStorage.getItem('wr_wxtemp_budget') || '[]') || []; } catch (e) { arr = []; }
+    arr = arr.filter(function (t) { return now - t < 3600000; });
+    var ok = arr.length < TEMP_HOURLY_CAP;
+    if (ok) arr.push(now);
+    try { localStorage.setItem('wr_wxtemp_budget', JSON.stringify(arr)); } catch (e) {}
+    return ok;
+  }
+
+  function clock() {
+    var d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
   /* ---------------------------------------------------------------- legends */
   function legendTemp(lo, hi) {
     var el = $('wxTempLegend');
     if (!el) return;
     var stops = [-20, -10, 0, 10, 20, 30, 40], out = '';
     for (var i = 0; i < stops.length; i++) {
-      out += '<span class="wxm-sw" style="background:' + col(stops[i]) + '"></span>';
+      /* the bar must show exactly the colours the field uses */
+      var cc = (typeof window.windyTempArr === 'function') ? window.windyTempArr(stops[i]) : null;
+      out += '<span class="wxm-sw" style="background:' +
+             (cc ? ('rgb(' + cc[0] + ',' + cc[1] + ',' + cc[2] + ')') : col(stops[i])) + '"></span>';
     }
     el.innerHTML = '<div class="wxm-scale">' + out + '</div>'
       + '<div class="wxm-scale-t">' + stops.map(function (s) { return fmtT(s, false); }).join(' \u00b7 ')
@@ -252,11 +634,16 @@
       radarPlay(radar.playing);
       return;
     }
-    if (kind === 'temp' || kind === 'clouds') {
-      var id = kind === 'temp' ? 'wxTempMap' : 'wxCloudsMap';
-      if (!ensure(kind, id, 6)) return;
-      loadGrid(kind, !done[kind]);
-      done[kind] = true;
+    if (kind === 'temp') {
+      if (!ensure('temp', 'wxTempMap', 6)) return;
+      loadTempRaster(!done.temp);
+      done.temp = true;
+      return;
+    }
+    if (kind === 'clouds') {
+      if (!ensure('clouds', 'wxCloudsMap', 6)) return;
+      loadGrid('clouds', !done.clouds);
+      done.clouds = true;
     }
   };
 
@@ -266,7 +653,7 @@
       var p = place();
       maps.radar.setView([p.lat, p.lon], maps.radar.getZoom(), { animate: false });
     }
-    if (document.getElementById('wxTempTab') && document.getElementById('wxTempTab').style.display !== 'none') loadGrid('temp', true);
+    if (document.getElementById('wxTempTab') && document.getElementById('wxTempTab').style.display !== 'none') loadTempRaster(true);
     if (document.getElementById('wxCloudsTab') && document.getElementById('wxCloudsTab').style.display !== 'none') loadGrid('clouds', true);
   };
 
@@ -279,7 +666,7 @@
     };
     if (rf) rf.onclick = function () { radarLoad(true); };
     var tr = $('wxTempRefresh'), cr = $('wxCloudsRefresh');
-    if (tr) tr.onclick = function () { loadGrid('temp', true); };
+    if (tr) tr.onclick = function () { loadTempRaster(true); };
     if (cr) cr.onclick = function () { loadGrid('clouds', true); };
     legendTemp(-20, 40);
     legendClouds();

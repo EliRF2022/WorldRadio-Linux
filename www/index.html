@@ -842,6 +842,11 @@
   .wxm-foot{margin-top:6px;font:600 9.5px ui-monospace,monospace;color:#5f7f93;text-align:center}
   .wxm-num{color:#08121a;font:800 10px ui-monospace,monospace;text-shadow:0 0 3px rgba(255,255,255,.85);
     text-align:center;pointer-events:none}
+
+  /* on-map values: white with a black halo so they read over any colour -
+     this is what makes cold/hot areas obvious at a glance (Windy does the same) */
+  .wxm-num2{color:#fff;font:800 12px ui-monospace,monospace;text-align:center;white-space:nowrap;
+    text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000,0 -1px 2px #000;pointer-events:none}
   .wx-map-tab .leaflet-container{background:#070b12;font:inherit}
   .wx-map-tab .leaflet-control-attribution{background:rgba(6,10,18,.72);color:#7f9aab;font-size:9px}
 
@@ -951,7 +956,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1462</span>
+        <span id="ldBuild" class="ld-ver">v2.1464</span>
       </div>
     </div>
 
@@ -1823,7 +1828,7 @@
       </div>
       <div id="wxTempMap" class="wxm-map"></div>
       <div id="wxTempLegend" class="wxm-legend"></div>
-      <div class="wxm-foot">Temperatures · Open-Meteo · tap a dot for the value</div>
+      <div class="wxm-foot">Temperatures · Open-Meteo · colour field · numbers = °</div>
     </div>
   </div>
   <div id="wxCloudsTab" class="hide wx-map-tab" style="display:none">
@@ -1938,9 +1943,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1462"></script>
-<script src="three.min.js?v=2.1462"></script>
-<script src="satellite.min.js?v=2.1462"></script>
+<script src="leaflet.js?v=2.1464"></script>
+<script src="three.min.js?v=2.1464"></script>
+<script src="satellite.min.js?v=2.1464"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -3865,6 +3870,32 @@ const TEMP_STOPS = [
   [ 10, [124, 226, 130]], [ 20, [255, 211,  77]], [ 30, [255, 138,  43]],
   [ 40, [230,  57,  47]],
 ];
+/* Windy's temperature palette: deep violet -> blue -> cyan -> green ->
+   yellow -> orange -> red, and fully saturated. Used by the map field and its
+   legend so the colours on the map are the colours in the bar. */
+const WINDY_STOPS = [
+  [-40, [ 74,   0, 130]], [-30, [106,  27, 154]], [-20, [ 57,  73, 171]],
+  [-10, [ 30, 136, 229]], [ -5, [ 26, 163, 211]], [  0, [ 63, 127, 208]],
+  [  5, [ 33, 150, 120]], [ 10, [ 90, 168,  50]], [ 15, [168, 195,  58]],
+  [ 20, [232, 199,  42]], [ 25, [240, 160,  32]], [ 30, [232, 112,  28]],
+  [ 35, [220,  59,  30]], [ 40, [184,  26,  26]], [ 45, [130,   8,  20]]
+];
+function rampArr(stops, c) {
+  if (c === null || c === undefined || !isFinite(c)) return [139, 163, 192];
+  if (c <= stops[0][0]) return stops[0][1];
+  if (c >= stops[stops.length - 1][0]) return stops[stops.length - 1][1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i][0], ca = stops[i][1], b = stops[i + 1][0], cb = stops[i + 1][1];
+    if (c >= a && c <= b) {
+      const t = (c - a) / (b - a);
+      return [0, 1, 2].map(k => Math.round(ca[k] + (cb[k] - ca[k]) * t));
+    }
+  }
+  return [139, 163, 192];
+}
+function windyTempArr(c) { return rampArr(WINDY_STOPS, c); }
+window.windyTempArr = windyTempArr;
+
 function tempColorArr(c) {
   const stops = TEMP_STOPS;
   if (c === null || c === undefined || !isFinite(c)) return [139, 163, 192];
@@ -7471,14 +7502,14 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="skypath.js?v=2.1462"></script>
-<script src="wxplus.js?v=2.1462"></script>
-<script src="wxmap.js?v=2.1462"></script>
-<script src="update.js?v=2.1462"></script>
-<script src="sdr_page.js?v=2.1462"></script>
-<script src="sw_page.js?v=2.1462"></script>
-<script src="vu_page.js?v=2.1462"></script>
-<script src="rnnoise.js?v=2.1462"></script>
+<script src="skypath.js?v=2.1464"></script>
+<script src="wxplus.js?v=2.1464"></script>
+<script src="wxmap.js?v=2.1464"></script>
+<script src="update.js?v=2.1464"></script>
+<script src="sdr_page.js?v=2.1464"></script>
+<script src="sw_page.js?v=2.1464"></script>
+<script src="vu_page.js?v=2.1464"></script>
+<script src="rnnoise.js?v=2.1464"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7707,7 +7738,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1462"></script>
+<script src="hls.min.js?v=2.1464"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
