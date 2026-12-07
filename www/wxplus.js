@@ -443,6 +443,31 @@
     if (!inp || !btn || btn._wired) return;
     btn._wired = true;
     try { inp.value = localStorage.getItem('wr_owm_key') || ''; } catch (e) {}
+    /* colour strength of the OpenWeatherMap field - tastes differ, and the
+       tiles ship pale, so let him pick instead of guessing */
+    try {
+      var tints = [['soft', 'Soft'], ['norm', 'Normal'], ['strong', 'Strong']];
+      var row = document.createElement('span');
+      row.className = 'wx-tint';
+      function applyTint(mode) {
+        document.body.classList.remove('wx-owm-soft', 'wx-owm-strong');
+        if (mode === 'soft') document.body.classList.add('wx-owm-soft');
+        if (mode === 'strong') document.body.classList.add('wx-owm-strong');
+        Array.prototype.forEach.call(row.children, function (c) {
+          c.classList.toggle('on', c.getAttribute('data-tint') === mode);
+        });
+        localStorage.setItem('wr_owm_tint', mode);
+      }
+      tints.forEach(function (pair) {
+        var b2 = document.createElement('button');
+        b2.type = 'button'; b2.textContent = pair[1]; b2.setAttribute('data-tint', pair[0]);
+        b2.onclick = function () { applyTint(pair[0]); };
+        row.appendChild(b2);
+      });
+      if (inp && inp.parentNode) inp.parentNode.insertBefore(row, inp.nextSibling);
+      applyTint(localStorage.getItem('wr_owm_tint') || 'strong');
+    } catch (e) {}
+
     btn.onclick = function () {
       var k = (inp.value || '').trim();
       try { k ? localStorage.setItem('wr_owm_key', k) : localStorage.removeItem('wr_owm_key'); } catch (e) {}

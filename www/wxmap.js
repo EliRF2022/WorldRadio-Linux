@@ -189,9 +189,14 @@
     var k = owmKey();
     if (!k) return false;
     if (layers.clouds) { try { m.removeLayer(layers.clouds); } catch (e) {} layers.clouds = null; }
+    if (!m.getPane('wxOwm')) {
+      var cp = m.createPane('wxOwm');
+      cp.style.zIndex = 410;
+      cp.style.pointerEvents = 'none';
+    }
     layers.clouds = L.tileLayer(
       'https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
-      { maxZoom: 12, opacity: 0.7, zIndex: 5, attribution: ' &copy; OpenWeatherMap' }
+      { maxZoom: 12, opacity: 0.95, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
     ).addTo(m);
     var lab = $('wxCloudsNow'); if (lab) lab.textContent = 'Cloud cover tiles \u00b7 ' + clock();
     legendClouds();
@@ -533,10 +538,17 @@
     ['tempOwm', 'temp', 'tempRef', 'tempNums'].forEach(function (slot) {
       if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
     });
+    /* its own pane so the colour field can be boosted without tinting the
+       borders and city labels drawn above it */
+    if (!m.getPane('wxOwm')) {
+      var op = m.createPane('wxOwm');
+      op.style.zIndex = 410;                       /* base 200 < field 410 < borders 420 < labels 450 */
+      op.style.pointerEvents = 'none';
+    }
     var failed = 0, okTiles = 0;
     layers.tempOwm = L.tileLayer(
       'https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
-      { maxZoom: 12, opacity: 0.85, pane: 'wxBorders', attribution: ' &copy; OpenWeatherMap' }
+      { maxZoom: 12, opacity: 1, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
     );
     layers.tempOwm.on('tileload', function () {
       okTiles++;

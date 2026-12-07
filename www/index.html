@@ -806,6 +806,16 @@
   .wx-hourly{display:flex;gap:7px;overflow-x:auto;padding:6px 2px 9px;margin:2px 0 4px;
     scrollbar-width:thin;-webkit-overflow-scrolling:touch;
     flex:0 0 auto;min-height:92px;align-items:stretch}
+  /* OpenWeatherMap ships its raster quite pale; a touch of saturation and
+     contrast makes the bands read like Windy without inventing temperatures.
+     Scoped to this pane so borders and city labels stay neutral. */
+  .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
+  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
+  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
+  .wx-tint{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
+  .wx-tint button{font:700 9.5px ui-monospace,monospace;padding:3px 6px;border-radius:6px;cursor:pointer;
+    background:rgba(12,22,32,.92);border:1px solid rgba(53,224,255,.22);color:#8fb3c6}
+  .wx-tint button.on{background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.65);color:#eaf7ff}
   .wx-hour{flex:0 0 auto;width:56px;min-height:82px;padding:6px 4px;border-radius:10px;text-align:center;
     background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16);
     display:flex;flex-direction:column;justify-content:center;gap:1px}
@@ -976,7 +986,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1469</span>
+        <span id="ldBuild" class="ld-ver">v2.1470</span>
       </div>
     </div>
 
@@ -1965,9 +1975,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1469"></script>
-<script src="three.min.js?v=2.1469"></script>
-<script src="satellite.min.js?v=2.1469"></script>
+<script src="leaflet.js?v=2.1470"></script>
+<script src="three.min.js?v=2.1470"></script>
+<script src="satellite.min.js?v=2.1470"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -7572,14 +7582,14 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="skypath.js?v=2.1469"></script>
-<script src="wxplus.js?v=2.1469"></script>
-<script src="wxmap.js?v=2.1469"></script>
-<script src="update.js?v=2.1469"></script>
-<script src="sdr_page.js?v=2.1469"></script>
-<script src="sw_page.js?v=2.1469"></script>
-<script src="vu_page.js?v=2.1469"></script>
-<script src="rnnoise.js?v=2.1469"></script>
+<script src="skypath.js?v=2.1470"></script>
+<script src="wxplus.js?v=2.1470"></script>
+<script src="wxmap.js?v=2.1470"></script>
+<script src="update.js?v=2.1470"></script>
+<script src="sdr_page.js?v=2.1470"></script>
+<script src="sw_page.js?v=2.1470"></script>
+<script src="vu_page.js?v=2.1470"></script>
+<script src="rnnoise.js?v=2.1470"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7808,7 +7818,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1469"></script>
+<script src="hls.min.js?v=2.1470"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
