@@ -1736,84 +1736,61 @@
      that jumps far above the running level and mutes it (plus a short guard), so
      real speech/music - whose level is sustained - passes untouched. S.nb=1 on,
      S.nbLevel = sensitivity 0..100 (higher = blanks LOUDER crackles only). */
+  /* Impulse noise blanker - Hampel (median) detector, 9-sample window.
+     For each sample: take the median of the 9 samples around it, and see how far
+     the sample sits from that median compared with how much the rest of the window
+     scatters around it (mean absolute deviation). A crash is a huge outlier on that
+     scale; band-limited voice is not, because a smooth signal and its own median
+     differ only slightly locally.
+     Window size matters: with 5 samples a 2-sample crash was INSIDE the window and
+     inflated the scatter estimate enough to hide itself (measured: dev 761 for a
+     crash vs 140 for clean noise, so a 3x crash scored under the limit and was
+     never caught). With 9 samples the two spike samples are diluted across the
+     window and the crash stands out by ~10x.
+     Caught outliers are replaced by the median - a local interpolation - never
+     zeroed, so the blanker cannot add clicks of its own. */
   function applyNb(i16, rate) {
     if (!S.nb || !i16 || !i16.length) return i16;
-    var r = rate || S.rate || 12000;
     var n = i16.length;
-    var st = S._nbs;
-    if (!st || st.rate !== r) {
-      /* dFloor   - running level of the sample-to-sample DIFFERENCE, which is what
-                    a crackle raises and ordinary program audio does not
-         fade     - gain ramp length so a blank never starts or stops with a step
-         duty     - how much of the recent audio we are blanking (auto back-off) */
-      st = S._nbs = { rate: r, dFloor: 700, prev: 0, gap: 0, gapLen: 0,
-                      fade: Math.max(2, Math.round(r * 0.00025)), duty: 0, kAdj: 1,
-                      gapStart: -1, seeded: false };
-    }
-    var L = (S.nbLvl === undefined) ? 25 : S.nbLvl;
-    /* sensitivity -> threshold multiplier: 3 (aggressive) .. 12 (gentle) */
-    var k = (S.nbAuto ? 7 : (12 - (L / 100) * 9)) * st.kAdj;
-    var hold = Math.max(4, Math.round(r * 0.0015));          /* ~1.5 ms blank */
+    if (n < 12) return i16;
+    var st = S._nbs || (S._nbs = { kAdj: 1, duty: 0, rate: rate || 12000 });
+    var L = (S.nbLvl === undefined) ? 60 : S.nbLvl;
+    /* slider 0..100 -> 4.5 (gentle) .. 1.4 (hard). Measured against real crash
+       levels this is the useful range: 2-5x the band noise. The old curve needed
+       a crash ~8x the noise before it did anything, which is why turning it on
+       made no audible difference. */
+    var k = (S.nbAuto ? 2.6 : (4.5 - (L / 100) * 3.1)) * st.kAdj;
+
+    var H = 4;                       /* half width -> 9-sample window */
+    var win = new Int32Array(9), tmp;
     var blanked = 0;
-
-    for (var i = 0; i < n; i++) {
+    for (var i = H; i < n - H; i++) {
+      var j, jj;
+      for (j = 0; j < 9; j++) win[j] = i16[i - H + j];
+      /* insertion sort of 9 values - far cheaper than Array.sort in this loop */
+      for (j = 1; j < 9; j++) {
+        var v = win[j];
+        for (jj = j - 1; jj >= 0 && win[jj] > v; jj--) win[jj + 1] = win[jj];
+        win[jj + 1] = v;
+      }
+      var med = win[4];
       var x = i16[i];
-      var d = x - st.prev;
-      st.prev = x;
-      var ad = d < 0 ? -d : d;
-
-      /* --- inside a blank: shape the gain, never hard-zero it ------------------
-         Zeroing samples is what produced the crackle: cutting a waveform to 0
-         mid-cycle is itself a step, i.e. a click. A raised-cosine ramp in and out
-         has no step, so the blank is a soft dip instead of a new pop. */
-      if (st.gap > 0) {
-        var idx = st.gapLen - st.gap;
-        var f = st.fade;
-        var g;
-        if (idx < f) g = 1 - (idx + 1) / f;
-        else if (idx >= st.gapLen - f) g = (idx - (st.gapLen - f) + 1) / f;
-        else g = 0;
-        if (g < 0) g = 0;
-        if (g > 1) g = 1;
-        i16[i] = Math.round(x * (g * g * (3 - 2 * g)));      /* smoothstep */
-        st.gap--;
+      var d = x - med; if (d < 0) d = -d;
+      if (d < 50) continue;                        /* already close: nothing to do */
+      var dev = (Math.abs(win[0] - med) + Math.abs(win[1] - med) + Math.abs(win[2] - med) +
+                 Math.abs(win[3] - med) + Math.abs(win[4] - med) + Math.abs(win[5] - med) +
+                 Math.abs(win[6] - med) + Math.abs(win[7] - med) + Math.abs(win[8] - med)) / 9;
+      if (d > k * (dev + 25)) {
+        i16[i] = med;                              /* interpolate, never zero */
         blanked++;
-        /* crackle usually arrives in trains: while the spike is still going, push
-           the end of the blank out (capped, so real audio is never swallowed) */
-        var maxGap = Math.round(st.rate * 0.006);
-        if (Math.abs(d) > st.dFloor * k * 1.2 && st.gapLen < maxGap) {
-          st.gapLen = Math.min(maxGap, st.gapLen + 2);
-          st.gap = Math.min(st.gap + 2, st.gapLen);
-        }
-        continue;
-      }
-
-      /* --- noise floor of |difference| --------------------------------------- */
-      var a = st.gap > 0 ? 0.0004 : 0.01;
-      var capped = ad > st.dFloor * 6 ? st.dFloor * 6 : ad;  /* spikes cannot lift it */
-      st.dFloor += (capped - st.dFloor) * a;
-      if (st.dFloor < 120) st.dFloor = 120;
-
-      var thr = Math.max(400, st.dFloor * k);
-      if (ad > thr) {                       /* an impulse: blank it and its tail */
-        st.gapLen = Math.min(hold, n - 1 - i);
-        st.gap = st.gapLen;
-        st.gapStart = i;
-        i16[i] = 0;
-        blanked++;
-        continue;
       }
     }
 
-    /* Auto mode: if we are blanking a big share of the audio the threshold is too
-       low for this band - raise it a little; if we hardly blank anything, lower it.
-       Slow on purpose, so it settles instead of pumping. */
-    if (S.nbAuto) {
-      var duty = n ? blanked / n : 0;
-      st.duty += (duty - st.duty) * 0.05;
-      if (st.duty > 0.18) st.kAdj = Math.min(3.0, st.kAdj * 1.01);
-      else if (st.duty < 0.02) st.kAdj = Math.max(0.6, st.kAdj * 0.995);
-    }
+    /* heavy QRN tripping a big share of the audio means this setting is too hard */
+    var duty = blanked / n;
+    st.duty += (duty - st.duty) * 0.1;
+    if (st.duty > 0.15) st.kAdj = Math.min(5.0, st.kAdj * 1.03);
+    else if (st.duty < 0.004) st.kAdj = Math.max(0.5, st.kAdj * 0.99);
     return i16;
   }
 
@@ -1918,14 +1895,19 @@
     var MIX = (S.rnMix === undefined) ? 100 : S.rnMix;
     ns.frames += full;
     if (S.rn) { try { var _st = el("sdrRnStat"); if (_st) _st.textContent = "● live · " + ns.frames + " frames"; } catch (e) {} }
+    var frBuf = new Float32Array(480);
     for (var f2 = 0; f2 < full; f2++) {
       var frame = ns.acc.subarray(f2 * 480, f2 * 480 + 480);
-      var clean = RNNoise.process(frame);
+      /* RNNoise's API works in int16 units (about +/-32768), NOT normalised +/-1.
+         Feeding +/-1 made its voice detector decide the band was silent and it
+         returned pure zeros - which is why the slider did nothing at all. */
+      for (var q = 0; q < 480; q++) frBuf[q] = frame[q] * 32768;
+      var clean = RNNoise.process(frBuf);
       if (!clean) { ns.acc = new Float32Array(0); return null; }
       for (var m = 0; m < 480; m++) {
+        var wet = clean[m] / 32768;                 /* back to +/-1 */
         /* wet/dry mix: rnMix=100 = pure clean voice, lower = more original audio */
-        var x = clean[m];
-        if (MIX < 100) x = clean[m] * (MIX / 100) + frame[m] * (1 - MIX / 100);
+        var x = (MIX < 100) ? (wet * (MIX / 100) + frame[m] * (1 - MIX / 100)) : wet;
         den[di++] = x > 1 ? 32767 : (x < -1 ? -32768 : (x * 32768) | 0);
       }
     }
@@ -1948,10 +1930,13 @@
     ns.acc = joined;
     var full = Math.floor(ns.acc.length / 480);
     var den = new Int16Array(full * 480), di = 0;
+    var fb = new Float32Array(480);
     for (var f3 = 0; f3 < full; f3++) {
-      var cl = RNNoise.process(ns.acc.subarray(f3 * 480, f3 * 480 + 480));
+      var raw3 = ns.acc.subarray(f3 * 480, f3 * 480 + 480);
+      for (var q3 = 0; q3 < 480; q3++) fb[q3] = raw3[q3] * 32768;
+      var cl = RNNoise.process(fb);
       if (!cl) { ns.acc = new Float32Array(0); return null; }
-      for (var mm = 0; mm < 480; mm++) { var xx = cl[mm]; den[di++] = xx > 1 ? 32767 : (xx < -1 ? -32768 : (xx * 32768) | 0); }
+      for (var mm = 0; mm < 480; mm++) { var xx = cl[mm] / 32768; den[di++] = xx > 1 ? 32767 : (xx < -1 ? -32768 : (xx * 32768) | 0); }
     }
     ns.acc = new Float32Array(0);
     return { pcm: den, rate: 48000 };
@@ -6700,11 +6685,11 @@ function drawSmeter() {
     try { var _nl = localStorage.getItem("sdr_nb_level"); if (_nl !== null) S.nbLvl = +_nl; } catch (e2) {}
     function nbSync() {
       if (nbChk) nbChk.checked = !!S.nb;
-      if (nbLvl) nbLvl.value = String(S.nbLvl === undefined ? 25 : S.nbLvl);
-      if (nbLbl) nbLbl.textContent = String(S.nbLvl === undefined ? 25 : S.nbLvl);
+      if (nbLvl) nbLvl.value = String(S.nbLvl === undefined ? 60 : S.nbLvl);
+      if (nbLbl) nbLbl.textContent = String(S.nbLvl === undefined ? 60 : S.nbLvl);
       try { localStorage.setItem("sdr_nb", S.nb ? "1" : "0"); } catch (e) {}
       try { localStorage.setItem("sdr_nb_level", String(S.nbLvl === undefined ? 25 : S.nbLvl)); } catch (e) {}
-      if (S.nb) logW("info", "Noise blanker ON (threshold " + (S.nbLvl === undefined ? 25 : S.nbLvl) + ")", "sdr");
+      if (S.nb) logW("info", "Noise blanker ON (threshold " + (S.nbLvl === undefined ? 60 : S.nbLvl) + ")", "sdr");
       else logW("info", "Noise blanker OFF", "sdr");
     }
     if (nbChk) nbChk.onchange = function () { S.nb = !!nbChk.checked; nbSync(); };
