@@ -144,6 +144,61 @@
     if (bar) bar.style.display = '';
   };
 
+  /* ------------------------------------------------------- the check button
+     A small control next to the version pill on the home page: tap it and it
+     says either "Up to date" or offers the new build. The automatic daily check
+     is silent; this one always answers. */
+  var chkTimer = null;
+
+  function ensureCheckButton() {
+    var pill = document.querySelector('.ld-ver');
+    if (!pill || !pill.parentNode) return null;
+    if (document.getElementById('updChk')) return document.getElementById('updChk');
+    var b = document.createElement('button');
+    b.id = 'updChk';
+    b.className = 'upd-chk';
+    b.type = 'button';
+    b.textContent = 'Check for updates';
+    b.onclick = function () { runCheck(); };
+    pill.parentNode.insertBefore(b, pill.nextSibling);
+    return b;
+  }
+
+  function chkLabel(t, tone) {
+    var b = document.getElementById('updChk');
+    if (!b) return;
+    b.textContent = t;
+    b.className = 'upd-chk' + (tone ? ' ' + tone : '');
+    b.disabled = (tone === 'busy');
+    window.clearTimeout(chkTimer);
+    if (tone === 'ok' || tone === 'bad') {
+      chkTimer = window.setTimeout(function () {
+        b.textContent = 'Check for updates'; b.className = 'upd-chk'; b.disabled = false;
+      }, 6000);
+    }
+  }
+
+  function runCheck() {
+    var cur = currentVersion();
+    if (!cur) { chkLabel('Version unknown', 'bad'); return; }
+    chkLabel('Checking\u2026', 'busy');
+    fetchJson(UPD_JSON + '?t=' + Math.floor(Date.now() / 1000), function (j) {
+      if (!j || !j.version) { chkLabel('Could not check \u2014 offline?', 'bad'); return; }
+      try { localStorage.setItem('wr_upd_at', JSON.stringify(Date.now())); } catch (e) {}
+      var info = { ver: String(j.version), url: j.apk || '', notes: j.notes || '', page: j.page || '' };
+      write(CHECK_KEY, info);
+      if (newer(info.ver, cur)) {
+        if (read(HIDE_KEY, '') === info.ver) write(HIDE_KEY, '');   /* a manual check overrides a dismissal */
+        showBar(info);
+        chkLabel('v' + info.ver + ' available', 'ok');
+      } else {
+        var b = $('updBar');
+        if (b) b.style.display = 'none';
+        chkLabel('Up to date \u00b7 v' + cur, 'ok');
+      }
+    });
+  }
+
   /* -------------------------------------------------------------------- check */
   function fetchJson(url, cb) {
     var done = false;
@@ -190,6 +245,8 @@
   /* the pill is written when the app renders, which can be after this script */
   function boot() {
     ensureBar();
+    ensureCheckButton();
+    window.setTimeout(ensureCheckButton, 2500);       /* pill may render later */
     window.setTimeout(function () { check(false); }, 2500);
     window.setTimeout(function () { check(false); }, 12000);
   }

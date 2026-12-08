@@ -1083,7 +1083,7 @@
      or gap-ridden window producing a nonsense rate. Exposed through
      sdrPage.testing so the harness can assert it directly. */
   function rateAcceptable(type, hz) {
-    var expect = (type === 2) ? 12000 : 48000;
+    var expect = (type === 2) ? (dvAudioRate() || 12000) : 48000;
     if (!isFinite(hz) || hz <= 0) return false;
     return Math.abs(hz - expect) / expect <= 0.25;
   }
@@ -1330,7 +1330,26 @@
      each move an audible pitch/tempo step ("sounds like it keeps changing filters").
      The receiver's own audio never changed: tone (zcr 2862->2888) and level
      (rms 9430->9570) were flat the whole time. Fixed rates, always. */
+  /* Every digital-VOICE chain (FreeDV, DMR, D-Star, YSF, NXDN, P25, M17, TETRA,
+     RADE and the other Codec2 ones) declares a FIXED 8 kHz audio rate, while
+     ordinary analog/digimode streams run at 12 kHz. Playing 8 kHz speech as if it
+     were 12 kHz makes it run 1.5x fast - the "chipmunk" symptom - so the rate is
+     taken from the mode, not assumed. */
+  var DV_8K = {
+    freedv: 1, dmr: 1, dstar: 1, dect: 1, ysf: 1, nxdn: 1, p25: 1, m17: 1, tetra: 1,
+    dpmr: 1, radel: 1, radeu: 1, rade: 1, dstar_: 1, dstarx: 1
+  };
+  function dvAudioRate() {
+    var m = String(S.mode || "").toLowerCase();
+    if (DV_8K[m]) return 8000;
+    return 0;
+  }
+
   function rateForType(type, count) {
+    if (type === 2) {
+      var dv = dvAudioRate();
+      if (dv) return dv;                 /* digital voice: the chain says 8 kHz */
+    }
     var FIXED = { 2: 12000, 4: 48000, 6: 48000 };
     if (!S.rateOf) S.rateOf = { 2: 12000, 4: 48000, 6: 48000 };
     if (FIXED[type]) {
@@ -1462,7 +1481,7 @@
            per-mode fields. Forward RDS to the RDS strip and surface all other
            digimode decodes in the decoder panel. */
         rdsUpdate(j.value || j);
-        decHandle(j.value || j);
+        if (!aviationMsg(j.value || j)) decHandle(j.value || j);
         break;
 
       case "metadata":
@@ -1717,84 +1736,61 @@
      that jumps far above the running level and mutes it (plus a short guard), so
      real speech/music - whose level is sustained - passes untouched. S.nb=1 on,
      S.nbLevel = sensitivity 0..100 (higher = blanks LOUDER crackles only). */
+  /* Impulse noise blanker - Hampel (median) detector, 9-sample window.
+     For each sample: take the median of the 9 samples around it, and see how far
+     the sample sits from that median compared with how much the rest of the window
+     scatters around it (mean absolute deviation). A crash is a huge outlier on that
+     scale; band-limited voice is not, because a smooth signal and its own median
+     differ only slightly locally.
+     Window size matters: with 5 samples a 2-sample crash was INSIDE the window and
+     inflated the scatter estimate enough to hide itself (measured: dev 761 for a
+     crash vs 140 for clean noise, so a 3x crash scored under the limit and was
+     never caught). With 9 samples the two spike samples are diluted across the
+     window and the crash stands out by ~10x.
+     Caught outliers are replaced by the median - a local interpolation - never
+     zeroed, so the blanker cannot add clicks of its own. */
   function applyNb(i16, rate) {
     if (!S.nb || !i16 || !i16.length) return i16;
-    var r = rate || S.rate || 12000;
     var n = i16.length;
-    var st = S._nbs;
-    if (!st || st.rate !== r) {
-      /* dFloor   - running level of the sample-to-sample DIFFERENCE, which is what
-                    a crackle raises and ordinary program audio does not
-         fade     - gain ramp length so a blank never starts or stops with a step
-         duty     - how much of the recent audio we are blanking (auto back-off) */
-      st = S._nbs = { rate: r, dFloor: 700, prev: 0, gap: 0, gapLen: 0,
-                      fade: Math.max(2, Math.round(r * 0.00025)), duty: 0, kAdj: 1,
-                      gapStart: -1, seeded: false };
-    }
-    var L = (S.nbLvl === undefined) ? 25 : S.nbLvl;
-    /* sensitivity -> threshold multiplier: 3 (aggressive) .. 12 (gentle) */
-    var k = (S.nbAuto ? 7 : (12 - (L / 100) * 9)) * st.kAdj;
-    var hold = Math.max(4, Math.round(r * 0.0015));          /* ~1.5 ms blank */
+    if (n < 12) return i16;
+    var st = S._nbs || (S._nbs = { kAdj: 1, duty: 0, rate: rate || 12000 });
+    var L = (S.nbLvl === undefined) ? 60 : S.nbLvl;
+    /* slider 0..100 -> 4.5 (gentle) .. 1.4 (hard). Measured against real crash
+       levels this is the useful range: 2-5x the band noise. The old curve needed
+       a crash ~8x the noise before it did anything, which is why turning it on
+       made no audible difference. */
+    var k = (S.nbAuto ? 2.6 : (4.5 - (L / 100) * 3.1)) * st.kAdj;
+
+    var H = 4;                       /* half width -> 9-sample window */
+    var win = new Int32Array(9), tmp;
     var blanked = 0;
-
-    for (var i = 0; i < n; i++) {
+    for (var i = H; i < n - H; i++) {
+      var j, jj;
+      for (j = 0; j < 9; j++) win[j] = i16[i - H + j];
+      /* insertion sort of 9 values - far cheaper than Array.sort in this loop */
+      for (j = 1; j < 9; j++) {
+        var v = win[j];
+        for (jj = j - 1; jj >= 0 && win[jj] > v; jj--) win[jj + 1] = win[jj];
+        win[jj + 1] = v;
+      }
+      var med = win[4];
       var x = i16[i];
-      var d = x - st.prev;
-      st.prev = x;
-      var ad = d < 0 ? -d : d;
-
-      /* --- inside a blank: shape the gain, never hard-zero it ------------------
-         Zeroing samples is what produced the crackle: cutting a waveform to 0
-         mid-cycle is itself a step, i.e. a click. A raised-cosine ramp in and out
-         has no step, so the blank is a soft dip instead of a new pop. */
-      if (st.gap > 0) {
-        var idx = st.gapLen - st.gap;
-        var f = st.fade;
-        var g;
-        if (idx < f) g = 1 - (idx + 1) / f;
-        else if (idx >= st.gapLen - f) g = (idx - (st.gapLen - f) + 1) / f;
-        else g = 0;
-        if (g < 0) g = 0;
-        if (g > 1) g = 1;
-        i16[i] = Math.round(x * (g * g * (3 - 2 * g)));      /* smoothstep */
-        st.gap--;
+      var d = x - med; if (d < 0) d = -d;
+      if (d < 50) continue;                        /* already close: nothing to do */
+      var dev = (Math.abs(win[0] - med) + Math.abs(win[1] - med) + Math.abs(win[2] - med) +
+                 Math.abs(win[3] - med) + Math.abs(win[4] - med) + Math.abs(win[5] - med) +
+                 Math.abs(win[6] - med) + Math.abs(win[7] - med) + Math.abs(win[8] - med)) / 9;
+      if (d > k * (dev + 25)) {
+        i16[i] = med;                              /* interpolate, never zero */
         blanked++;
-        /* crackle usually arrives in trains: while the spike is still going, push
-           the end of the blank out (capped, so real audio is never swallowed) */
-        var maxGap = Math.round(st.rate * 0.006);
-        if (Math.abs(d) > st.dFloor * k * 1.2 && st.gapLen < maxGap) {
-          st.gapLen = Math.min(maxGap, st.gapLen + 2);
-          st.gap = Math.min(st.gap + 2, st.gapLen);
-        }
-        continue;
-      }
-
-      /* --- noise floor of |difference| --------------------------------------- */
-      var a = st.gap > 0 ? 0.0004 : 0.01;
-      var capped = ad > st.dFloor * 6 ? st.dFloor * 6 : ad;  /* spikes cannot lift it */
-      st.dFloor += (capped - st.dFloor) * a;
-      if (st.dFloor < 120) st.dFloor = 120;
-
-      var thr = Math.max(400, st.dFloor * k);
-      if (ad > thr) {                       /* an impulse: blank it and its tail */
-        st.gapLen = Math.min(hold, n - 1 - i);
-        st.gap = st.gapLen;
-        st.gapStart = i;
-        i16[i] = 0;
-        blanked++;
-        continue;
       }
     }
 
-    /* Auto mode: if we are blanking a big share of the audio the threshold is too
-       low for this band - raise it a little; if we hardly blank anything, lower it.
-       Slow on purpose, so it settles instead of pumping. */
-    if (S.nbAuto) {
-      var duty = n ? blanked / n : 0;
-      st.duty += (duty - st.duty) * 0.05;
-      if (st.duty > 0.18) st.kAdj = Math.min(3.0, st.kAdj * 1.01);
-      else if (st.duty < 0.02) st.kAdj = Math.max(0.6, st.kAdj * 0.995);
-    }
+    /* heavy QRN tripping a big share of the audio means this setting is too hard */
+    var duty = blanked / n;
+    st.duty += (duty - st.duty) * 0.1;
+    if (st.duty > 0.15) st.kAdj = Math.min(5.0, st.kAdj * 1.03);
+    else if (st.duty < 0.004) st.kAdj = Math.max(0.5, st.kAdj * 0.99);
     return i16;
   }
 
@@ -1899,14 +1895,19 @@
     var MIX = (S.rnMix === undefined) ? 100 : S.rnMix;
     ns.frames += full;
     if (S.rn) { try { var _st = el("sdrRnStat"); if (_st) _st.textContent = "● live · " + ns.frames + " frames"; } catch (e) {} }
+    var frBuf = new Float32Array(480);
     for (var f2 = 0; f2 < full; f2++) {
       var frame = ns.acc.subarray(f2 * 480, f2 * 480 + 480);
-      var clean = RNNoise.process(frame);
+      /* RNNoise's API works in int16 units (about +/-32768), NOT normalised +/-1.
+         Feeding +/-1 made its voice detector decide the band was silent and it
+         returned pure zeros - which is why the slider did nothing at all. */
+      for (var q = 0; q < 480; q++) frBuf[q] = frame[q] * 32768;
+      var clean = RNNoise.process(frBuf);
       if (!clean) { ns.acc = new Float32Array(0); return null; }
       for (var m = 0; m < 480; m++) {
+        var wet = clean[m] / 32768;                 /* back to +/-1 */
         /* wet/dry mix: rnMix=100 = pure clean voice, lower = more original audio */
-        var x = clean[m];
-        if (MIX < 100) x = clean[m] * (MIX / 100) + frame[m] * (1 - MIX / 100);
+        var x = (MIX < 100) ? (wet * (MIX / 100) + frame[m] * (1 - MIX / 100)) : wet;
         den[di++] = x > 1 ? 32767 : (x < -1 ? -32768 : (x * 32768) | 0);
       }
     }
@@ -1929,10 +1930,13 @@
     ns.acc = joined;
     var full = Math.floor(ns.acc.length / 480);
     var den = new Int16Array(full * 480), di = 0;
+    var fb = new Float32Array(480);
     for (var f3 = 0; f3 < full; f3++) {
-      var cl = RNNoise.process(ns.acc.subarray(f3 * 480, f3 * 480 + 480));
+      var raw3 = ns.acc.subarray(f3 * 480, f3 * 480 + 480);
+      for (var q3 = 0; q3 < 480; q3++) fb[q3] = raw3[q3] * 32768;
+      var cl = RNNoise.process(fb);
       if (!cl) { ns.acc = new Float32Array(0); return null; }
-      for (var mm = 0; mm < 480; mm++) { var xx = cl[mm]; den[di++] = xx > 1 ? 32767 : (xx < -1 ? -32768 : (xx * 32768) | 0); }
+      for (var mm = 0; mm < 480; mm++) { var xx = cl[mm] / 32768; den[di++] = xx > 1 ? 32767 : (xx < -1 ? -32768 : (xx * 32768) | 0); }
     }
     ns.acc = new Float32Array(0);
     return { pcm: den, rate: 48000 };
@@ -2869,10 +2873,22 @@
     if (isDigi) p.secondary_mod = S.mode;  /* run the digital decoder on the analog base */
     else if (RDS_MODES[S.mode]) p.secondary_mod = "rds";  /* station text stream */
     else if (S.mode !== primary) p.secondary_mod = "";    /* clear a stale decoder */
-    var bpk = bpKey(isDigi ? primary : S.mode);
-    var bpsrc = isDigi ? primary : S.mode;
+    /* A decoder is not an ear. Each decoded mode declares the passband it needs
+       (VDL2 -12.5..+12.5 kHz, ACARS -6..+6 kHz, FT8 0..3 kHz) and ADSB declares a
+       2.4 MHz IF. Sending the ANALOG base's filter instead hands the decoder a
+       narrow sliver of the signal, so it hears nothing and reports nothing - which
+       is why VDL2/ACARS looked dead while FT8 (already ~3 kHz) worked. */
+    var digiDesc = isDigi ? (S.allModes && S.allModes[S.mode]) : null;
+    var bpk = bpKey(isDigi ? S.mode : S.mode);
+    if (isDigi && !(bpk && S.modeBp[bpk])) bpk = bpKey(primary);   /* fall back to the analog base */
+    var bpsrc = isDigi ? S.mode : S.mode;
     if (bpk && S.modeBp[bpk]) { p.low_cut = S.modeBp[bpk].low_cut; p.high_cut = S.modeBp[bpk].high_cut; }
-    else if (!bpk || !S.modeBp[bpk]) { var bd = bpFor(bpsrc); if (bd) { p.low_cut = bd.lo; p.high_cut = bd.hi; } }
+    else if (!bpk || !S.modeBp[bpk]) { var bd = bpFor(isDigi ? primary : bpsrc); if (bd) { p.low_cut = bd.lo; p.high_cut = bd.hi; } }
+    /* NOTE: do not send if_rate or squelch here. dspcontrol only accepts a fixed
+       set of property names (offset_freq, center_freq, low_cut, high_cut, mod,
+       secondary_mod, squelch_level, ...); an unknown key makes the receiver throw
+       KeyError and drop the whole request. These decoders force their own IF rate
+       anyway (dumpvdl2 105 kHz, dump1090 2.4 MHz) and do not support squelch. */
     return p;
   }
 
@@ -2960,7 +2976,8 @@
         var type = x.type || "analog";
         var underList = (Array.isArray(x.underlying) && x.underlying.length) ? x.underlying.slice() : [];
         var under = underList.length ? underList[0] : null;
-        norm.push({ id: id, name: String(x.name || id).toUpperCase(), bp: x.bandpass || null, type: type, under: under, underList: underList, req: x.requirements || [] });
+        norm.push({ id: id, name: String(x.name || id).toUpperCase(), bp: x.bandpass || null, type: type, under: under, underList: underList, req: x.requirements || [],
+                    ifr: x.ifRate || 0, sq: x.squelch !== false });
       }
     });
     if (!norm.length) norm = FALLBACK_MODES.map(function (p) { return { id: p[1], name: p[0], bp: null, type: "analog", under: null }; });
@@ -2968,7 +2985,11 @@
     S.modeBp = {};
     norm.forEach(function (m) { if (m.bp) S.modeBp[m.id] = m.bp; });
     S.allModes = {};                                   /* mode id -> {name,type,under} */
-    norm.forEach(function (m) { S.allModes[m.id] = { name: m.name, type: m.type, under: m.under, underList: m.underList || [] }; });
+    S.modeIf = {};                                     /* mode id -> declared IF rate (ADSB 2.4 MHz) */
+    norm.forEach(function (m) {
+      S.allModes[m.id] = { name: m.name, type: m.type, under: m.under, underList: m.underList || [], ifr: m.ifr || 0, sq: m.sq !== false };
+      if (m.ifr) S.modeIf[m.id] = m.ifr;
+    });
 
     var prim = [], more = [], digi = [];
     norm.forEach(function (m) {
@@ -5600,6 +5621,99 @@
     decAdd(v);
   }
 
+  /* ================================================ AVIATION (ADS-B / ACARS)
+     OpenWebRX+ decodes these itself (dump1090 for ADSB, acarsdec for ACARS, plus
+     VDL2/HFDL/UAT) and delivers the results as ordinary secondary_demod messages
+     - the SAME wrapper as FT8/APRS - with an UPPERCASE mode and two shapes:
+
+       position update: {mode:"ADSB", callsign, lastseen,
+                         location:{type:"latlon", lat, lon, altitude, aircraft,
+                                   flight, icao, vspeed, squawk, origin,
+                                   destination, route, rssi, comment, ...}}
+       data message:    {mode:"ACARS"|"VDL2"|"HFDL", flight, aircraft, type,
+                         timestamp, ...}
+
+     The app used to push all of these into the text decoder, which shows nothing
+     for them (a position update has no .text), so aeronautical decoding looked
+     dead in the app even while the receiver's own page showed planes and text. */
+  var AVIATION = { ADSB: 1, ACARS: 1, VDL2: 1, HFDL: 1, UAT: 1 };
+  var AIRX = { list: {}, log: [], n: 0 };
+
+  function aviationMsg(v) {
+    if (!v || typeof v !== "object") return false;
+    var mode = String(v.mode || "").toUpperCase();
+    if (!AVIATION[mode]) return false;
+    var loc = v.location || null;
+    var cs = String(v.callsign || (loc && loc.flight) || (loc && loc.icao) || "").trim();
+    var now = Date.now();
+
+    if (loc && typeof loc.lat === "number" && typeof loc.lon === "number") {
+      var key = cs || (loc.icao || "") || ("?" + Math.round(loc.lat * 100));
+      AIRX.list[key] = {
+        cs: key, mode: mode, lat: loc.lat, lon: loc.lon,
+        alt: (typeof loc.altitude === "number" ? loc.altitude : null),
+        vs: (typeof loc.vspeed === "number" ? loc.vspeed : null),
+        type: loc.aircraft || "", flight: loc.flight || "",
+        icao: loc.icao || "", route: loc.route || "",
+        from: loc.origin || "", to: loc.destination || "",
+        squawk: loc.squawk || "", rssi: (typeof loc.rssi === "number" ? loc.rssi : null),
+        seen: now
+      };
+    }
+    var data = v.text || v.type || v.message || "";
+    if (!loc || !(typeof loc.lat === "number")) {
+      AIRX.log.unshift({ t: now, mode: mode,
+        flight: String(v.flight || (loc && loc.flight) || cs || ""),
+        aircraft: String(v.aircraft || (loc && loc.aircraft) || ""),
+        data: String(data).slice(0, 300) });
+      if (AIRX.log.length > 220) AIRX.log.length = 220;
+    }
+    AIRX.n++;
+    airRender();
+    return true;
+  }
+
+  function airRender() {
+    var box = el("sdrAir");
+    if (!box) return;
+    var now = Date.now();
+    var planes = [];
+    for (var k in AIRX.list) {
+      var a = AIRX.list[k];
+      if (now - a.seen > 5 * 60 * 1000) { delete AIRX.list[k]; continue; }   /* stale */
+      planes.push(a);
+    }
+    planes.sort(function (x, y) { return (y.alt || 0) - (x.alt || 0); });
+    var head = el("sdrAirHead");
+    if (head) head.textContent = "Aircraft " + planes.length + " \u00b7 msgs " + AIRX.log.length;
+    var lb = el("sdrAirList");
+    if (lb) {
+      lb.innerHTML = planes.slice(0, 40).map(function (a) {
+        var bits = [];
+        if (a.alt !== null) bits.push(Math.round(a.alt) + "ft");
+        if (a.vs) bits.push((a.vs > 0 ? "\u2191" : "\u2193") + Math.abs(Math.round(a.vs)) + "fpm");
+        if (a.type) bits.push(a.type);
+        if (a.from || a.to) bits.push((a.from || "?") + "\u2192" + (a.to || "?"));
+        else if (a.route) bits.push(a.route);
+        return '<div class="airow"><b>' + airEsc(a.cs || a.icao || "?") + '</b> ' +
+               '<i>' + airEsc(a.mode) + '</i> ' + airEsc(bits.join(" \u00b7 ")) + '</div>';
+      }).join("") || '<div class="airow dim">waiting for aircraft\u2026</div>';
+    }
+    var lg = el("sdrAirLog");
+    if (lg) {
+      lg.innerHTML = AIRX.log.slice(0, 60).map(function (m) {
+        var hh = new Date(m.t).toTimeString().slice(0, 8);
+        return '<div class="airow"><b>' + airEsc(m.flight || m.aircraft || "?") + '</b> ' +
+               '<i>' + airEsc(m.mode) + '</i> ' + hh + ' ' + airEsc(m.data) + '</div>';
+      }).join("") || '<div class="airow dim">waiting for ACARS text\u2026</div>';
+    }
+    if (box.classList.contains("hide") && (planes.length || AIRX.log.length)) box.classList.remove("hide");
+  }
+  function airEsc(x) {
+    return String(x === undefined || x === null ? "" : x)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
   /* ================================================= CLIENT-SIDE CW/MORSE DECODER
      CW is an ANALOG demod: the receiver gives us the keyed beat tone in the audio
      stream but never sends decoded text (that only happens for digimodes). The
@@ -6681,11 +6795,11 @@ function drawSmeter() {
     try { var _nl = localStorage.getItem("sdr_nb_level"); if (_nl !== null) S.nbLvl = +_nl; } catch (e2) {}
     function nbSync() {
       if (nbChk) nbChk.checked = !!S.nb;
-      if (nbLvl) nbLvl.value = String(S.nbLvl === undefined ? 25 : S.nbLvl);
-      if (nbLbl) nbLbl.textContent = String(S.nbLvl === undefined ? 25 : S.nbLvl);
+      if (nbLvl) nbLvl.value = String(S.nbLvl === undefined ? 60 : S.nbLvl);
+      if (nbLbl) nbLbl.textContent = String(S.nbLvl === undefined ? 60 : S.nbLvl);
       try { localStorage.setItem("sdr_nb", S.nb ? "1" : "0"); } catch (e) {}
       try { localStorage.setItem("sdr_nb_level", String(S.nbLvl === undefined ? 25 : S.nbLvl)); } catch (e) {}
-      if (S.nb) logW("info", "Noise blanker ON (threshold " + (S.nbLvl === undefined ? 25 : S.nbLvl) + ")", "sdr");
+      if (S.nb) logW("info", "Noise blanker ON (threshold " + (S.nbLvl === undefined ? 60 : S.nbLvl) + ")", "sdr");
       else logW("info", "Noise blanker OFF", "sdr");
     }
     if (nbChk) nbChk.onchange = function () { S.nb = !!nbChk.checked; nbSync(); };
@@ -7900,6 +8014,25 @@ function drawSmeter() {
     dbg.live = { squelch: sq ? +sq.value : null, volume: vol ? +vol.value : null };
   }
   window.sdrPage = {
+    /* ---- external tuning API -------------------------------------------------
+       Lets another page (the ATC/airband list) put THIS receiver on a frequency
+       and mode in one call, so tapping a tower frequency listens on your own
+       receiver instead of sending you to somebody else's website. */
+    tune: function (hz, mode) {
+      try {
+        if (mode) setMode(String(mode), true);
+        /* jump to the profile whose band contains this frequency first (the
+           Airband profiles cover 118-137 MHz), otherwise the receiver stays on
+           whatever band it was on and the spectrum never reaches airband */
+        try { profileFor(Math.round(hz)); } catch (e) {}
+        setFreq(Math.round(hz), true);
+        return true;
+      } catch (e) { return false; }
+    },
+    radioName: function () { try { return (S.radios[S.pick] || {}).name || ""; } catch (e) { return ""; } },
+    freq: function () { try { return S.freq || 0; } catch (e) { return 0; } },
+    mode: function () { try { return S.mode || ""; } catch (e) { return ""; } },
+    isLive: function () { try { return !!S.ws && S.ws.readyState === 1; } catch (e) { return false; } },
     testing: { picked: function () { return S.radios[S.pick] || null; },
                queueFft: function (arr) { queueFft(arr); },
                resetMeters: function () { dbg.zc = 0; dbg.zcN = 0; dbg.pcmPow = 0; dbg.pcmN = 0;
@@ -7909,7 +8042,8 @@ function drawSmeter() {
                renameFav: renameFav, setFavGroup: setFavGroup, favGroupName: favGroupName, busyNow: busyNow, scanMode: function (m) { if (m) { SCAN.mode = m; scanModeSave(); } return SCAN.mode; }, scanFavs: scanFavs, scanSignal: scanSignalPct,
                favAdd: favAdd, favRemove: favRemove, favList: favList, favRender: favRender,
                favHitTest: favHitTest, favSaveRow: favSaveRow, drawFavs: drawFavs,
-               dvMeta: dvMeta, dvLabel: dvLabel },
+               dvMeta: dvMeta, dvLabel: dvLabel,
+               aviation: aviationMsg, airState: function () { return { planes: Object.keys(AIRX.list).length, log: AIRX.log.length }; } },
     /* speech / transcribe feed: exposed so the path can be exercised without
        guessing (and so a stuck feed can be kicked by hand) */
     speech: { active: function () { return spActive(); },

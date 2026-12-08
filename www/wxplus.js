@@ -155,7 +155,10 @@
       var tt = new Date(h.time[i]).getTime();
       if (tt >= now - 1800000) { start = i; break; }
     }
-    var icons = (window.WX_ICONS || {});
+    /* WX_ICONS is declared with `const` in index.html, so it is a lexical global
+       and NOT a property of window - reading window.WX_ICONS gave {} and every
+       hour showed a dot instead of a weather icon */
+    var icons = (typeof WX_ICONS !== 'undefined' ? WX_ICONS : (window.WX_ICONS || {}));
     var html = '';
     for (var k = start; k < Math.min(start + 24, h.time.length); k++) {
       var t = new Date(h.time[k]);
@@ -314,7 +317,7 @@
     var cur = d.current || {}, day = d.daily || {};
     var t = num(cur.temperature_2m);
     var code = cur.weather_code;
-    var icons = window.WX_ICONS || {};
+    var icons = (typeof WX_ICONS !== 'undefined' ? WX_ICONS : (window.WX_ICONS || {}));
     var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
     if (t !== null) set('homeWxTemp', (typeof window.fmtTemp === 'function') ? window.fmtTemp(t, false) + '\u00b0' : Math.round(t) + '\u00b0');
     set('homeWxCond', (window.WX_CODES && window.WX_CODES[code]) ? window.WX_CODES[code] : 'Current conditions');
@@ -430,4 +433,78 @@
   window.wxPlusSeen = seen;
   window.wxPlusParseAlerts = parseAlerts;      /* test hook */
   window.wxPlusDerived = derivedWarnings;      /* test hook */
+})();
+
+
+/* optional OpenWeatherMap key: enables dense temperature tiles on the temp map */
+(function () {
+  function wire() {
+    var inp = document.getElementById('owmKey'), btn = document.getElementById('owmSave');
+    if (!inp || !btn || btn._wired) return;
+    btn._wired = true;
+    try { inp.value = localStorage.getItem('wr_owm_key') || ''; } catch (e) {}
+    /* colour strength of the OpenWeatherMap field - tastes differ, and the
+       tiles ship pale, so let him pick instead of guessing */
+    try {
+      var tints = [['soft', 'Soft'], ['norm', 'Normal'], ['strong', 'Strong']];
+      var row = document.createElement('span');
+      row.className = 'wx-tint';
+      function applyTint(mode) {
+        document.body.classList.remove('wx-owm-soft', 'wx-owm-strong');
+        if (mode === 'soft') document.body.classList.add('wx-owm-soft');
+        if (mode === 'strong') document.body.classList.add('wx-owm-strong');
+        Array.prototype.forEach.call(row.children, function (c) {
+          c.classList.toggle('on', c.getAttribute('data-tint') === mode);
+        });
+        localStorage.setItem('wr_owm_tint', mode);
+      }
+      tints.forEach(function (pair) {
+        var b2 = document.createElement('button');
+        b2.type = 'button'; b2.textContent = pair[1]; b2.setAttribute('data-tint', pair[0]);
+        b2.onclick = function () { applyTint(pair[0]); };
+        row.appendChild(b2);
+      });
+      if (inp && inp.parentNode) inp.parentNode.insertBefore(row, inp.nextSibling);
+      applyTint(localStorage.getItem('wr_owm_tint') || 'strong');
+    } catch (e) {}
+
+    btn.onclick = function () {
+      var k = (inp.value || '').trim();
+      try { k ? localStorage.setItem('wr_owm_key', k) : localStorage.removeItem('wr_owm_key'); } catch (e) {}
+      if (!k) {
+        btn.textContent = 'Cleared';
+        window.setTimeout(function () { btn.textContent = 'Use tiles'; }, 1800);
+        try { if (window.WXM) WXM.open('temp'); } catch (e) {}
+        return;
+      }
+      /* test the key with ONE tile before claiming anything */
+      btn.disabled = true; btn.textContent = 'Checking\u2026';
+      var note = document.getElementById('wxTempNote');
+      fetch('https://tile.openweathermap.org/map/temp_new/2/1/2.png?appid=' + encodeURIComponent(k),
+            { cache: 'no-store' })
+        .then(function (r) {
+          if (r.ok) {
+            btn.textContent = 'Saved \u2713'; btn.disabled = false;
+            if (note) note.textContent = 'Key works \u2014 tiles loading';
+            try { if (window.WXM) WXM.open('temp'); } catch (e) {}
+            window.setTimeout(function () { btn.textContent = 'Use tiles'; }, 2500);
+          } else {
+            var why = r.status === 401 ? 'key not active yet (up to an hour)'
+                    : r.status === 429 ? 'key over its minute limit'
+                    : 'HTTP ' + r.status;
+            btn.textContent = 'Key problem'; btn.disabled = false;
+            if (note) note.textContent = 'OpenWeatherMap: ' + why;
+            window.setTimeout(function () { btn.textContent = 'Use tiles'; }, 4000);
+          }
+        })
+        .catch(function () {
+          btn.textContent = 'No connection'; btn.disabled = false;
+          if (note) note.textContent = 'Could not reach the tile server';
+          window.setTimeout(function () { btn.textContent = 'Use tiles'; }, 3000);
+        });
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+  window.setTimeout(wire, 2500);
 })();

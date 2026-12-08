@@ -1,8 +1,0 @@
-*.bak
-__pycache__/
-*.pyc
-
-_backups/
-*.bak.*
-*.idsig
-www/fcc/

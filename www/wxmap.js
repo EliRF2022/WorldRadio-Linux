@@ -42,6 +42,8 @@
      stamped over the tile), so labels come from Esri's ArcGIS reference layer,
      which is keyless, transparent and carries no watermark */
   var LABEL_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+  /* the same canvas without the place names - the temperature field sits on this */
+  var CANVAS_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
   var ESRI_ATTR = ' &copy; Esri';
   var GEO_STATES = 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json';
   var GEO_WORLD = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
@@ -61,7 +63,9 @@
     m = L.map(el, { zoomControl: true, worldCopyJump: true, preferCanvas: true })
       .setView([place().lat, place().lon], zoom || 7);
     if (kind === 'temp') {
-      L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR + ESRI_ATTR }).addTo(m);
+      /* no place names on the field: the grey canvas instead of the labelled
+         street map, so the colours are the only thing on top */
+      L.tileLayer(CANVAS_TILES, { maxZoom: 12, attribution: ATTR + ESRI_ATTR }).addTo(m);
       /* the field sits in the normal overlay pane; borders and place names need
          to sit ABOVE it, so they get their own panes */
       m.createPane('wxBorders'); m.getPane('wxBorders').style.zIndex = 420;
@@ -72,9 +76,56 @@
          unless they get a dark halo (Windy's labels are white on black casing) */
       m.getPane('wxLabels').style.filter =
         'drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,.95))';
-      layers.tempLabels = L.tileLayer(LABEL_TILES, { maxZoom: 12, opacity: 1,
-        pane: 'wxLabels', attribution: '' }).addTo(m);
       loadBorders(m);
+      /* readout under the cursor: the temperature at the pointer, on the whole
+         world as well as zoomed in. One point per move, cached, debounced. */
+      (function () {
+        var tip = document.createElement('div');
+        tip.style.cssText = 'display:none;position:absolute;transform:translate(-50%,-100%);'
+          + 'background:rgba(8,12,20,.92);color:#fff;padding:3px 7px;border-radius:5px;'
+          + 'font:11px/1.35 system-ui,sans-serif;white-space:nowrap;pointer-events:none;'
+          + 'border:1px solid rgba(255,255,255,.28);z-index:600';
+        el.appendChild(tip);
+        var hc = new Map(), ht = null, hcReq = null, tll = null;
+        function ask(lat, lon, cb) {
+          var k = lat.toFixed(1) + ',' + lon.toFixed(1);
+          if (hc.has(k)) return cb(hc.get(k));
+          if (hcReq) { try { hcReq.abort(); } catch (e) {} }
+          hcReq = new AbortController();
+          var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3)
+                + '&longitude=' + lon.toFixed(3) + '&current=temperature_2m&timezone=auto';
+          fetch(u, { cache: 'no-store', signal: hcReq.signal }).then(function (r) { return r.json(); })
+            .then(function (d) {
+              var c = (d && d.current) || {};
+              var t = c.temperature_2m;
+              if (t === null || t === undefined || !isFinite(t)) return;
+              hc.set(k, t);
+              if (hc.size > 300) hc.delete(hc.keys().next().value);
+              cb(t);
+            }).catch(function () {});
+        }
+        m.on('mousemove', function (e) {
+          tll = e.latlng;
+          tll.lng = ((tll.lng + 540) % 360) - 180;
+          tip.style.display = 'block';
+          var w = m.getContainer().clientWidth;
+          tip.style.left = Math.min(e.containerPoint.x + 14, w - 170) + 'px';
+          tip.style.top = (e.containerPoint.y - 14) + 'px';
+          tip.innerHTML = tll.lat.toFixed(1) + '\u00b0 ' + (tll.lng >= 0 ? 'E' : 'W')
+            + Math.abs(tll.lng).toFixed(1) + '  \u00b7  <b>\u2026</b>';
+          var lat = tll.lat, lon = tll.lng;
+          if (ht) clearTimeout(ht);
+          ht = setTimeout(function () {
+            ask(lat, lon, function (t) {
+              if (!tll || Math.abs(tll.lat - lat) > 0.05 || Math.abs(tll.lng - lon) > 0.05) return;
+              tip.innerHTML = lat.toFixed(1) + '\u00b0 ' + (lon >= 0 ? 'E' : 'W') + Math.abs(lon).toFixed(1)
+                + '  \u00b7  <b>' + fmtT(t) + '</b>';
+            });
+          }, 140);
+        });
+        m.on('mouseout', function () { tip.style.display = 'none'; tll = null; });
+        m.on('dragstart', function () { tip.style.display = 'none'; });
+      })();
     } else {
       L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR }).addTo(m);
     }
@@ -184,9 +235,29 @@
     return { lats: lats, lons: lons, n: n, z: z };
   }
 
+  /* clouds layer from OpenWeatherMap tiles - same key, one call per tile */
+  function owmClouds(m) {
+    var k = owmKey();
+    if (!k) return false;
+    if (layers.clouds) { try { m.removeLayer(layers.clouds); } catch (e) {} layers.clouds = null; }
+    if (!m.getPane('wxOwm')) {
+      var cp = m.createPane('wxOwm');
+      cp.style.zIndex = 410;
+      cp.style.pointerEvents = 'none';
+    }
+    layers.clouds = L.tileLayer(
+      'https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
+      { maxZoom: 12, opacity: 0.95, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
+    ).addTo(m);
+    var lab = $('wxCloudsNow'); if (lab) lab.textContent = 'Cloud cover tiles \u00b7 ' + clock();
+    legendClouds();
+    return true;
+  }
+
   function loadGrid(kind, force) {
     var m = maps[kind];
     if (!m) return;
+    if (kind === 'clouds' && owmClouds(m)) return;      /* real tiles when a key exists */
     var g = gridPoints(m);
     var key = (kind === 'temp')
       ? ('temp:' + g.nx + 'x' + g.ny + ':' + Math.round(g.south) + ',' + Math.round(g.west) +
@@ -314,11 +385,27 @@
                 when it arrives (at most one new area every 90 s, kept an hour).
      Both are painted into a tiny canvas, then scaled up with bilinear smoothing
      so the result is a smooth field instead of squares. */
-  var TEMP_TTL = 60 * 60000, WORLD_TTL = 3 * 3600000;
-  var TEMP_MIN_GAP = 25000, TEMP_COOLDOWN = 300000;
-  var TEMP_HOURLY_CAP = 28;                 /* 28 x 160 points = 4,480 calls */
-  var tempLastAt = 0, tempTimer = null, tempBusy = false;
-  var tempBaseInfo = null, tempRefBox = null;      /* what is on screen right now */
+  var TEMP_TTL = 60 * 60000, WORLD_TTL = 8 * 3600000;   /* world: 8 h (daily cap) */
+  /* world base grid: 16 columns per 90-degree chunk, 32 rows, 4 chunks */
+  var WORLD_NX = 16, WORLD_NY = 32, WORLD_CHUNKS = 4;
+  /* the world is ONE grid: the four chunks side by side make 64x32, so a
+     chunk fetched as 16x32 drops straight into its slice (same cell size). */
+  var WORLD_WX = WORLD_CHUNKS * WORLD_NX, WORLD_WY = WORLD_NY;
+
+  /* hourly budget for the whole-world field: TEMP_HOURLY_CAP points per hour,
+     so a page left open overnight cannot burn the API's hourly limit */
+  var tempHourAt = 0, tempHourUsed = 0;
+  function tempSpend(n) {
+    var now = Date.now();
+    if (!tempHourAt || (now - tempHourAt) >= 3600000) { tempHourAt = now; tempHourUsed = 0; }
+    if (tempHourUsed + n > TEMP_HOURLY_CAP) return false;
+    tempHourUsed += n;
+    return true;
+  }
+  var TEMP_MIN_GAP = 8000, TEMP_COOLDOWN = 300000;
+  var TEMP_HOURLY_CAP = 60;                 /* refined fetches per hour (60 x 160 = 9,600 points) */
+  var tempLastAt = 0, tempTimer = null, tempBusy = false, tempWatch = null;
+  var tempBaseInfo = null, tempRefBox = null, baseBusy = false, baseTimer = null, worldLastAt = 0;   /* what is on screen */
   var tempCache = {};
   try { tempCache = JSON.parse(localStorage.getItem('wr_wxtemp_cache') || '{}') || {}; } catch (e) { tempCache = {}; }
 
@@ -403,12 +490,24 @@
     return boxGrid(south, north, west, east, nx, ny);
   }
 
+  function tempWorldView() {
+    var m = maps.temp;
+    if (!m) return false;
+    var b = m.getBounds();
+    return (b.getEast() - b.getWest()) > 120;
+  }
+
   function fetchTemps(g, onOk, onFail) {
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lats.join(',') +
       '&longitude=' + g.lons.join(',') + '&current=temperature_2m&timezone=auto';
-    fetch(url, { cache: 'no-store' })
+    /* a hung request used to latch tempBusy and leave the tab on 'Loading…'
+       forever - abort it so the failure path always runs */
+    var ctrl = new AbortController();
+    var watchdog = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000);
+    fetch(url, { cache: 'no-store', signal: ctrl.signal })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
       .then(function (res) {
+        clearTimeout(watchdog);
         var arr = res.j;
         if (!res.ok || (arr && arr.error)) {
           onFail(String((arr && arr.reason) || ('HTTP ' + res.status)));
@@ -423,7 +522,10 @@
         }
         onOk(vals);
       })
-      .catch(function (e) { onFail('check the connection'); });
+      .catch(function (e) {
+        clearTimeout(watchdog);
+        onFail((e && e.name === 'AbortError') ? 'timed out' : 'check the connection');
+      });
   }
 
   /* paint one grid into a layer slot ('temp' = base, 'tempRef' = refined) */
@@ -442,13 +544,35 @@
     }
     if (!cnt) return null;
     var avg = sum / cnt;
+    /* work on a copy: the cached grid keeps its nulls, otherwise a half-built
+       world gets its missing chunks filled in with neighbours and shows
+       temperatures that were never fetched */
+    var filled = vals.slice();
+    /* fill gaps from the nearest sample to the left/right, not with one flat
+       colour - a partially built world field then still reads as weather */
+    for (var r = 0; r < ny; r++) {
+      var lastGood = null;
+      for (var c = 0; c < nx; c++) {
+        var idx = r * nx + c;
+        if (vals[idx] === null || vals[idx] === undefined || !isFinite(vals[idx])) {
+          if (lastGood !== null) filled[idx] = lastGood;
+        } else lastGood = vals[idx];
+      }
+      lastGood = null;
+      for (c = nx - 1; c >= 0; c--) {
+        idx = r * nx + c;
+        if (vals[idx] === null || vals[idx] === undefined || !isFinite(vals[idx])) {
+          if (lastGood !== null) filled[idx] = lastGood;
+        } else lastGood = vals[idx];
+      }
+    }
 
     var small = document.createElement('canvas');
     small.width = nx; small.height = ny;
     var sctx = small.getContext('2d');
     var img = sctx.createImageData(nx, ny);
     for (i = 0; i < n; i++) {
-      var v = (vals[i] === null || vals[i] === undefined || !isFinite(vals[i])) ? avg : vals[i];
+      var v = (filled[i] === null || filled[i] === undefined || !isFinite(filled[i])) ? avg : filled[i];
       var c = (typeof window.windyTempArr === 'function') ? window.windyTempArr(v) : [120, 160, 200];
       var o = i * 4;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
@@ -463,7 +587,7 @@
     /* a hair of blur to hide the cell edges, then saturation/contrast: Windy's
        field is vivid, and at low saturation a 20-degree range looks like one flat
        smear */
-    try { bctx.filter = 'blur(1px) saturate(1.18) contrast(1.06)'; } catch (e) {}
+    try { bctx.filter = 'blur(1px) saturate(2.0) contrast(1.35)'; } catch (e) {}
     bctx.drawImage(small, 0, 0, big.width, big.height);
 
     var url;
@@ -479,7 +603,7 @@
     for (var kk = k0; kk <= k1; kk++) {
       var sh = kk * 360;
       L.imageOverlay(url, [[g.south, g.west + sh], [g.north, g.east + sh]],
-                     { opacity: 0.93, interactive: false, zIndex: 3 }).addTo(group);
+                     { opacity: 1, interactive: false, zIndex: 3 }).addTo(group);
     }
     layers[slot] = group;
     group.addTo(m);
@@ -488,21 +612,153 @@
   }
 
   /* the always-present world layer */
+  function owmKey() { try { return (localStorage.getItem('wr_owm_key') || '').trim(); } catch (e) { return ''; } }
+
+  /* Optional real raster: OpenWeatherMap temperature tiles. One request per map
+     tile, so a whole world view costs a couple of dozen calls instead of the
+     hundreds of point-calls Open-Meteo bills - and it is as dense as Windy. Only
+     used when the user pastes a (free) API key. */
+  function owmLayer(m) {
+    var k = owmKey();
+    if (!k) return false;
+    ['tempOwm', 'temp', 'tempRef', 'tempNums'].forEach(function (slot) {
+      if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
+    });
+    /* its own pane so the colour field can be boosted without tinting the
+       borders and city labels drawn above it */
+    if (!m.getPane('wxOwm')) {
+      var op = m.createPane('wxOwm');
+      op.style.zIndex = 410;                       /* base 200 < field 410 < borders 420 < labels 450 */
+      op.style.pointerEvents = 'none';
+    }
+    var failed = 0, okTiles = 0;
+    layers.tempOwm = L.tileLayer(
+      'https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
+      { maxZoom: 12, opacity: 1, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
+    );
+    layers.tempOwm.on('tileload', function () {
+      okTiles++;
+      if (okTiles === 1) {
+        tempLabel('OpenWeatherMap tiles \u00b7 ' + clock());
+        var n = $('wxTempNote'); if (n) n.textContent = '';
+      }
+    });
+    layers.tempOwm.on('tileerror', function () {
+      failed++;
+      if (failed !== 1) return;
+      /* the tiles are the only thing that can tell us why it is blank */
+      var n = $('wxTempNote');
+      if (n) n.textContent = 'OpenWeatherMap tiles failed \u2014 checking the key\u2026';
+      var probe = 'https://tile.openweathermap.org/map/temp_new/2/1/2.png?appid=' + encodeURIComponent(k);
+      fetch(probe, { cache: 'no-store' }).then(function (r) {
+        var msg;
+        if (r.status === 401) msg = 'Key not active yet \u2014 new OpenWeatherMap keys can take up to an hour';
+        else if (r.status === 429) msg = 'Key is over its minute limit \u2014 wait a minute';
+        else if (r.status === 404) msg = 'No tiles for this layer on your plan';
+        else if (r.ok) msg = 'Tiles reachable, but this area returned none \u2014 try zooming out';
+        else msg = 'Tile server said HTTP ' + r.status;
+        if (n) n.textContent = msg;
+      }).catch(function () {
+        if (n) n.textContent = 'Could not reach the tile server \u2014 check the connection';
+      });
+    });
+    layers.tempOwm.addTo(m);
+    tempLabel('OpenWeatherMap tiles \u00b7 ' + clock());
+    legendTemp(-30, 40);
+    return true;
+  }
+
   function loadTempBase() {
-    var g = boxGrid(-85, 85, -180, 180, 32, 16);        /* 512 points, 3 hours */
-    var key = 'world', hit = tempCache[key];
-    if (hit && Date.now() - hit.at < WORLD_TTL) { tempBaseInfo = paintTemp(hit.v, g, 'temp'); return; }
-    fetchTemps(g, function (vals) {
-      tempCache[key] = { at: Date.now(), v: vals };
+    var g = boxGrid(-85, 85, -180, 180, WORLD_WX, WORLD_WY);
+    var hit = tempCache.world;
+    var worldLen = WORLD_WX * WORLD_WY;
+    var have = hit && hit.v && hit.v.length === worldLen ? hit.v : null;
+    var done = (have && hit.done && hit.done.length === WORLD_CHUNKS) ? hit.done.slice() : [false, false, false, false];
+    var complete = done.every(function (d) { return d; });
+
+    if (have && complete && Date.now() - hit.at < WORLD_TTL) {
+      if (!tempBaseInfo) tempBaseInfo = paintTemp(have, g, 'temp');
+      if (tempWorldView() && tempBaseInfo) tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
+      return;
+    }
+    if (baseBusy) return;
+    /* the whole world is 2,048 points - one attempt every two minutes at most,
+       otherwise a slow load would hammer the API and never finish */
+    if (worldLastAt && Date.now() - worldLastAt < 120000 && !complete) return;
+
+    var plon = 0;
+    try { plon = +wxPlace.lon || 0; } catch (e) { plon = 0; }
+    var mine = Math.max(0, Math.min(3, Math.floor((plon + 180) / 90)));
+    var order = [];
+    for (var i = 0; i < WORLD_CHUNKS; i++) if (!done[i]) order.push(i);
+    if (!order.length) {
+      /* older than the cache life - rebuild everything, user's chunk first */
+      done = [false, false, false, false];
+      order = [mine, (mine + 2) % 4, (mine + 1) % 4, (mine + 3) % 4];
+    } else {
+      /* own longitude first, so the part of the world he is on fills first */
+      order.sort(function (a, b) {
+        var da = Math.abs(((a - mine + 6) % 4) - 2), db = Math.abs(((b - mine + 6) % 4) - 2);
+        return da - db;
+      });
+    }
+
+    var out = have ? have.slice() : new Array(worldLen);
+    var pending = order.length;
+
+    function settle() {
+      baseBusy = false;
+      tempCache.world = { at: Date.now(), v: out, done: done.slice() };
       tempSave();
-      tempBaseInfo = paintTemp(vals, g, 'temp');
-    }, function () { /* the refined layer or the last field stays on screen */ });
+      tempBaseInfo = paintTemp(out, g, 'temp');
+      if (tempWorldView() && tempBaseInfo) {
+        tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
+      }
+      if (!done.every(function (d) { return d; })) {
+        window.clearTimeout(baseTimer);
+        baseTimer = window.setTimeout(loadTempBase, 20000);
+      }
+    }
+
+    baseBusy = true;
+    worldLastAt = Date.now();
+    order.forEach(function (next, idx) {
+      window.setTimeout(function () {
+        var west = -180 + next * 90, east = west + 90;
+        fetchTemps(boxGrid(-85, 85, west, east, 16, WORLD_NY), function (vals) {
+          for (var r = 0; r < WORLD_NY; r++) {
+            for (var c = 0; c < 16; c++) out[r * WORLD_WX + next * 16 + c] = vals[r * 16 + c];
+          }
+          done[next] = true;
+          if (--pending === 0) settle();
+        }, function () {
+          if (--pending === 0) {
+            baseBusy = false;
+            window.clearTimeout(baseTimer);
+            baseTimer = window.setTimeout(loadTempBase, 45000);
+          }
+        });
+      }, idx * 400);
+    });
   }
 
   function loadTempRaster(force) {
     var m = maps.temp;
     if (!m) return;
+    /* always our own field: the OWM tile layer has its own muted palette and
+       was hiding this one (and the colours set here) when a key was saved */
     loadTempBase();                                     /* cheap: cached for 3 h */
+    if (tempWorldView()) {
+      /* the base field is the answer at this zoom; a 16x10 refined grid on top
+         is blocky and hides how much of the world is actually loaded */
+      if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} layers.tempRef = null; }
+      tempRefBox = null;
+      if (layers.tempNums) { try { m.removeLayer(layers.tempNums); } catch (e) {} layers.tempNums = null; }
+      syncTempLayers();
+      if (tempBaseInfo) tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
+      else tempLabel('Loading world\u2026');
+      return;
+    }
     if (tempBusy) return;
     var g = tempGrid(m), key = tempKey(g), hit = tempCache[key], now = Date.now();
 
@@ -545,7 +801,7 @@
       if (r) {
         tempRefBox = g;
         syncTempLayers();                 /* now that the box is known, pick one */
-        tempNumbers(vals, g);
+        /* on-map numbers off - owner wants the map's own place labels showing */
         var whole = (g.east - g.west) > 340;
         tempLabel((whole ? 'Whole world' : 'This area') + ' \u00b7 ' +
                   fmtT(r.lo) + ' to ' + fmtT(r.hi) + ' \u00b7 ' + clock());
@@ -638,6 +894,19 @@
       if (!ensure('temp', 'wxTempMap', 6)) return;
       loadTempRaster(!done.temp);
       done.temp = true;
+      /* watchdog: if the field has not arrived, stop claiming 'Loading…' and
+         try again instead of leaving the tab stuck */
+      if (!tempWatch) {
+        tempWatch = setTimeout(function () {
+          tempWatch = null;
+          var lab = $('wxTempNow');
+          if (lab && /loading/i.test(lab.textContent || '')) {
+            if (tempWorldView()) tempLabel('Loading world\u2026');
+            else tempLabel('Data unavailable \u2014 check connection');
+            window.setTimeout(function () { loadTempRaster(true); }, 30000);
+          }
+        }, 15000);
+      }
       return;
     }
     if (kind === 'clouds') {
@@ -666,7 +935,13 @@
     };
     if (rf) rf.onclick = function () { radarLoad(true); };
     var tr = $('wxTempRefresh'), cr = $('wxCloudsRefresh');
-    if (tr) tr.onclick = function () { loadTempRaster(true); };
+    if (tr) tr.onclick = function () {
+      var me = this;
+      try { me.classList.add('on'); } catch (e) {}
+      window.setTimeout(function () { try { me.classList.remove('on'); } catch (e) {} }, 600);
+      tempLabel('Refreshing\u2026');
+      loadTempRaster(true);
+    };
     if (cr) cr.onclick = function () { loadGrid('clouds', true); };
     legendTemp(-20, 40);
     legendClouds();

@@ -801,10 +801,24 @@
     font:700 11.5px ui-monospace,monospace;background:rgba(53,140,220,.14);
     border:1px solid rgba(53,140,220,.35);color:#bfe0ff}
   .wx-rainnow.wet{background:rgba(40,120,200,.22);border-color:rgba(80,170,255,.6);color:#e6f4ff}
+  /* the strip sat inside a flex column and was being shrunk to 15px, so only the
+     scrollbar showed - it now refuses to shrink and has a real height */
   .wx-hourly{display:flex;gap:7px;overflow-x:auto;padding:6px 2px 9px;margin:2px 0 4px;
-    scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-  .wx-hour{flex:0 0 auto;width:56px;padding:6px 4px;border-radius:10px;text-align:center;
-    background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16)}
+    scrollbar-width:thin;-webkit-overflow-scrolling:touch;
+    flex:0 0 auto;min-height:92px;align-items:stretch}
+  /* OpenWeatherMap ships its raster quite pale; a touch of saturation and
+     contrast makes the bands read like Windy without inventing temperatures.
+     Scoped to this pane so borders and city labels stay neutral. */
+  .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
+  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
+  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
+  .wx-tint{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
+  .wx-tint button{font:700 9.5px ui-monospace,monospace;padding:3px 6px;border-radius:6px;cursor:pointer;
+    background:rgba(12,22,32,.92);border:1px solid rgba(53,224,255,.22);color:#8fb3c6}
+  .wx-tint button.on{background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.65);color:#eaf7ff}
+  .wx-hour{flex:0 0 auto;width:56px;min-height:82px;padding:6px 4px;border-radius:10px;text-align:center;
+    background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16);
+    display:flex;flex-direction:column;justify-content:center;gap:1px}
   .wx-hour.now{border-color:rgba(53,224,255,.6);box-shadow:0 0 9px rgba(53,224,255,.28)}
   .wx-hour .h-t{font:700 10px ui-monospace,monospace;color:#8fb3c6}
   .wx-hour .h-i{font-size:17px;line-height:1.25}
@@ -842,6 +856,22 @@
   .wxm-foot{margin-top:6px;font:600 9.5px ui-monospace,monospace;color:#5f7f93;text-align:center}
   .wxm-num{color:#08121a;font:800 10px ui-monospace,monospace;text-shadow:0 0 3px rgba(255,255,255,.85);
     text-align:center;pointer-events:none}
+
+  .wxm-note{margin-top:5px;font:700 10px ui-monospace,monospace;color:#ffca6b;text-align:center;min-height:12px}
+  .wxm-owm{display:flex;gap:6px;margin-top:6px}
+  .wxm-owm input{flex:1 1 auto;min-width:0;background:#0d1a24;border:1px solid #21415a;border-radius:7px;
+    color:#cfe6f5;font:600 10.5px ui-monospace,monospace;padding:5px 8px}
+  .wxm-owm button{flex:0 0 auto;border:1px solid #2b5f7f;background:#12293a;color:#bfe4ff;
+    font:800 10.5px system-ui,sans-serif;border-radius:8px;padding:5px 9px;cursor:pointer}
+  /* small "check for updates" control next to the version pill */
+  .upd-chk{margin-left:8px;border:1px solid rgba(120,200,255,.45);background:rgba(20,40,60,.75);
+    color:#bfe4ff;font:700 10.5px system-ui,sans-serif;border-radius:9px;padding:5px 9px;cursor:pointer;
+    vertical-align:middle;white-space:nowrap}
+  .upd-chk:hover{background:rgba(30,70,105,.85)}
+  .upd-chk.busy{opacity:.65}
+  .upd-chk.ok{border-color:rgba(92,255,176,.6);color:#c9ffe4}
+  .upd-chk.bad{border-color:rgba(255,140,140,.55);color:#ffd3d3}
+  .wxm-btn.on{background:rgba(92,255,176,.25);color:#eafff5;transform:scale(.94)}
 
   /* on-map values: white with a black halo so they read over any colour -
      this is what makes cold/hot areas obvious at a glance (Windy does the same) */
@@ -885,6 +915,22 @@
     color:#b79bf8;border:1px solid rgba(139,92,246,.4)}
   .atc-row.playing{border-color:rgba(0,255,136,.55);background:rgba(0,255,136,.08)}
   .atc-row.playing .ic{color:#00ff88}
+  .apt-wx{margin-top:5px;font:600 11px/1.35 ui-monospace,monospace;color:#7fd3a8;
+    letter-spacing:.01em;word-break:break-word}
+  .sdr-air{margin:8px 0;border:1px solid rgba(53,224,255,.18);border-radius:12px;
+    background:rgba(9,15,22,.92);padding:8px 10px;font:600 11px/1.35 ui-monospace,monospace}
+  .sdr-air.hide{display:none!important}
+  .sdr-air .sa-head{display:flex;gap:8px;align-items:baseline;color:#7fd3ff;margin-bottom:5px}
+  .sdr-air .sa-head span{color:#6a8aa0;font-weight:600}
+  .sdr-air .airow{padding:2px 0;color:#cfe6f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sdr-air .airow b{color:#9bffcf;font-weight:800}
+  .sdr-air .airow i{color:#6a8aa0;font-style:normal;padding:0 4px}
+  .sdr-air .airow.dim{color:#5a7a90}
+  .sdr-air .sa-list{max-height:132px;overflow-y:auto;border-bottom:1px solid rgba(53,224,255,.12);
+    padding-bottom:4px;margin-bottom:4px}
+  .sdr-air .sa-log{max-height:130px;overflow-y:auto;color:#bcd7e8}
+  .fq-row .fq-find{flex:0 0 auto;font-size:12px;opacity:.55;padding:0 2px;cursor:pointer}
+  .fq-row .fq-find:active{opacity:1}
 
   /* ---- airport frequency detail ---- */
   .apt-detail{flex:1;overflow-y:auto;padding:0 12px 22px}
@@ -956,7 +1002,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1464</span>
+        <span id="ldBuild" class="ld-ver">v2.1484</span>
       </div>
     </div>
 
@@ -1046,6 +1092,7 @@
     <button id="chipRadio" class="chip on">📻 Radio <i id="cRadio">0</i></button>
     <button id="chipSdr"   class="chip on">📡 HF SDR <i id="cSdr">0</i></button>
     <button id="chipSat"   class="chip on">🛰️ Satellites <i id="cSat">0</i></button>
+    <button id="chipAir"   class="chip">✈️ Aircraft <i id="cAir">0</i></button>
     <button id="btnRandom" class="chip act">🎲 Surprise me</button>
   </div>
   <div class="searchwrap">
@@ -1549,6 +1596,14 @@
     <div id="sdrSstv" class="sdr-sstv" style="display:none;margin:6px 0;padding:0"></div>
   </div>
 
+  <!-- Aeronautical decoding: OpenWebRX+ does the work (dump1090 / acarsdec) and
+       sends position updates + ACARS text as secondary_demod messages. -->
+  <div id="sdrAir" class="sdr-air hide">
+    <div class="sa-head"><b>✈️ Aircraft / ACARS</b> <span id="sdrAirHead"></span></div>
+    <div id="sdrAirList" class="sa-list"></div>
+    <div id="sdrAirLog" class="sa-log"></div>
+  </div>
+
   <div class="sdr-scale">
     <span id="sdrScaleL">—</span>
     <span style="display:flex;align-items:center;gap:7px">
@@ -1829,6 +1884,8 @@
       <div id="wxTempMap" class="wxm-map"></div>
       <div id="wxTempLegend" class="wxm-legend"></div>
       <div class="wxm-foot">Temperatures · Open-Meteo · colour field · numbers = °</div>
+      <div id="wxTempNote" class="wxm-note"></div>
+      <div class="wxm-owm"><input id="owmKey" type="text" placeholder="OpenWeatherMap key (optional, sharper tiles)" /><button id="owmSave" type="button">Use tiles</button></div>
     </div>
   </div>
   <div id="wxCloudsTab" class="hide wx-map-tab" style="display:none">
@@ -1873,6 +1930,7 @@
       <div>
         <h2 id="aptName">—</h2>
         <div id="aptMeta" class="meta"></div>
+        <div id="aptWx" class="apt-wx"></div>
       </div>
     </div>
     <div class="apt-actions">
@@ -1881,8 +1939,9 @@
       <button id="aptLiveatc" class="mini" title="that airport's feed list">
         ▶ LiveATC feeds</button>
     </div>
-    <p class="apt-note">Tune these on your own radio — airband (118–137&nbsp;MHz).
-      Tap any frequency to find SDR receivers near this airport that can hear it.
+    <p class="apt-note">Airband is 118–137&nbsp;MHz AM and <b>your own receiver already covers it</b>.
+      Tap any frequency to listen to it right here on your receiver; the 📡 beside
+      it finds public receivers instead, for when you are away from your antenna.
       Both online buttons open <b>inside the app</b>. SkyListening has no way to
       link straight to one frequency — its own frequency buttons lead to its
       browse page — so use <b>LiveATC feeds</b> to land on this airport's feeds.</p>
@@ -1943,9 +2002,9 @@
 <div id="load"><div class="spinner"></div><span id="loadTxt">Loading stations…</span></div>
 <div id="hint" class="hint">drag to spin · pinch to zoom · tap a dot to listen</div>
 
-<script src="leaflet.js?v=2.1464"></script>
-<script src="three.min.js?v=2.1464"></script>
-<script src="satellite.min.js?v=2.1464"></script>
+<script src="leaflet.js?v=2.1478"></script>
+<script src="three.min.js?v=2.1478"></script>
+<script src="satellite.min.js?v=2.1478"></script>
 <script>
 /* =====================================================================
    Desktop bridge.
@@ -1979,7 +2038,14 @@
      companion python server (fallback-python, port 8771) has the current
      implementation, so read news + markets from it first and keep the exe's
      endpoints only as a fallback. */
-  var FRESH_API = 'http://127.0.0.1:8771';
+  /* The companion data servers do not always agree on a port: the packaged .exe
+     answers on 8770 (older code), the desktop sidecar on 8771, and its LAN data
+     server on 8772 (the one that carries the current weather code, including the
+     fallback host used when Open-Meteo's main API is rate limited). Trying all of
+     them means "no forecast for this location" cannot happen just because the
+     wrong one is missing. */
+  var FRESH_APIS = ['http://127.0.0.1:8771', 'http://127.0.0.1:8772'];
+  var FRESH_API = FRESH_APIS[0];
   function fresh(path, cb, fallback) {
     /* A real payload from the companion server ALWAYS wins, even if it arrives
        after the fallback fired. The old version latched the fallback permanently,
@@ -1988,16 +2054,20 @@
     var gave = false;
     function fb() { if (!gave) { gave = true; call(path, cb, fallback); } }
     var to = setTimeout(fb, 20000);
-    fetch(FRESH_API + path, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    }).then(function (t) {
-      clearTimeout(to);
-      if (t && t.length > 4) cb(t); else fb();
-    }).catch(function () {
-      clearTimeout(to);
-      fb();                            /* sidecar not running - use the app's own */
-    });
+    var i = 0;
+    function attempt() {
+      if (i >= FRESH_APIS.length) { clearTimeout(to); fb(); return; }
+      fetch(FRESH_APIS[i++] + path, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        /* a companion server that answers with an error object is no better than
+           a missing one - move on to the next candidate */
+        if (t && t.length > 4 && t.indexOf('"error"') !== 0) { clearTimeout(to); cb(t); }
+        else attempt();
+      }).catch(attempt);
+    }
+    attempt();
   }
 
   /* MERGE, never replace: on Android window.Bridge is the native interface
@@ -2650,6 +2720,8 @@ function gpsStart(){
   if (!navigator.geolocation || gpsWatch !== null) return;
   try {
     gpsWatch = navigator.geolocation.watchPosition(function (p) {
+      try { if (p && p.coords) localStorage.setItem('wr_lastpos',
+        JSON.stringify({ lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() })); } catch (e) {}
       gpsPos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
       gpsDraw();
       var b = $('mapLocateBtn');
@@ -2889,16 +2961,35 @@ function airRadius(){
   return 250;
 }
 
+/* Android injects its native object as window.Bridge; the PC build has none.
+   This used to be declared inside the Bridge wrapper's block, so every OTHER
+   function that mentioned it threw a ReferenceError - which silently killed the
+   whole aircraft layer on the PC (0 planes, forever, no error shown). One global
+   binding, resolved lazily, fixes all of them at once. */
+var _nativeBridge = (typeof window !== 'undefined' && window.Bridge) ? window.Bridge : null;
+
 function fetchAircraft(){
   const c = (mapReady && map) ? map.getCenter() : { lat: 34.35, lng: -80.08 };
   const la = (+c.lat).toFixed(3), lo = (+c.lng).toFixed(3), r = airRadius();
+  const q = '/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r;
+  /* Android: native bridge (fetches adsb directly, no CORS involved). */
   if (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'){
-    try { _nativeBridge.fetchAir(la, lo, r); }
+    try { _nativeBridge.fetchAir(la, lo, r); return; }
     catch (e) { toast('Aircraft bridge error: ' + (e && e.message ? e.message : e)); }
-  } else if (typeof call === 'function'){
-    call('/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r,
-         function (t){ window.onAir(t, 'pc'); }, '{"ac":[],"err":"pc"}');
   }
+  /* call() is private to the Bridge wrapper below, so a top-level function could
+     never reach it - the PC silently fetched NOTHING for this layer, which is why
+     switching it on showed no planes at all. Fetch the page's own endpoint: the
+     packaged .exe serves /api/aircraft itself (verified: 533 aircraft live). */
+  fetch(q, { cache: 'no-store' })
+    .then(function (r2) { if (!r2.ok) throw new Error('HTTP ' + r2.status); return r2.text(); })
+    .then(function (t) { if (typeof window.onAir === 'function') window.onAir(t, 'pc'); })
+    .catch(function () {
+      fetch('http://127.0.0.1:8771' + q, { cache: 'no-store' })
+        .then(function (r3) { return r3.text(); })
+        .then(function (t) { if (typeof window.onAir === 'function') window.onAir(t, 'pc2'); })
+        .catch(function () { if (typeof window.onAir === 'function') window.onAir(null, 'pc'); });
+    });
 }
 
 /* ---- refetch aircraft when the user pans to a new area ---- */
@@ -3874,11 +3965,11 @@ const TEMP_STOPS = [
    yellow -> orange -> red, and fully saturated. Used by the map field and its
    legend so the colours on the map are the colours in the bar. */
 const WINDY_STOPS = [
-  [-40, [ 74,   0, 130]], [-30, [106,  27, 154]], [-20, [ 57,  73, 171]],
-  [-10, [ 30, 136, 229]], [ -5, [ 26, 163, 211]], [  0, [ 63, 127, 208]],
-  [  5, [ 33, 150, 120]], [ 10, [ 90, 168,  50]], [ 15, [168, 195,  58]],
-  [ 20, [232, 199,  42]], [ 25, [240, 160,  32]], [ 30, [232, 112,  28]],
-  [ 35, [220,  59,  30]], [ 40, [184,  26,  26]], [ 45, [130,   8,  20]]
+  [-40, [ 62,   0, 142]], [-30, [ 98,  10, 182]], [-20, [ 38,  62, 205]],
+  [-10, [  4, 145, 244]], [ -5, [  0, 182, 242]], [  0, [ 42, 158, 214]],
+  [  5, [ 12, 190, 168]], [ 10, [ 26, 205,  55]], [ 15, [132, 208,  24]],
+  [ 20, [248, 216,  16]], [ 25, [252, 168,   0]], [ 30, [246, 118,   8]],
+  [ 35, [232,  40,   8]], [ 40, [192,  12,  12]], [ 45, [118,   0,  14]]
 ];
 function rampArr(stops, c) {
   if (c === null || c === undefined || !isFinite(c)) return [139, 163, 192];
@@ -4122,8 +4213,44 @@ document.addEventListener('click', function (e) {
    city you picked is left alone. Before this, EVERY load asked for GPS and
    overwrote the choice with "My Location", which is why tapping a favourite city
    never changed anything. */
+/* Per-city forecast cache. Switching cities used to blank the page and wait for
+   a round trip every time; now a city you have already looked at paints
+   immediately from the device and refreshes quietly behind the scenes. */
+function wxCacheKey(){
+  return 'wxc:' + (+wxPlace.lat).toFixed(1) + ',' + (+wxPlace.lon).toFixed(1);
+}
+function wxCacheGet(){
+  try {
+    var v = localStorage.getItem(wxCacheKey());
+    if (!v) return null;
+    var o = JSON.parse(v);
+    if (!o || !o.json || Date.now() - o.at > 3 * 3600 * 1000) return null;
+    return o.json;
+  } catch (e) { return null; }
+}
+function wxCacheSet(json){
+  try {
+    localStorage.setItem(wxCacheKey(), JSON.stringify({ at: Date.now(), json: json }));
+    /* keep the store small: newest 14 cities only */
+    var keys = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('wxc:') === 0) keys.push(k);
+    }
+    if (keys.length > 14) {
+      keys.sort(function (a, b) {
+        try { return JSON.parse(localStorage.getItem(a)).at - JSON.parse(localStorage.getItem(b)).at; }
+        catch (e) { return 0; }
+      });
+      while (keys.length > 14) localStorage.removeItem(keys.shift());
+    }
+  } catch (e) {}
+}
+
 function wxFetch(){
   if (typeof Bridge !== 'undefined' && Bridge.fetchWeather) {
+    var hit = wxCacheGet();
+    if (hit) { try { window.onWeather(hit); } catch (e) {} }   /* instant */
     Bridge.fetchWeather(wxPlace.lat, wxPlace.lon);
     wxLoaded = true;
     return true;
@@ -4148,6 +4275,7 @@ function loadWeather(opts){
 window.onWeather = function(json){
   try {
     wxLast = JSON.parse(json);
+    try { wxCacheSet(json); } catch (e) {}
     /* sunrise/sunset must read in the TARGET city's clock, not this machine's */
     try { if (wxLast && wxLast.timezone) window.wxTz = wxLast.timezone; } catch (e) {}
     renderWeather(wxLast);
@@ -5376,9 +5504,13 @@ function refreshActive(){
 /* Everything starts OFF so the map opens clean - the chips are how you add a
    layer. Borders stay on: without them it is just a blue sphere. */
 let showRadio = (localStorage.getItem('wr_showRadio') === 'true'), showSdr = (localStorage.getItem('wr_showSdr') === 'true'), showMap = (localStorage.getItem('wr_showMap') !== 'false'), showSat = (localStorage.getItem('wr_showSat') === 'true');
-let showTemp = false, showAir = false;
+let showTemp = false;
+/* Aircraft (ADS-B) layer. There was NO control for this at all - showAir stayed
+   false forever, so the whole plane layer was unreachable code and the map could
+   never show a single aircraft. */
+let showAir = (localStorage.getItem('wr_showAir') === 'true');
 function applyChips(){
-  try { localStorage.setItem('wr_showRadio', showRadio); localStorage.setItem('wr_showSdr', showSdr); localStorage.setItem('wr_showMap', showMap); localStorage.setItem('wr_showSat', showSat); } catch (e) {}
+  try { localStorage.setItem('wr_showRadio', showRadio); localStorage.setItem('wr_showSdr', showSdr); localStorage.setItem('wr_showMap', showMap); localStorage.setItem('wr_showSat', showSat); localStorage.setItem('wr_showAir', showAir); } catch (e) {}
   if ($('cAir')) $('cAir').textContent = airItems.length;
   if (layerByKey.sdr)     layerByKey.sdr.visible     = showSdr;
   if (layerByKey.radio)   layerByKey.radio.visible   = showRadio;
@@ -5397,6 +5529,7 @@ function applyChips(){
   setChip($('chipRadio'), showRadio);
   setChip($('chipSdr'),   showSdr);
   setChip($('chipSat'),   showSat);
+  if ($('chipAir')) setChip($('chipAir'), showAir);
   if ($('chipTemp')) setChip($('chipTemp'), showTemp);
   if ($('chipMap')) setChip($('chipMap'), showMap);
   refreshActive();
@@ -5481,12 +5614,33 @@ window.onFreq = function(json){
 
 function atcShown(){
   const q = atcFilter.trim().toLowerCase();
-  return atcItems.filter(a => {
+  const rows = atcItems.filter(a => {
     if (atcType !== 'all' && !a.f.some(f => f.t === atcType)) return false;
     if (!q) return true;
     return (a.n + ' ' + a.ci + ' ' + a.co + ' ' + a.i + ' ' + a.g)
       .toLowerCase().indexOf(q) >= 0;
   });
+  /* Airband is local by nature: with no filter typed, put the airports you can
+     actually hear at the top instead of an alphabetical wall of 5,000. */
+  let here = null;
+  /* gpsPos is a plain {lat,lon} object set by the app's own watcher - NOT a
+     browser GeolocationPosition, so it has no .coords. Handle both. */
+  if (gpsPos && typeof gpsPos.lat === 'number') here = { la: gpsPos.lat, lo: gpsPos.lon };
+  else if (gpsPos && gpsPos.coords) here = { la: gpsPos.coords.latitude, lo: gpsPos.coords.longitude };
+  else {
+    try {
+      const lp = JSON.parse(localStorage.getItem('wr_lastpos') || 'null');
+      if (lp && typeof lp.lat === 'number') here = { la: lp.lat, lo: lp.lon };
+    } catch (e) {}
+  }
+  if (!q && here) {
+    const la = here.la, lo = here.lo;
+    rows.forEach(a => { a._km = kmBetween(la, lo, a.lat, a.lon); });
+    rows.sort((x, y) => x._km - y._km);
+  } else {
+    rows.forEach(a => { delete a._km; });
+  }
+  return rows;
 }
 
 function renderAtcTypes(){
@@ -5524,6 +5678,7 @@ function renderAtc(){
       '<span class="tx"><span class="nm">' + esc(a.n) + '</span>' +
       '<span class="sub">' + esc([a.ci, a.co].filter(Boolean).join(', ')) + '</span></span>' +
       '<span class="tag2">' + esc(a.f[0].m.toFixed(3)) + '</span>' +
+      (a._km !== undefined ? '<span class="tag2">' + (a._km < 10 ? a._km.toFixed(1) : Math.round(a._km)) + ' km</span>' : '') +
       '<span class="tag2">' + a.f.length + '</span>' +
     '</div>').join('');
   if (rows.length > 400)
@@ -5551,22 +5706,36 @@ function openAirport(i){
   const byType = {};
   a.f.forEach(f => { (byType[f.t] = byType[f.t] || []).push(f); });
 
+  const primary = a.f[0];
   $('aptFreqs').innerHTML =
+    (primary ? '<button class="mini wide" id="aptListen" style="margin-bottom:8px">' +
+        '▶ Listen on my receiver \u00b7 ' + primary.m.toFixed(3) + ' MHz AM</button>' : '') +
     order.filter(t => byType[t]).map(t =>
       '<div class="fq-grp"><div class="fq-t">' + esc(t) +
         ' <i>' + byType[t].length + '</i></div><div class="fq-rows">' +
         byType[t].map(f =>
           '<div class="fq-row" data-m="' + f.m + '" data-t="' + esc(t) + '" ' +
-            'title="find receivers that can hear this">' +
+            'title="listen on your own receiver">' +
             '<span class="fq-m">' + f.m.toFixed(3) + '</span>' +
             '<span class="fq-d">' + esc(f.d || '') + '</span>' +
-            '<span class="fq-go">📡</span></div>').join('') +
+            '<span class="fq-go">▶</span>' +
+            '<span class="fq-find" data-m="' + f.m + '" data-t="' + esc(t) + '" ' +
+              'title="find public receivers that cover this">📡</span></div>').join('') +
       '</div></div>'
     ).join('');
 
-  /* every frequency row finds receivers that can actually hear it */
+  loadMetar(icaoKey);
+  if ($('aptListen') && primary)
+    $('aptListen').onclick = () => listenOwnSdr(primary.m, primary.t);
+
+  /* tapping a frequency LISTENS ON YOUR OWN RECEIVER; the little 📡 next to it
+     still searches public receivers for when you are away from your antenna. */
   $('aptFreqs').querySelectorAll('.fq-row').forEach(r => r.onclick = () =>
-    showSdrsForFreq(parseFloat(r.dataset.m), r.dataset.t));
+    listenOwnSdr(parseFloat(r.dataset.m), r.dataset.t));
+  $('aptFreqs').querySelectorAll('.fq-find').forEach(b => b.onclick = (ev) => {
+    ev.stopPropagation();
+    showSdrsForFreq(parseFloat(b.dataset.m), b.dataset.t);
+  });
 
   hideSdrNear();
 
@@ -5630,6 +5799,74 @@ function reachNote(km){
   if (km <= 250) return { t: 'aircraft at altitude; tower may be faint', cls: 'far' };
   if (km <= 600) return { t: 'high-altitude aircraft only', cls: 'far' };
   return { t: 'very far — likely nothing audible', cls: 'toofar' };
+}
+
+/* Live weather for the airport you are listening to.
+   api.weather.gov sends Access-Control-Allow-Origin: *, so this works with a plain
+   fetch in the page - no native bridge, no proxy, on PC and Android alike. */
+function loadMetar(icao){
+  var box = $('aptWx');
+  if (!box) return;
+  if (!icao){ box.textContent = ''; return; }
+  box.textContent = 'weather\u2026';
+  var url = 'https://api.weather.gov/stations/' + encodeURIComponent(icao) + '/observations/latest';
+  fetch(url, { headers: { 'Accept': 'application/geo+json' }, cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (j) {
+      var q = (j && j.properties) || {}, bits = [];
+      var wind = q.windDirection && q.windDirection.value;
+      var spd  = q.windSpeed && q.windSpeed.value;          /* km/h */
+      if (spd !== null && spd !== undefined) {
+        var kt = Math.round(spd / 1.852);
+        bits.push('wind ' + (wind === null || wind === undefined ? '?' : Math.round(wind)) +
+                  '\u00b0 ' + kt + ' kt' +
+                  (q.windGust && q.windGust.value ? ' g' + Math.round(q.windGust.value / 1.852) : ''));
+      }
+      var vis = q.visibility && q.visibility.value;         /* metres */
+      if (vis) bits.push('vis ' + (vis / 1609.34).toFixed(vis > 8000 ? 0 : 1).replace(/\.0$/, '') + ' SM');
+      var t = q.temperature && q.temperature.value, dp = q.dewpoint && q.dewpoint.value;
+      if (t !== null && t !== undefined)
+        bits.push(Math.round(t) + '\u00b0C' + (dp !== null && dp !== undefined ? ' / dew ' + Math.round(dp) + '\u00b0C' : ''));
+      var pr = q.barometricPressure && q.barometricPressure.value;   /* pascals */
+      if (pr) bits.push('QNH ' + Math.round(pr / 100));
+      if (q.textDescription) bits.push(q.textDescription);
+      box.textContent = bits.join('  \u00b7  ') || 'no observation';
+    })
+    .catch(function () { box.textContent = 'Weather unavailable for ' + icao; });
+}
+
+/* Put the app's OWN receiver on an airband frequency.
+   This is the whole point of the airband rework: tapping Tower 125.1 should make
+   the audio come out of your own SDR (the RSP1A hears 118-137 MHz AM), not send
+   you off to a website per airport. */
+function listenOwnSdr(mhz, kind){
+  const hz = Math.round(mhz * 1000000);
+  /* the view switcher is setView(); calling a non-existent name here used to
+     throw and the tap did nothing at all */
+  if (typeof setView === 'function') setView('sdr');
+  else if (typeof navigateToView === 'function') navigateToView('sdr');
+  let tries = 0;
+  (function go(){
+    const api = window.sdrPage;
+    if (api && api.tune){
+      api.tune(hz, 'am');
+      var live = api.isLive ? api.isLive() : true;
+      if (live) toast('Airband ' + mhz.toFixed(3) + ' MHz · AM');
+      else toast('Airband ' + mhz.toFixed(3) + ' MHz set · tap your receiver to connect');
+      return;
+    }
+    if (++tries > 40){ toast('Open SDR and pick your receiver first'); return; }
+    setTimeout(go, 100);
+  })();
+}
+
+/* distance in km between two points (haversine) */
+function kmBetween(la1, lo1, la2, lo2){
+  const R = 6371, rad = Math.PI / 180;
+  const dLa = (la2 - la1) * rad, dLo = (lo2 - lo1) * rad;
+  const a = Math.sin(dLa/2)*Math.sin(dLa/2) +
+            Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
 function showSdrsForFreq(mhz, kind){
@@ -6845,6 +7082,17 @@ $('bandFm').onclick    = () => setBand('fm');
 if ($('chipTemp')) $('chipTemp').onclick = () => { showTemp = !showTemp; toggleTemp(showTemp); };
 $('chipSdr').onclick   = () => { showSdr   = !showSdr;   applyChips(); };
 $('chipSat').onclick   = () => { showSat   = !showSat;   applyChips(); };
+if ($('chipAir')) $('chipAir').onclick = () => {
+  showAir = !showAir;
+  applyChips();
+  if (showAir){
+    toast('Aircraft layer on \u00b7 ADS-B near the map centre');
+    try { fetchAircraft(); } catch (e) {}
+  } else {
+    try { airItems = []; if (mapGroups.air) { mapGroups.air.clearLayers(); mapGroups.air.remove(); } } catch (e) {}
+    if ($('cAir')) $('cAir').textContent = '0';
+  }
+};
 if ($('chipMap')) $('chipMap').onclick = () => { showMap = !showMap; applyChips(); };
 /* tap anywhere else dismisses the layer picker */
 document.addEventListener('pointerdown', (e) => {
@@ -7502,14 +7750,14 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
-<script src="skypath.js?v=2.1464"></script>
-<script src="wxplus.js?v=2.1464"></script>
-<script src="wxmap.js?v=2.1464"></script>
-<script src="update.js?v=2.1464"></script>
-<script src="sdr_page.js?v=2.1464"></script>
-<script src="sw_page.js?v=2.1464"></script>
-<script src="vu_page.js?v=2.1464"></script>
-<script src="rnnoise.js?v=2.1464"></script>
+<script src="skypath.js?v=2.1478"></script>
+<script src="wxplus.js?v=2.1478"></script>
+<script src="wxmap.js?v=2.1484"></script>
+<script src="update.js?v=2.1478"></script>
+<script src="sdr_page.js?v=2.1478"></script>
+<script src="sw_page.js?v=2.1478"></script>
+<script src="vu_page.js?v=2.1478"></script>
+<script src="rnnoise.js?v=2.1478"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
    Inline and display-neutral: it touches nothing the SDR page does. */
@@ -7738,7 +7986,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   <video id="tvVideo" controls playsinline webkit-playsinline></video>
 </div>
 
-<script src="hls.min.js?v=2.1464"></script>
+<script src="hls.min.js?v=2.1478"></script>
 <script>
 /* ================= TV / IPTV =================================================
    Self-contained. Sources: an Xtream player_api/get.php URL (with username &
@@ -7781,10 +8029,18 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
       // direct browser fetch (works when the provider sends CORS headers)
       fetch(url).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
         .then(resolve).catch(function(){
-          // same-origin proxy (PC python server; the bare exe has none)
-          fetch('/api/proxy?u=' + encodeURIComponent(url)).then(function(r){
-            return r.ok ? r.text() : Promise.reject(new Error('proxy '+r.status));
-          }).then(resolve).catch(function(){ reject(new Error('no CORS / no proxy')); });
+          // same-origin proxy first (python server), then the companion data
+          // server on 8771 - the packaged .exe serves the page on 8770 and has
+          // no /api/proxy route, so the absolute fallback is what makes this
+          // work on the PC build.
+          var q = '/api/proxy?u=' + encodeURIComponent(url);
+          fetch(q).then(function(r){ return r.ok ? r.text() : Promise.reject(new Error('p'+r.status)); })
+            .catch(function(){
+              return fetch('http://127.0.0.1:8771' + q).then(function(r){
+                return r.ok ? r.text() : Promise.reject(new Error('p2 '+r.status));
+              });
+            })
+            .then(resolve).catch(function(){ reject(new Error('no CORS / no proxy')); });
         });
     });
   }
