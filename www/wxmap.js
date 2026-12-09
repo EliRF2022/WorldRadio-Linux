@@ -76,6 +76,10 @@
          unless they get a dark halo (Windy's labels are white on black casing) */
       m.getPane('wxLabels').style.filter =
         'drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,.95))';
+      /* the grey canvas has no place names. This reference layer carries the
+         country and city labels, and it lives in its own pane above the colour
+         field and the borders - that is the entire reason for the pane */
+      L.tileLayer(LABEL_TILES, { maxZoom: 12, attribution: ' &copy; Esri', pane: 'wxLabels' }).addTo(m);
       loadBorders(m);
       /* readout under the cursor: the temperature at the pointer, on the whole
          world as well as zoomed in. One point per move, cached, debounced. */
@@ -385,7 +389,9 @@
                 when it arrives (at most one new area every 90 s, kept an hour).
      Both are painted into a tiny canvas, then scaled up with bilinear smoothing
      so the result is a smooth field instead of squares. */
-  var TEMP_TTL = 60 * 60000, WORLD_TTL = 8 * 3600000;   /* world: 8 h (daily cap) */
+  var TEMP_TTL = 60 * 60000;
+  var WORLD_TTL = 30 * 60000;      /* world field: refreshed every 30 min */
+  var WORLD_MANUAL_GAP = 120000;   /* manual refresh: at most one every 2 min */
   /* world base grid: 16 columns per 90-degree chunk, 32 rows, 4 chunks */
   var WORLD_NX = 16, WORLD_NY = 32, WORLD_CHUNKS = 4;
   /* the world is ONE grid: the four chunks side by side make 64x32, so a
@@ -488,6 +494,11 @@
     /* samples sit at cell centres, so the image spans exactly this box - padding
        it made neighbouring world copies overlap and show a double-drawn seam */
     return boxGrid(south, north, west, east, nx, ny);
+  }
+
+  function worldAge() {
+    var at = (tempCache.world && tempCache.world.at) || 0;
+    return Math.max(0, Math.round((Date.now() - at) / 60000));
   }
 
   function tempWorldView() {
@@ -668,7 +679,9 @@
     return true;
   }
 
-  function loadTempBase() {
+  function loadTempBase(force) {
+    if (force && tempCache.world && Date.now() - tempCache.world.at < WORLD_MANUAL_GAP) return;
+    if (force) tempCache.world = null;
     var g = boxGrid(-85, 85, -180, 180, WORLD_WX, WORLD_WY);
     var hit = tempCache.world;
     var worldLen = WORLD_WX * WORLD_WY;
@@ -711,8 +724,10 @@
       tempCache.world = { at: Date.now(), v: out, done: done.slice() };
       tempSave();
       tempBaseInfo = paintTemp(out, g, 'temp');
-      if (tempWorldView() && tempBaseInfo) {
-        tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
+      if (tempBaseInfo) {
+        tempLabel('Whole world · ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) +
+                  ' · ' + (worldAge() < 1 ? 'just updated' : 'updated ' + worldAge() + ' min ago') +
+                  ' · ' + clock());
       }
       if (!done.every(function (d) { return d; })) {
         window.clearTimeout(baseTimer);
@@ -745,77 +760,26 @@
   function loadTempRaster(force) {
     var m = maps.temp;
     if (!m) return;
-    /* always our own field: the OWM tile layer has its own muted palette and
-       was hiding this one (and the colours set here) when a key was saved */
-    loadTempBase();                                     /* cheap: cached for 3 h */
-    if (tempWorldView()) {
-      /* the base field is the answer at this zoom; a 16x10 refined grid on top
-         is blocky and hides how much of the world is actually loaded */
-      if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} layers.tempRef = null; }
-      tempRefBox = null;
-      if (layers.tempNums) { try { m.removeLayer(layers.tempNums); } catch (e) {} layers.tempNums = null; }
-      syncTempLayers();
-      if (tempBaseInfo) tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
-      else tempLabel('Loading world\u2026');
-      return;
+    /* The world grid is the field at every zoom. It is cached on this device
+       (and across restarts) and refreshed on a timer, so panning and zooming
+       never wait on the API and never show the previous area's colours. The
+       old per-view refinement is gone on purpose - it was what produced the
+       "busy" note and the colours jumping to another area while a request was
+       in flight. */
+    loadTempBase(!!force);
+    if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} }
+    tempRefBox = null;
+    if (layers.tempNums) { try { m.removeLayer(layers.tempNums); } catch (e) {} layers.tempNums = null; }
+    syncTempLayers();
+    if (tempBaseInfo) {
+      var at = (tempCache.world && tempCache.world.at) || 0;
+      var age = Math.max(0, Math.round((Date.now() - at) / 60000));
+      tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' + fmtT(tempBaseInfo.hi) +
+                ' \u00b7 ' + (age < 1 ? 'just updated' : 'updated ' + age + ' min ago') +
+                ' \u00b7 ' + clock());
+    } else {
+      tempLabel('Loading world\u2026');
     }
-    if (tempBusy) return;
-    var g = tempGrid(m), key = tempKey(g), hit = tempCache[key], now = Date.now();
-
-    /* zoomed out past the area the refined field covers? take it off, otherwise a
-       stale patch sits on top of the world background */
-    if (tempRefBox && ((g.east - g.west) > (tempRefBox.east - tempRefBox.west) * 2.5 ||
-                       (g.north - g.south) > (tempRefBox.north - tempRefBox.south) * 2.5)) {
-      if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} layers.tempRef = null; }
-      tempRefBox = null;
-      syncTempLayers();
-      if (tempBaseInfo) tempLabel('Whole world \u00b7 ' + fmtT(tempBaseInfo.lo) + ' to ' +
-                                  fmtT(tempBaseInfo.hi) + ' \u00b7 ' + clock());
-    }
-
-    if (hit && !force && now - hit.at < TEMP_TTL) {
-      var r0 = paintTemp(hit.v, g, 'tempRef');
-      if (r0) tempLabel('This area \u00b7 ' + fmtT(r0.lo) + ' to ' + fmtT(r0.hi) + ' \u00b7 ' + clock());
-      return;
-    }
-    /* spacing first, budget second - a deferred attempt must not burn a token */
-    var wait = TEMP_MIN_GAP - (now - tempLastAt);
-    if (wait > 0) {
-      window.clearTimeout(tempTimer);
-      tempTimer = window.setTimeout(function () { loadTempRaster(true); }, Math.max(1000, wait + 250));
-      return;                                            /* coarse field still shown */
-    }
-    if (!tempBudgetTake()) {
-      tempLabel('Hourly samples used \u2014 world field until the hour resets');
-      window.clearTimeout(tempTimer);
-      tempTimer = window.setTimeout(function () { loadTempRaster(true); }, TEMP_COOLDOWN);
-      return;
-    }
-
-    tempBusy = true; tempLastAt = now;
-    fetchTemps(g, function (vals) {
-      tempBusy = false;
-      tempCache[key] = { at: Date.now(), v: vals };
-      tempSave();
-      var r = paintTemp(vals, g, 'tempRef');
-      if (r) {
-        tempRefBox = g;
-        syncTempLayers();                 /* now that the box is known, pick one */
-        /* on-map numbers off - owner wants the map's own place labels showing */
-        var whole = (g.east - g.west) > 340;
-        tempLabel((whole ? 'Whole world' : 'This area') + ' \u00b7 ' +
-                  fmtT(r.lo) + ' to ' + fmtT(r.hi) + ' \u00b7 ' + clock());
-        legendTemp(r.lo, r.hi);
-      }
-    }, function (why) {
-      tempBusy = false;
-      var hourly = /hour/i.test(why);
-      tempLabel(hourly ? 'Open-Meteo hourly limit \u2014 finer detail later'
-                       : (/limit/i.test(why) ? 'Open-Meteo busy \u2014 finer detail in a minute' : 'Data unavailable'));
-      window.clearTimeout(tempTimer);
-      tempTimer = window.setTimeout(function () { loadTempRaster(true); },
-                                    hourly ? TEMP_COOLDOWN : 61000);
-    });
   }
 
   /* a scatter of readable values, like the numbers Windy prints over the map -
@@ -901,8 +865,7 @@
           tempWatch = null;
           var lab = $('wxTempNow');
           if (lab && /loading/i.test(lab.textContent || '')) {
-            if (tempWorldView()) tempLabel('Loading world\u2026');
-            else tempLabel('Data unavailable \u2014 check connection');
+            tempLabel('Loading world…');
             window.setTimeout(function () { loadTempRaster(true); }, 30000);
           }
         }, 15000);
