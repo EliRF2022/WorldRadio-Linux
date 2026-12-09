@@ -1002,7 +1002,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1488</span>
+        <span id="ldBuild" class="ld-ver">v2.1489</span>
       </div>
     </div>
 
@@ -6160,11 +6160,23 @@ function openInApp(url, name){
   }
 }
 
+/* A third-party site with a desktop layout (SkyListening, LiveATC) cannot be
+   read on a phone: it declares width=device-width but lays out like a
+   desktop, so the menu and the search box sit off the screen. The app can show
+   it in a scaled wrapper - the site keeps its own layout and the whole page
+   fits, with zoom buttons for reading it. */
+function openExternalInApp(url, name){
+  if (typeof Bridge !== 'undefined' && Bridge.openExternal){
+    try { Bridge.openExternal(url, name || ''); return; } catch (e) {}
+  }
+  openInApp(url, name);
+}
+
 /* SkyListening's own directory - a deliberate jump-off, not a replacement for
    this panel. The panel knows every frequency and which receivers can hear it;
    their site is where you go to browse and listen. */
 function openSkyBrowse(){
-  openInApp('https://skylistening.com/live', 'SkyListening · browse');
+  openExternalInApp('https://skylistening.com/live', 'SkyListening · browse');
   toast('Opening SkyListening');
 }
 
@@ -6175,10 +6187,10 @@ function openOnline(){
   const a = atcItems[aptIdx];
   const code = a.g || a.i;
   if (hasSkyPage(code)){
-    openInApp(skyListeningUrl(code), code + ' · SkyListening');
+    openExternalInApp(skyListeningUrl(code), code + ' · SkyListening');
     toast('Opening ' + code + ' on SkyListening');
   } else {
-    openInApp(liveatcUrl(code), code + ' feeds');
+    openExternalInApp(liveatcUrl(code), code + ' feeds');
     toast('SkyListening has no ' + code + ' page — opening LiveATC');
   }
 }
@@ -6187,7 +6199,7 @@ function openOnline(){
 function openLiveatc(){
   if (aptIdx < 0) return;
   const a = atcItems[aptIdx];
-  openInApp(liveatcUrl(a.g || a.i), (a.g || a.i) + ' feeds');
+  openExternalInApp(liveatcUrl(a.g || a.i), (a.g || a.i) + ' feeds');
 }
 
 
@@ -7909,7 +7921,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 </script>
 <script src="skypath.js?v=2.1478"></script>
 <script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1488"></script>
+<script src="wxmap.js?v=2.1489"></script>
 <script src="update.js?v=2.1478"></script>
 <script src="sdr_page.js?v=2.1478"></script>
 <script src="sw_page.js?v=2.1478"></script>
