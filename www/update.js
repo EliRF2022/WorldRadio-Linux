@@ -19,6 +19,13 @@
   'use strict';
 
   var UPD_JSON = 'https://raw.githubusercontent.com/EliRF2022/WorldRadio-Downloads/main/update.json';
+  /* The releases API is the RELIABLE source: raw.githubusercontent serves a
+     CDN-cached copy (max-age 300) and some phones kept reading the old
+     update.json for days, so the app said "already up to date" while a newer
+     build was sitting in the release. The API answers with the tag of the
+     newest release and the real APK download link, and it is not cached that
+     way. The little json file stays as the fallback. */
+  var UPD_API = 'https://api.github.com/repos/EliRF2022/WorldRadio-Downloads/releases/latest';
   var PAGE_URL = 'https://github.com/EliRF2022/WorldRadio-Downloads/releases/latest';
   var CHECK_KEY = 'wr_upd_check';        /* {at: ms, ver: '2.1462', url: '', notes: ''} */
   var HIDE_KEY = 'wr_upd_hide';          /* version the user dismissed */
@@ -178,14 +185,36 @@
     }
   }
 
+  /* ask GitHub for the newest release; fall back to the json file */
+  function fetchLatest(cb){
+    var bust = '?t=' + Math.floor(Date.now() / 1000);
+    fetchJson(UPD_API + bust, function (r){
+      if (r && r.tag_name){
+        var ver = String(r.tag_name).replace(/^v/, '');
+        var apk = '';
+        var assets = r.assets || [];
+        for (var i = 0; i < assets.length; i++){
+          if (assets[i] && assets[i].name === 'WorldRadio.apk'){ apk = assets[i].browser_download_url || ''; break; }
+        }
+        cb({ version: ver, apk: apk, page: PAGE_URL, notes: String(r.body || '').slice(0, 140), src: 'api' });
+        return;
+      }
+      fetchJson(UPD_JSON + bust, function (j){
+        if (j && j.version){
+          cb({ version: String(j.version), apk: j.apk || '', page: j.page || PAGE_URL, notes: j.notes || '', src: 'json' });
+        } else cb(null);
+      });
+    });
+  }
+
   function runCheck() {
     var cur = currentVersion();
     if (!cur) { chkLabel('Version unknown', 'bad'); return; }
     chkLabel('Checking\u2026', 'busy');
-    fetchJson(UPD_JSON + '?t=' + Math.floor(Date.now() / 1000), function (j) {
+    fetchLatest(function (j) {
       if (!j || !j.version) { chkLabel('Could not check \u2014 offline?', 'bad'); return; }
       try { localStorage.setItem('wr_upd_at', JSON.stringify(Date.now())); } catch (e) {}
-      var info = { ver: String(j.version), url: j.apk || '', notes: j.notes || '', page: j.page || '' };
+      var info = { ver: String(j.version), url: j.apk || '', notes: j.notes || '', page: j.page || '', src: j.src || '' };
       write(CHECK_KEY, info);
       if (newer(info.ver, cur)) {
         if (read(HIDE_KEY, '') === info.ver) write(HIDE_KEY, '');   /* a manual check overrides a dismissal */
@@ -194,7 +223,9 @@
       } else {
         var b = $('updBar');
         if (b) b.style.display = 'none';
-        chkLabel('Up to date \u00b7 v' + cur, 'ok');
+        /* say which source answered and what it said - if this ever lies again,
+           the label shows it */
+        chkLabel('Up to date \u00b7 v' + cur + ' \u00b7 ' + info.src + ' said ' + info.ver, 'ok');
       }
     });
   }
@@ -231,10 +262,10 @@
       if (cached && newer(cached.ver, cur) && read(HIDE_KEY, '') !== cached.ver) showBar(cached);
       return;
     }
-    fetchJson(UPD_JSON + '?t=' + Math.floor(Date.now() / 1000), function (j) {
+    fetchLatest(function (j) {
       write('wr_upd_at', Date.now());
       if (!j || !j.version) return;                      /* silent: no banner */
-      var info = { ver: String(j.version), url: j.apk || '', notes: j.notes || '', page: j.page || '' };
+      var info = { ver: String(j.version), url: j.apk || '', notes: j.notes || '', page: j.page || '', src: j.src || '' };
       write(CHECK_KEY, info);
       if (newer(info.ver, cur) && read(HIDE_KEY, '') !== info.ver) showBar(info);
       else { var b = $('updBar'); if (b) b.style.display = 'none'; }
