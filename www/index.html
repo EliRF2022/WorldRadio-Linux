@@ -901,18 +901,20 @@
 
   /* ---------------------------- ATC scanner ---------------------------- */
   .atc-list{flex:1;overflow-y:auto;padding:0 12px 18px}
-  .atc-row{display:flex;align-items:center;gap:11px;padding:11px 12px;margin-bottom:7px;
+  /* the distance, the frequency and the feed count are small tags: let the row
+     wrap them onto a second line instead of squeezing them over the name */
+  .atc-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 11px;margin-bottom:7px;
     border-radius:12px;background:var(--panel);border:1px solid var(--line);cursor:pointer}
   .atc-row:active{transform:scale(.99)}
   .atc-row .ic{font-size:17px;width:22px;text-align:center;flex:0 0 auto}
-  .atc-row .tx{flex:1;min-width:0}
+  .atc-row .tx{flex:1 1 150px;min-width:0}
   .atc-row .nm{font-weight:700;font-size:13.5px;color:var(--txt);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .atc-row .sub{font-size:11px;color:var(--dim);margin-top:2px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .atc-row .tag2{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.05em;
-    padding:3px 8px;border-radius:999px;background:rgba(139,92,246,.16);
-    color:#b79bf8;border:1px solid rgba(139,92,246,.4)}
+  .atc-row .tag2{flex:0 0 auto;font-size:9.5px;font-weight:700;letter-spacing:.02em;
+    padding:2px 7px;border-radius:999px;background:rgba(139,92,246,.16);
+    color:#b79bf8;border:1px solid rgba(139,92,246,.4);white-space:nowrap}
   .atc-row.playing{border-color:rgba(0,255,136,.55);background:rgba(0,255,136,.08)}
   .atc-row.playing .ic{color:#00ff88}
   .apt-wx{margin-top:5px;font:600 11px/1.35 ui-monospace,monospace;color:#7fd3a8;
@@ -1002,7 +1004,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1489</span>
+        <span id="ldBuild" class="ld-ver">v2.1490</span>
       </div>
     </div>
 
@@ -5826,7 +5828,7 @@ function renderAtc(){
       '<span class="tx"><span class="nm">' + esc(a.n) + '</span>' +
       '<span class="sub">' + esc([a.ci, a.co].filter(Boolean).join(', ')) + '</span></span>' +
       '<span class="tag2">' + esc(a.f[0].m.toFixed(3)) + '</span>' +
-      (a._km !== undefined ? '<span class="tag2">' + (a._km < 10 ? a._km.toFixed(1) : Math.round(a._km)) + ' km</span>' : '') +
+      (a._km !== undefined ? '<span class="tag2">' + (a._km < 16 ? (a._km / 1.609344).toFixed(1) : Math.round(a._km / 1.609344)) + ' mi</span>' : '') +
       '<span class="tag2">' + a.f.length + '</span>' +
     '</div>').join('');
   if (rows.length > 400)
@@ -7921,7 +7923,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 </script>
 <script src="skypath.js?v=2.1478"></script>
 <script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1489"></script>
+<script src="wxmap.js?v=2.1490"></script>
 <script src="update.js?v=2.1478"></script>
 <script src="sdr_page.js?v=2.1478"></script>
 <script src="sw_page.js?v=2.1478"></script>
