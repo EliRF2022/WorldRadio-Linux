@@ -399,6 +399,9 @@
   .leaflet-control-layers{background:var(--panel);color:var(--txt);
     border:1px solid var(--border);border-radius:10px;backdrop-filter:blur(12px)}
   .air-ico{background:none!important;border:0!important}
+  /* the satellite glyph on the flat map */
+  .sat-ico{background:none!important;border:0!important;box-shadow:none!important}
+  .sat-ico svg{display:block}
   .air-ico span{display:block;width:20px;height:20px;line-height:20px;text-align:center;
     font-size:15px;filter:drop-shadow(0 0 3px rgba(0,0,0,.95));
     transition:transform .25s linear}
@@ -1017,7 +1020,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1491</span>
+        <span id="ldBuild" class="ld-ver">v2.1492</span>
       </div>
     </div>
 
@@ -1935,6 +1938,7 @@
   <div class="cats" id="atcTypes" role="group" aria-label="frequency type"></div>
 
   <div id="atcList" class="atc-list"></div>
+  <div id="atcPager" class="sw-pager hide"></div>
 
   <div class="apt-browse">
     <button id="atcBrowse" class="mini wide">🌐 Browse all airports on SkyListening →</button>
@@ -2929,23 +2933,49 @@ function buildMapMarkers(){
 }
 
 /* satellites move, so the map keeps live handles instead of one-shot markers */
+const SAT_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 64 64">' +
+  '<rect x="8" y="26" width="18" height="12" fill="#9fe8ff"/>' +
+  '<rect x="38" y="26" width="18" height="12" fill="#9fe8ff"/>' +
+  '<rect x="27" y="23" width="10" height="18" fill="#ffe9a8"/>' +
+  '<path d="M32 23V10" stroke="#ffe9a8" stroke-width="3"/>' +
+  '<circle cx="32" cy="8" r="3.5" fill="none" stroke="#ffe9a8" stroke-width="3"/></svg>';
+
 function linkMapSatellites(){
   if (!mapGroups.sat) return;
-  for (const e of mapSatLinks) mapGroups.sat.removeLayer(e.m);
+  for (const e of mapSatLinks){
+    mapGroups.sat.removeLayer(e.m);
+    if (e.cov) mapGroups.sat.removeLayer(e.cov);
+  }
   mapSatLinks.length = 0;
   for (const it of satItems){
-    const m = L.circleMarker([it.lat, it.lon], {
-      renderer: mapRenders.sat, radius: MAP_STYLE.sat[1], stroke: false,
-      fillColor: MAP_STYLE.sat[0], fillOpacity: 0.95, interactive: false
+    /* a satellite glyph instead of a dot, plus the circle it can see */
+    const m = L.marker([it.lat, it.lon], {
+      interactive: false,
+      icon: L.divIcon({
+        className: 'sat-ico', html: SAT_ICON_SVG,
+        iconSize: [16, 16], iconAnchor: [8, 8]
+      })
     });
     mapGroups.sat.addLayer(m);
-    mapSatLinks.push({m: m, it: it});
+    const cov = L.circle([it.lat, it.lon], {
+      radius: satFootprintKm(it.alt) * 1000,
+      color: '#53e0ff', weight: 1, opacity: 0.45, fill: false, interactive: false
+    });
+    mapGroups.sat.addLayer(cov);
+    mapSatLinks.push({m: m, cov: cov, it: it, covKm: satFootprintKm(it.alt)});
   }
 }
 
 function updateMapSatellites(){
   if (!mapReady || mapSatLinks.length !== satItems.length) return;
-  for (const e of mapSatLinks) e.m.setLatLng([e.it.lat, e.it.lon]);
+  for (const e of mapSatLinks){
+    e.m.setLatLng([e.it.lat, e.it.lon]);
+    if (e.cov){
+      e.cov.setLatLng([e.it.lat, e.it.lon]);
+      const km = satFootprintKm(e.it.alt);
+      if (Math.abs(km - e.covKm) > 1){ e.covKm = km; e.cov.setRadius(km * 1000); }
+    }
+  }
 }
 
 function focusItem(it){
@@ -3012,9 +3042,11 @@ let airCollect = null;
 
 function fetchAircraft(){
   const list = airCenters();
-  airCollect = { items: {}, need: list.length, seen: 0 };
+  airCollect = { items: {}, need: list.length, seen: 0, retried: {} };
+  /* 2 s apart: the feed allows one request a second and bursts get refused,
+     which is why most of the circles came back empty */
   list.forEach(function (cc, i){
-    window.setTimeout(function () { fetchOne(cc.lat, cc.lon, cc.r); }, i * 1200);
+    window.setTimeout(function () { fetchOne(cc.lat, cc.lon, cc.r); }, i * 2000);
   });
 }
 
@@ -3212,8 +3244,19 @@ window.onAir = function (json, via){
     return;
   }
   if (d.err){
+    /* one circle of the wide fetch failed - ask for that circle once more
+       before counting it as answered, so one refused request does not leave a
+       hole in the sky */
+    if (airCollect && typeof d.lat === 'number' && typeof d.lon === 'number'){
+      const key = d.lat + ',' + d.lon;
+      if (!airCollect.retried[key]){
+        airCollect.retried[key] = 1;
+        window.setTimeout(function () { fetchOne(d.lat, d.lon, d.r || 250); }, 2500);
+        return;
+      }
+    }
     if (airMerge([]) === 'wait') return;
-    toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
+    toast('Aircraft feed failed \u00b7 ' + d.err + ' \u00b7 no planes from the feed');
     return;
   }
   const ac = (d && d.ac) || [];
@@ -4582,6 +4625,27 @@ const pinTex = (function(){
   return t;
 })();
 
+/* the satellites get a real glyph instead of a pink dot - a body with two
+   solar panels, drawn so it does not depend on an emoji font being present */
+const satTex = (function(){
+  const s = 64, c = document.createElement('canvas');
+  c.width = c.height = s;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, s, s);
+  g.fillStyle = '#9fe8ff';
+  g.fillRect(8, 26, 18, 12);            /* left panel */
+  g.fillRect(38, 26, 18, 12);           /* right panel */
+  g.fillStyle = '#ffe9a8';
+  g.fillRect(27, 23, 10, 18);           /* body */
+  g.strokeStyle = '#ffe9a8';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(32, 23); g.lineTo(32, 10); g.stroke();   /* antenna */
+  g.beginPath(); g.arc(32, 8, 3.5, 0, Math.PI*2); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.needsUpdate = true;
+  return t;
+})();
+
 /* Standard equirectangular -> sphere mapping matching THREE.SphereGeometry UVs. */
 function llToVec(lat, lon, r){
   const phi   = (90 - lat) * Math.PI/180,
@@ -4791,6 +4855,7 @@ function buildSatLayer(){
   const n = filtered.length;
   if (n === 0) {
     if (satLayer) { scene.remove(satLayer); satLayer = null; layerByKey.sat = null; }
+    dropSatCoverage();
     satGeo = null; satPos = null;
     $('cSat').textContent = 0;
     return;
@@ -4816,10 +4881,10 @@ function buildSatLayer(){
   satGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 
   if (satLayer) scene.remove(satLayer);
+  dropSatCoverage();
   satLayer = new THREE.Points(satGeo, new THREE.PointsMaterial({
-    size: pinPixels('sat'), map: pinTex, vertexColors: true, transparent: true,
-    alphaTest: 0.01, depthWrite: false, sizeAttenuation: false,
-    blending: THREE.AdditiveBlending
+    size: pinPixels('sat') + 6, map: satTex, vertexColors: true, transparent: true,
+    alphaTest: 0.01, depthWrite: false, sizeAttenuation: false
   }));
   satLayer.userData.items = satItems;
   satLayer.userData.key = 'sat';
@@ -4830,6 +4895,72 @@ function buildSatLayer(){
   updateSatellites();
   $('cSat').textContent = satItems.length;
   linkMapSatellites();
+}
+
+/* ---- the circle of visibility (coverage) of each satellite ----------------
+   The footprint on the ground is R * acos(R / (R + h)): a LEO satellite sees
+   a circle roughly 2,000-3,000 km across, a GEO one covers nearly half the
+   visible hemisphere. All of them are one merged line geometry, rebuilt every
+   couple of seconds - satellites move slowly and 170 circles of 32 segments
+   are cheap as one draw call. */
+let satCovGeo = null, satCovLine = null, satCovAt = 0, satCovBuf = null;
+const SAT_COV_SEG = 32;
+
+function satFootprintKm(altKm){
+  const R = 6371;
+  return R * Math.acos(R / (R + Math.max(80, altKm || 0)));
+}
+
+function dropSatCoverage(){
+  if (satCovLine){
+    scene.remove(satCovLine);
+    if (satCovLine.geometry) satCovLine.geometry.dispose();
+    if (satCovLine.material) satCovLine.material.dispose();
+    const li = layers.indexOf(satCovLine);
+    if (li >= 0) layers.splice(li, 1);
+  }
+  satCovGeo = null; satCovLine = null; satCovAt = 0;
+}
+
+function updateSatCoverage(){
+  if (!satItems.length) return;
+  const seg = SAT_COV_SEG;
+  const need = satItems.length * seg * 6;
+  if (!satCovBuf || satCovBuf.length !== need) satCovBuf = new Float32Array(need);
+  const arr = satCovBuf;
+  let p = 0;
+  const R = 6371;
+  for (const it of satItems){
+    const theta = Math.acos(R / (R + Math.max(80, it.alt || 0)));
+    const la = it.lat * Math.PI / 180, lo = it.lon * Math.PI / 180;
+    let prev = null;
+    for (let k = 0; k <= seg; k++){
+      const a = (k % seg) * 2 * Math.PI / seg;
+      const la2 = Math.asin(Math.sin(la) * Math.cos(theta) + Math.cos(la) * Math.sin(theta) * Math.cos(a));
+      const lo2 = lo + Math.atan2(Math.sin(a) * Math.sin(theta) * Math.cos(la),
+                                   Math.cos(theta) - Math.sin(la) * Math.sin(la2));
+      const v = llToVec(la2 * 180 / Math.PI, lo2 * 180 / Math.PI, 1.0);
+      if (prev){
+        arr[p++] = prev.x; arr[p++] = prev.y; arr[p++] = prev.z;
+        arr[p++] = v.x;   arr[p++] = v.y;   arr[p++] = v.z;
+      }
+      prev = v;
+    }
+  }
+  if (!satCovGeo){
+    satCovGeo = new THREE.BufferGeometry();
+    satCovGeo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    satCovLine = new THREE.LineSegments(satCovGeo, new THREE.LineBasicMaterial({
+      color: 0x53e0ff, transparent: true, opacity: 0.30, depthWrite: false
+    }));
+    scene.add(satCovLine);
+    layers.push(satCovLine);
+  } else {
+    const attr = satCovGeo.getAttribute('position');
+    attr.array.set(arr);
+    attr.needsUpdate = true;
+    satCovGeo.computeBoundingSphere();
+  }
 }
 
 function updateSatellites(){
@@ -4858,6 +4989,13 @@ function updateSatellites(){
     satPos[idx * 3 + 2] = item.v.z;
   }
   satGeo.attributes.position.needsUpdate = true;
+  /* the coverage circles follow the satellites, but they move slowly - twice a
+     second is plenty and keeps the phone cool */
+  const nowSat = performance.now();
+  if (nowSat - satCovAt > 2000){
+    satCovAt = nowSat;
+    updateSatCoverage();
+  }
   updateMapSatellites();
 }
 
@@ -5818,8 +5956,52 @@ function renderAtcTypes(){
   ).join('');
   box.querySelectorAll('.cat').forEach(b => b.onclick = () => {
     atcType = b.dataset.t;
+    atcPage = 0;
     box.querySelectorAll('.cat').forEach(x => x.classList.toggle('on', x === b));
     renderAtc();
+  });
+}
+
+/* ---- the airport list is paged: there are 5,000+ airports and a phone cannot
+   scroll them all at once ---- */
+let atcPage = 0;
+const ATC_PAGE = 120;
+
+function atcPageWindow(page, pages){
+  const out = [];
+  if (pages <= 7){ for (let i = 0; i < pages; i++) out.push(i); return out; }
+  out.push(0);
+  const start = Math.max(1, page - 1), end = Math.min(pages - 2, page + 1);
+  if (start > 1) out.push(null);
+  for (let i = start; i <= end; i++) out.push(i);
+  if (end < pages - 2) out.push(null);
+  out.push(pages - 1);
+  return out;
+}
+
+function renderAtcPager(total, pages){
+  const el = $('atcPager');
+  if (!el) return;
+  if (pages <= 1){ el.classList.add('hide'); el.innerHTML = ''; return; }
+  el.classList.remove('hide');
+  let h = '<button class="sw-pg" data-p="' + (atcPage - 1) + '"' + (atcPage <= 0 ? ' disabled' : '') + '>‹</button>';
+  atcPageWindow(atcPage, pages).forEach(n => {
+    if (n === null){ h += '<span class="sw-pg-gap">…</span>'; return; }
+    h += '<button class="sw-pg' + (n === atcPage ? ' on' : '') + '" data-p="' + n + '">' + (n + 1) + '</button>';
+  });
+  h += '<button class="sw-pg" data-p="' + (atcPage + 1) + '"' + (atcPage >= pages - 1 ? ' disabled' : '') + '>›</button>';
+  const from = atcPage * ATC_PAGE + 1, to = Math.min(total, (atcPage + 1) * ATC_PAGE);
+  h += '<span class="sw-pg-info">' + from.toLocaleString() + '–' + to.toLocaleString() + ' of ' + total.toLocaleString() + '</span>';
+  el.innerHTML = h;
+  el.querySelectorAll('.sw-pg').forEach(b => {
+    b.onclick = () => {
+      const p = parseInt(b.getAttribute('data-p'), 10);
+      if (!isFinite(p) || p < 0 || p >= pages) return;
+      atcPage = p;
+      renderAtc();
+      const box = $('atcList');
+      if (box) box.scrollTop = 0;
+    };
   });
 }
 
@@ -5828,14 +6010,21 @@ function renderAtc(){
   if (!list) return;
   if (!atcItems.length){
     list.innerHTML = '<div class="empty">No frequency list yet.<br>It ships with the app — reinstall if this persists.</div>';
+    renderAtcPager(0, 1);
     return;
   }
   const rows = atcShown();
-  if (!rows.length){
+  const pages = Math.max(1, Math.ceil(rows.length / ATC_PAGE));
+  if (atcPage > pages - 1) atcPage = pages - 1;
+  if (atcPage < 0) atcPage = 0;
+  const from = atcPage * ATC_PAGE;
+  const page = rows.slice(from, from + ATC_PAGE);
+  if (!page.length){
     list.innerHTML = '<div class="empty">No airports match that filter.</div>';
+    renderAtcPager(0, 1);
     return;
   }
-  list.innerHTML = rows.slice(0, 400).map((a, i) =>
+  list.innerHTML = page.map((a, i) =>
     '<div class="atc-row" data-i="' + atcItems.indexOf(a) + '">' +
       '<span class="ic">✈️</span>' +
       '<span class="tx"><span class="nm">' + esc(a.n) + '</span>' +
@@ -5844,8 +6033,7 @@ function renderAtc(){
       (a._km !== undefined ? '<span class="tag2">' + (a._km < 16 ? (a._km / 1.609344).toFixed(1) : Math.round(a._km / 1.609344)) + ' mi</span>' : '') +
       '<span class="tag2">' + a.f.length + '</span>' +
     '</div>').join('');
-  if (rows.length > 400)
-    list.innerHTML += '<div class="empty">Showing 400 of ' + rows.length + ' — type to narrow it down.</div>';
+  renderAtcPager(rows.length, pages);
   list.querySelectorAll('.atc-row').forEach(r => r.onclick = () => openAirport(+r.dataset.i));
 }
 
@@ -7366,7 +7554,7 @@ $('snClose').onclick    = () => hideSdrNear();
 let atcQT = null;
 $('atcQ').addEventListener('input', e => {
   clearTimeout(atcQT);
-  atcQT = setTimeout(() => { atcFilter = e.target.value; renderAtc(); }, 160);
+  atcQT = setTimeout(() => { atcFilter = e.target.value; atcPage = 0; renderAtc(); }, 160);
 });
 $('atcQ').addEventListener('keydown', e => { if (e.key === 'Enter') openAirport(atcShown()[0] ? atcItems.indexOf(atcShown()[0]) : -1); });
 $('newsRefresh').onclick = () => {
@@ -7936,7 +8124,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 </script>
 <script src="skypath.js?v=2.1478"></script>
 <script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1491"></script>
+<script src="wxmap.js?v=2.1492"></script>
 <script src="update.js?v=2.1478"></script>
 <script src="sdr_page.js?v=2.1478"></script>
 <script src="sw_page.js?v=2.1478"></script>
