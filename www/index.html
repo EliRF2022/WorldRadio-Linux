@@ -1002,7 +1002,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1484</span>
+        <span id="ldBuild" class="ld-ver">v2.1487</span>
       </div>
     </div>
 
@@ -2667,10 +2667,11 @@ function initMap(){
         lat: c.lat, lng: c.lng, z: map.getZoom()
       }));
     } catch (e) {}
+    /* Panning somewhere new must refresh the aircraft - the comment was here
+       all along, but the call was never made, so the sky stayed frozen on the
+       first area you opened (which is why only US planes ever showed up). */
+    try { onAirMapMoved(); } catch (e) {}
   });
-  /* Panning somewhere new must refresh the aircraft. Rate-limited: adsb.lol
-     allows 500 requests/day, so only refetch after a real move and not more
-     than once every 45 s. */
   buildMapMarkers();
   mapReady = true;
   positionMapControls();
@@ -2968,9 +2969,41 @@ function airRadius(){
    binding, resolved lazily, fixes all of them at once. */
 var _nativeBridge = (typeof window !== 'undefined' && window.Bridge) ? window.Bridge : null;
 
-function fetchAircraft(){
+/* adsb.fi caps one request at 250 NM, so a wide view cannot be one circle:
+   it is covered with a grid of 250 NM circles around the middle of the screen.
+   Nine circles reach roughly 900 NM across - a continent-sized patch - and
+   they are spaced 1.2 s apart so the feed never sees a burst. */
+function airCenters(){
   const c = (mapReady && map) ? map.getCenter() : { lat: 34.35, lng: -80.08 };
-  const la = (+c.lat).toFixed(3), lo = (+c.lng).toFixed(3), r = airRadius();
+  const r = airRadius();
+  if (r <= 260) return [{ lat: (+c.lat).toFixed(3), lon: (+c.lng).toFixed(3), r: Math.min(250, r) }];
+  const step = 300 / 60;                       /* 300 NM of latitude, in degrees */
+  const out = [];
+  for (let dy = -1; dy <= 1; dy++){
+    for (let dx = -1; dx <= 1; dx++){
+      const la = Math.max(-85, Math.min(85, c.lat + dy * step));
+      let lo = c.lng + dx * (step / Math.max(0.25, Math.cos(c.lat * Math.PI / 180)));
+      if (lo > 180) lo -= 360;
+      if (lo < -180) lo += 360;
+      out.push({ lat: (+la).toFixed(3), lon: (+lo).toFixed(3), r: 250 });
+    }
+  }
+  return out;
+}
+
+/* a wide fetch is several circles; the replies are merged before they are
+   drawn, so the map never shows a half-loaded sky */
+let airCollect = null;
+
+function fetchAircraft(){
+  const list = airCenters();
+  airCollect = { items: {}, need: list.length, seen: 0 };
+  list.forEach(function (cc, i){
+    window.setTimeout(function () { fetchOne(cc.lat, cc.lon, cc.r); }, i * 1200);
+  });
+}
+
+function fetchOne(la, lo, r){
   const q = '/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r;
   /* Android: native bridge (fetches adsb directly, no CORS involved). */
   if (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'){
@@ -3034,49 +3067,75 @@ function onAirMapMoved(){
 }
 
 let airAnnounced = false;
-window.onAir = function (json, via){
-  let d = null;
-  try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
-  if (!d || typeof d !== 'object'){
-    /* A null reply means the fetch itself failed. Say so, or this is
-       indistinguishable from 'the sky is empty'. */
-    /* Back off hard: a 429 means the daily cap is gone, and retrying just
-       extends the block. Say it ONCE - repeating it every poll is noise. */
-    airPollMs = Math.min(AIR_POLL_MAX, airPollMs * 2);
-    if (!airFailAnnounced){
-      airFailAnnounced = true;
-      toast('Aircraft feed busy \u00b7 retrying in ' + Math.round(airPollMs / 60000) + ' min');
-    }
-    return;
-  }
-  if (d.err){
-    toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
-    return;
-  }
-  const ac = (d && d.ac) || [];
-  const out = [];
-  for (const a of ac){
-    if (!a || typeof a.lat !== 'number' || typeof a.lon !== 'number') continue;
-    out.push({
-      type:'air', lat:a.lat, lon:a.lon,
-      name:(a.flight || a.hex || 'Unknown').trim(),
-      hex:a.hex || '', kind:a.t || '', cat:a.category || '',
-      alt:(typeof a.alt_baro === 'number' ? a.alt_baro : null),
-      gs:(typeof a.gs === 'number' ? a.gs : 0),
-      track:(typeof a.track === 'number' ? a.track : 0)
-    });
-  }
-  /* keep the highest fliers when the area is huge - they are the ones you see */
+
+/* put a finished set of aircraft on the map */
+function airApply(out){
+  /* keep the highest fliers when the area is huge - they are the ones you see -
+     but NEVER the plane we are following, or it vanishes mid-track */
   if (out.length > AIR_MAX){
-    out.sort(function (x, y){ return (y.alt || 0) - (x.alt || 0); });
-    out.length = AIR_MAX;
+    const keep = followHex ? out.filter(function (a){ return (a.hex || a.name) === followHex; }) : [];
+    const rest = out.filter(function (a){ return (a.hex || a.name) !== followHex; });
+    rest.sort(function (x, y){ return (y.alt || 0) - (x.alt || 0); });
+    rest.length = AIR_MAX;
+    out = rest.concat(keep);
   }
   const now = performance.now();
-  for (const a of out){ a.lat0 = a.lat; a.lon0 = a.lon; a.t0 = now; }
+  /* where each plane is DRAWN right now, so the new snapshot can be eased into
+     it instead of snapping backwards: the feed is a few seconds stale and the
+     dead-reckoning has already carried the plane further ahead */
+  const prev = {};
+  for (const a of airItems){ prev[a.hex || a.name] = a; }
+  for (const a of out){
+    const p = prev[a.hex || a.name];
+    let tx = a.lat, ty = a.lon;
+    if (p && typeof p.lat === 'number'){
+      /* The feed reports where the plane was a few seconds AGO, so its fix sits
+         BEHIND the dead-reckoned position - the plane used to snap back (and
+         its trail doubled back) on every snapshot. Work out how far behind the
+         feed is, carry its fix forward by that lag, and only nudge 15% of the
+         way onto it: the plane keeps moving forward, and a stale feed can no
+         longer drag it backwards. */
+      const mid = (a.lat + p.lat) / 2 * Math.PI / 180;
+      const dx = (a.lon - p.lon) * Math.cos(mid), dy = a.lat - p.lat;
+      const distNm = Math.sqrt(dx * dx + dy * dy) * 60;
+      const spd = a.gs || 0;
+      let lagS = p.lagS;
+      if (spd > 30 && distNm > 0.005){
+        const obs = distNm / spd * 3600;          /* seconds the feed is behind */
+        lagS = (lagS === undefined) ? obs : lagS * 0.7 + obs * 0.3;
+      }
+      a.lagS = lagS;
+      let freshLat = a.lat, freshLon = a.lon;
+      if (lagS !== undefined && spd > 30){
+        const nm = spd * (lagS / 3600);
+        const rad = (a.track || 0) * Math.PI / 180;
+        freshLat = a.lat + (nm / 60) * Math.cos(rad);
+        freshLon = a.lon + (nm / 60) * Math.sin(rad) /
+                   Math.max(0.15, Math.cos(a.lat * Math.PI / 180));
+      }
+      tx = p.lat + (freshLat - p.lat) * 0.15;
+      ty = p.lon + (freshLon - p.lon) * 0.15;
+    }
+    a.fromLat = (p && typeof p.lat === 'number') ? p.lat : a.lat;
+    a.fromLon = (p && typeof p.lon === 'number') ? p.lon : a.lon;
+    a.tx = tx; a.ty = ty;                  /* where it really is, lag corrected */
+    a.t0 = now;
+    a.lat0 = a.lat; a.lon0 = a.lon;        /* old-style anchor, still used */
+  }
+  /* the followed plane was missing from this snapshot (it left the circle or
+     the feed skipped it) - hold its last known position so it does not blink
+     out of existence while you are tracking it */
+  if (followHex && !out.some(function (a){ return (a.hex || a.name) === followHex; }) && followLast){
+    out.push(followLast);
+  }
+  if (followHex){
+    const f = out.filter(function (a){ return (a.hex || a.name) === followHex; })[0];
+    if (f) followLast = f;
+  }
 
   airLastCenter = mapReady && map ? map.getCenter() : airLastCenter;
   /* A reply means the feed is healthy again. */
-  airPollMs = 180000;
+  airPollMs = 15000;
   airFailAnnounced = false;
   if (!airAnnounced){
     airAnnounced = true;
@@ -3096,6 +3155,67 @@ window.onAir = function (json, via){
   if (typeof applyChips === 'function') applyChips();
   linkMapAircraft();
   if ($('cAir')) $('cAir').textContent = airItems.length;
+}
+
+/* one circle of a wide fetch came back: add it to the pile and draw only when
+   every circle has answered */
+/* returns 'wait' (more circles still to come), 'done' (the merged set is on
+   the map) or 'none' (there was no collection - apply this reply on its own) */
+function airMerge(items){
+  if (!airCollect) return 'none';
+  /* items is an ARRAY - walking it with for..in yields the indexes, so every
+     circle's first plane overwrote the previous circle's first plane and the
+     whole sky ended up with one aircraft. Key them by hex instead. */
+  for (let i = 0; i < items.length; i++){
+    const a = items[i];
+    const k = a.hex || (a.name + '|' + a.lat.toFixed(3) + '|' + a.lon.toFixed(3));
+    airCollect.items[k] = a;
+  }
+  airCollect.seen++;
+  if (airCollect.seen < airCollect.need) return 'wait';
+  const merged = [];
+  for (const k in airCollect.items) merged.push(airCollect.items[k]);
+  airCollect = null;
+  airApply(merged);
+  return 'done';
+}
+
+window.onAir = function (json, via){
+  let d = null;
+  try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { d = null; }
+  if (!d || typeof d !== 'object'){
+    /* A null reply means the fetch itself failed. Say so, or this is
+       indistinguishable from 'the sky is empty'. */
+    /* Back off hard: a 429 means the daily cap is gone, and retrying just
+       extends the block. Say it ONCE - repeating it every poll is noise. */
+    if (airMerge([]) === 'wait') return;   /* one circle of a wide fetch failed */
+    airPollMs = Math.min(AIR_POLL_MAX, airPollMs * 2);
+    if (!airFailAnnounced){
+      airFailAnnounced = true;
+      toast('Aircraft feed busy \u00b7 retrying in ' + Math.round(airPollMs / 60000) + ' min');
+    }
+    return;
+  }
+  if (d.err){
+    if (airMerge([]) === 'wait') return;
+    toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
+    return;
+  }
+  const ac = (d && d.ac) || [];
+  const out = [];
+  for (const a of ac){
+    if (!a || typeof a.lat !== 'number' || typeof a.lon !== 'number') continue;
+    out.push({
+      type:'air', lat:a.lat, lon:a.lon,
+      name:(a.flight || a.hex || 'Unknown').trim(),
+      hex:a.hex || '', kind:a.t || '', cat:a.category || '',
+      alt:(typeof a.alt_baro === 'number' ? a.alt_baro : null),
+      gs:(typeof a.gs === 'number' ? a.gs : 0),
+      track:(typeof a.track === 'number' ? a.track : 0)
+    });
+  }
+  if (airMerge(out) !== 'none') return;   /* a wide fetch waits for the rest */
+  airApply(out);
 };
 
 /* ---- aircraft glyphs -----------------------------------------------------
@@ -3159,7 +3279,8 @@ function linkMapAircraft(){
   airGlyphMode = true;   /* glyphs are unconditional now */
   const only = followHex;      /* while following, show nothing else */
   for (const it of airItems){
-    if (only && (it.hex || it.name) !== only) continue;
+    if (only && (it.hex || it.name) !== only &&
+        !(it.hex && String(it.hex).toUpperCase() === String(only).toUpperCase())) continue;
     const m = airMarker(it, rend);
     mapGroups.air.addLayer(m);
     airLinks.push({ m: m, it: it });
@@ -3301,11 +3422,15 @@ window.onRoute = function (d){
 /* ---- following one plane ------------------------------------------------
    Tracked by ICAO hex, not by object: airItems is rebuilt on every snapshot, so
    an object reference would go stale within 8 seconds. */
-let followHex = null, followMarker = null, followPanAt = 0;
+let followHex = null, followMarker = null, followPanAt = 0, followLast = null;
 
 function followedPlane(){
   if (!followHex) return null;
-  for (const a of airItems) if ((a.hex || a.name) === followHex) return a;
+  for (const a of airItems){
+    if ((a.hex || a.name) === followHex) return a;
+    /* the feed is not consistent about the case of the hex */
+    if (a.hex && String(a.hex).toUpperCase() === String(followHex).toUpperCase()) return a;
+  }
   return null;
 }
 
@@ -3337,6 +3462,7 @@ function startFollow(it){
   if (!it || it.type !== 'air') return;
   followHex = it.hex || it.name || null;
   if (!followHex) return;
+  followLast = it;
   if (followMarker && map){ map.removeLayer(followMarker); followMarker = null; }
   followMarker = L.circleMarker([it.lat, it.lon], {
     radius: 12, stroke: true, weight: 2, color: '#35e0ff',
@@ -3354,6 +3480,7 @@ function startFollow(it){
 
 function stopFollow(){
   followHex = null;
+  followLast = null;
   clearRoute();
   clearTrail();
   linkMapAircraft();          /* bring every other aircraft back */
@@ -3373,26 +3500,47 @@ function paintAirHud(){
     (routeText ? ' \u00b7 <b>' + esc(routeText) + '</b>' : '');
 }
 
-/* every frame: glide along heading at ground speed (nm per hour) */
+/* every frame: ease onto the new snapshot, then glide on from it */
+let airDrawAt = 0;
 function updateMapAircraft(){
   if (!airItems.length) return;
   const now = performance.now();
   for (const a of airItems){
-    if (!a.gs || !a.t0) continue;
-    const dtH = (now - a.t0) / 3600000;
-    if (dtH <= 0) continue;
-    const nm = a.gs * dtH;
-    const rad = a.track * Math.PI / 180;
-    a.lat = a.lat0 + (nm / 60) * Math.cos(rad);
-    a.lon = a.lon0 + (nm / 60) * Math.sin(rad) /
-            Math.max(0.15, Math.cos(a.lat0 * Math.PI / 180));
+    if (typeof a.tx !== 'number') continue;
+    const age = now - a.t0;
+    if (age < 1200){
+      /* the feed was a few seconds stale: ease forward onto it instead of
+         teleporting back to where it was when the snapshot was taken */
+      const k = age / 1200, e = 1 - Math.pow(1 - k, 3);
+      a.lat = a.fromLat + (a.tx - a.fromLat) * e;
+      a.lon = a.fromLon + (a.ty - a.fromLon) * e;
+      continue;
+    }
+    const dtH = (age - 1200) / 3600000;
+    const nm = (a.gs || 0) * dtH;
+    const rad = (a.track || 0) * Math.PI / 180;
+    a.lat = a.tx + (nm / 60) * Math.cos(rad);
+    a.lon = a.ty + (nm / 60) * Math.sin(rad) /
+            Math.max(0.15, Math.cos(a.tx * Math.PI / 180));
   }
-  for (const e of airLinks) e.m.setLatLng([e.it.lat, e.it.lon]);
+  /* redraw the icons at ~12 fps and only the ones on screen: 600 DOM markers
+     moved at 60 fps is a lot of churn for movement too small to see */
+  if (now - airDrawAt >= 80){
+    airDrawAt = now;
+    const vb = (mapReady && map) ? map.getBounds().pad(0.2) : null;
+    for (const e of airLinks){
+      const it = e.it;
+      if (vb && !vb.contains([it.lat, it.lon])) continue;
+      e.m.setLatLng([it.lat, it.lon]);
+    }
+  }
 
   /* camera lock: panTo every frame would fight Leaflet, so throttle it */
   if (followHex){
-    const f = followedPlane();
+    let f = followedPlane();
+    if (!f) f = followLast;          /* not in this snapshot - hold the last fix */
     if (!f){ stopFollow(); toast('Lost that plane'); return; }
+    if (!followedPlane()) followLast = f;
     if (followMarker) followMarker.setLatLng([f.lat, f.lon]);
     pushTrail(f);
     const now2 = performance.now();
@@ -6508,22 +6656,31 @@ setTimeout(function(){
     toast('Tap 📻 📡 🛰️ to show a layer');
   } catch (e) {}
 }, 3500);
-/* adsb.lol allows 500 requests per DAY. 8 s polling was 10,800/day and got
-   the IP rate-limited (429) for hours. Dead-reckoning keeps the aircraft
-   gliding smoothly between snapshots, so 3 minutes is plenty - and it backs
-   off further if a request fails. */
+/* The feed is adsb.fi now, which allows 1 request per second - the old
+   adsb.lol cap was 500 requests a DAY, which is why this used to poll only
+   every 3 minutes. 15 s gives fresh positions often enough to follow a plane,
+   and the dead-reckoning below fills the gaps so nothing ever jumps. If a
+   request fails, the interval backs off on its own. */
 let airFailAnnounced = false;
-let airPollMs = 180000;          /* 3 min ~ 480/day, under the cap */
-const AIR_POLL_MAX = 900000;     /* never slower than 15 min */
+let airPollMs = 15000;           /* 15 s */
+const AIR_POLL_MAX = 300000;     /* never slower than 5 min */
 function airPollLoop(){
-  if (showAir){ try { fetchAircraft(); } catch (e) {} }
+  /* never start a new fetch while the previous set of circles is still coming
+     in - the merge would count the late replies against the new fetch */
+  if (showAir && !airCollect){ try { fetchAircraft(); } catch (e) {} }
   setTimeout(airPollLoop, airPollMs);
 }
+/* START IT. The poll loop was written but never called, so the feed never
+   refreshed itself - the sky stayed whatever the first fetch had loaded. */
+airPollLoop();
 /* Run the first poll now - passing airPollMs here delayed the very first
    fetch by three minutes, so the map opened empty. */
 injectAirUi();
 /* glide the planes every frame, like the satellites */
 function airFrame(){ try { if (showAir) updateMapAircraft(); } catch (e) {} requestAnimationFrame(airFrame); }
+/* START IT. The glide loop was written but never called, so the planes sat
+   still between snapshots and only jumped every 3 minutes. */
+airFrame();
 
 /* ------------------------------------------- FT8 (from a live HF receiver) ----
    PSK Reporter publishes the FT8 spots decoded by receivers running the FT8
@@ -7752,7 +7909,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 </script>
 <script src="skypath.js?v=2.1478"></script>
 <script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1484"></script>
+<script src="wxmap.js?v=2.1487"></script>
 <script src="update.js?v=2.1478"></script>
 <script src="sdr_page.js?v=2.1478"></script>
 <script src="sw_page.js?v=2.1478"></script>
