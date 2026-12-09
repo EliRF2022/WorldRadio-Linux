@@ -907,16 +907,29 @@
     border-radius:12px;background:var(--panel);border:1px solid var(--line);cursor:pointer}
   .atc-row:active{transform:scale(.99)}
   .atc-row .ic{font-size:17px;width:22px;text-align:center;flex:0 0 auto}
-  .atc-row .tx{flex:1 1 150px;min-width:0}
-  .atc-row .nm{font-weight:700;font-size:13.5px;color:var(--txt);
+  /* the name and the country are spans: left inline they ran on one line and
+     spilled over the tags instead of truncating - stack them and let them
+     ellipsis */
+  .atc-row .tx{flex:1 1 150px;min-width:0;display:flex;flex-direction:column}
+  .atc-row .nm{display:block;font-weight:700;font-size:13.5px;color:var(--txt);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .atc-row .sub{font-size:11px;color:var(--dim);margin-top:2px;
+  .atc-row .sub{display:block;font-size:11px;color:var(--dim);margin-top:2px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .atc-row .tag2{flex:0 0 auto;font-size:9.5px;font-weight:700;letter-spacing:.02em;
     padding:2px 7px;border-radius:999px;background:rgba(139,92,246,.16);
     color:#b79bf8;border:1px solid rgba(139,92,246,.4);white-space:nowrap}
   .atc-row.playing{border-color:rgba(0,255,136,.55);background:rgba(0,255,136,.08)}
   .atc-row.playing .ic{color:#00ff88}
+  /* on a phone everything has to fit on one line: shrink the name, the country
+     and the tags so the row never mixes them up */
+  @media (max-width:480px){
+    .atc-row{gap:6px;padding:9px 10px}
+    .atc-row .ic{font-size:15px;width:18px}
+    .atc-row .tx{flex:1 1 110px}
+    .atc-row .nm{font-size:12px}
+    .atc-row .sub{font-size:9.5px;margin-top:1px}
+    .atc-row .tag2{font-size:9px;padding:2px 6px}
+  }
   .apt-wx{margin-top:5px;font:600 11px/1.35 ui-monospace,monospace;color:#7fd3a8;
     letter-spacing:.01em;word-break:break-word}
   .sdr-air{margin:8px 0;border:1px solid rgba(53,224,255,.18);border-radius:12px;
@@ -1004,7 +1017,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1490</span>
+        <span id="ldBuild" class="ld-ver">v2.1491</span>
       </div>
     </div>
 
@@ -7923,7 +7936,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 </script>
 <script src="skypath.js?v=2.1478"></script>
 <script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1490"></script>
+<script src="wxmap.js?v=2.1491"></script>
 <script src="update.js?v=2.1478"></script>
 <script src="sdr_page.js?v=2.1478"></script>
 <script src="sw_page.js?v=2.1478"></script>
