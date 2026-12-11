@@ -228,11 +228,19 @@
     var list = (members || []).filter(function (m) { if (seenIds[m.id]) return false; seenIds[m.id] = 1; return 1; });
     var box = $("peopleList");
     box.innerHTML = "";
+    list.sort(function (a, b) {
+      if (a.id === me.id) return -1;
+      if (b.id === me.id) return 1;
+      if (a.role === "admin" && b.role !== "admin") return -1;
+      if (b.role === "admin" && a.role !== "admin") return 1;
+      return String(a.name).localeCompare(String(b.name));
+    });
     list.forEach(function (m) {
       var d = document.createElement("div");
       d.className = "person" + (m.id === me.id ? " me" : "");
       var who = document.createElement("span");
-      who.textContent = m.name + (m.role === "admin" ? " *" : "") + (m.id === me.id ? " (you)" : "");
+      who.textContent = m.name + (m.role === "admin" ? " *" : m.role === "mod" ? " +" : "")
+        + (m.id === me.id ? " (you)" : "");
       d.appendChild(who);
       if (pmPeers[m.id]) {
         var badge = document.createElement("span");
@@ -312,7 +320,8 @@
           return;
         }
         setStatus("connected", "ok");
-        renderPeople(r.members);
+        /* the People panel shows EVERYONE connected, whatever room they are in */
+        renderPeople(r.online && r.online.length ? r.online : r.members);
         renderMessages(r.messages);
         checkVersion();
       })
@@ -325,6 +334,17 @@
     $("roomLabel").textContent = roomNames[room] || room;
     renderRooms(JSON.parse(localStorage.getItem("wr_rooms") || "[]"));
     poll();
+  }
+
+  /* keep the room names fresh so the header shows the NAME, not the id */
+  function refreshRooms() {
+    getJSON("/api/rooms").then(function (r) {
+      if (!r || !r.rooms) return;
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      renderRooms(r.rooms || []);
+      if (!pmPeer) $("roomLabel").textContent = roomNames[me.room] || me.room;
+    }).catch(function () {});
   }
 
   function join() {
@@ -342,15 +362,22 @@
       if (me.role === "admin" || me.role === "mod") {
         $("adminBtn").style.display = "";
         $("adminBtn").classList.add("on");
+      } else {
+        $("adminBtn").style.display = "none";
+        $("adminBtn").classList.remove("on");
       }
-      me.room = r.rooms && r.rooms[0] ? r.rooms[0].id : "general";
+      /* the server resolves the room - do not guess */
+      me.room = r.room || (r.rooms && r.rooms[0] ? r.rooms[0].id : "general");
       localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
-      $("roomLabel").textContent = me.room;
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      $("roomLabel").textContent = roomNames[me.room] || me.room;
       renderRooms(r.rooms || []);
       (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
       showApp();
       poll();
+      refreshRooms();
       setInterval(poll, 1500);
+      setInterval(refreshRooms, 20000);
       setTimeout(function () { $("txt").focus(); }, 100);
     }).catch(function () { $("err").textContent = "Server not reachable"; });
   }
@@ -424,7 +451,10 @@
           mk("Kick", "", "kick");
           mk("Ban", "danger", "ban");
           mk(m.muted ? "Unmute" : "Mute", "", m.muted ? "unmute" : "mute");
-          if (me.role === "admin") mk(m.role === "user" ? "Make mod" : "Demote", "", "promote");
+          if (me.role === "admin") {
+            mk(m.role === "user" ? "Make mod" : "Demote", "", "promote");
+            mk("Make admin", "", "makeadmin");
+          }
           s1.appendChild(row);
         });
         b.appendChild(s1);
