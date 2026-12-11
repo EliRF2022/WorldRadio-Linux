@@ -1002,7 +1002,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1484</span>
+        <span id="ldBuild" class="ld-ver">v2.1516</span>
       </div>
     </div>
 
@@ -1039,6 +1039,10 @@
       <button class="ld-card" id="ldNews">
         <span class="ld-ico">📰</span><b>News</b>
         <i>Headlines by category, from around the world</i>
+      </button>
+      <button class="ld-card" id="ldChat">
+        <span class="ld-ico">💬</span><b>Chat</b>
+        <i>Chat room with the other operators</i>
       </button>
       <button class="ld-card" id="ldWx">
         <span class="ld-ico">🌤️</span><b>Weather</b>
@@ -1969,13 +1973,20 @@
 
 <!-- Pinned bottom bar for the desktop / web build. The Android app draws its own
      native bar (activity_main.xml), so this one hides itself there. -->
+<div id="chatOverlay"><div id="chatBar"><button id="chatBack">◀ BACK</button><b>CHAT</b></div><iframe id="chatFrame" title="chat"></iframe></div>
+<style>#chatOverlay{position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;background:#0a0f18}
+#chatOverlay.on{display:flex}
+#chatBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a3038}
+#chatBar b{font-size:16px;letter-spacing:.5px}
+#chatBack{background:transparent;border:1px solid #2a3038;color:#9aa3ad;border-radius:8px;padding:8px 14px;font-size:14px}
+#chatFrame{flex:1;width:100%;border:0;display:block;background:#0a0f18}</style>
 <nav id="bottomnav" class="hide">
   <button class="bnav" data-nav="back"><span class="ic">◀</span>BACK</button>
   <button class="bnav" data-nav="home"><span class="ic">🏠</span>HOME</button>
   <button class="bnav" data-nav="map"><span class="ic">🗺️</span>MAP</button>
   <button class="bnav" data-nav="news"><span class="ic">📰</span>NEWS</button>
   <button class="bnav" data-nav="wx"><span class="ic">🌤️</span>WEATHER</button>
-  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button>
+  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button><button class="bnav" data-nav="chat"><span class="ic">💬</span>CHAT</button>
 </nav>
 
 <div id="sheet" class="hide">
@@ -4328,13 +4339,16 @@ function setView(v){
   $('sdrView').classList.toggle('hide', v !== 'sdr');
   if ($('logsView')) $('logsView').classList.toggle('hide', v !== 'logs');
   if ($('tvView')) $('tvView').classList.toggle('hide', v !== 'tv');
+
   if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
   if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
   $('top').classList.toggle('bare', bare);
-  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs'].forEach(id =>
-    $(id).classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1)));
+  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs'].forEach(id => {
+    var el = $(id);
+    if (el) el.classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1));
+  });
   if (v === 'logs') { try { window.__wrLogFilter('all'); } catch (e) {} try { var lb=document.getElementById('logsBody'); if(lb) lb.scrollTop=lb.scrollHeight; } catch(e){} }
   if (v === 'sdr') { try { sdrPage.onShow(); } catch (e) {} }
   if (v === 'sw' && window.swShow) { try { window.swShow(); } catch (e) {} }
@@ -7599,9 +7613,15 @@ function bkCollectAll(){
   } } catch(e){}
   BK_KEYS.forEach(function(k){ if (keys.indexOf(k)<0 && BK_SKIP.indexOf(k)<0) keys.push(k); });
   keys.forEach(function(k){ try{ var v=localStorage.getItem(k); if (v!==null) data[k]=v; }catch(e){} });
+  /* chat buttons are bound at load time (below) */
+
   var pill=document.querySelector('.ld-ver'); var ver=pill?pill.textContent.replace(/\s+/g,"").trim():"";
   return JSON.stringify({app:"WorldRadio",ver:ver,date:new Date().toISOString(),data:data}, null, 1);
 }
+(function(){
+  var c = document.getElementById('ldChat');
+  if (c) c.addEventListener('click', function () { try { window.openChat(); } catch (e) { setView('home'); } });
+})();
 /* Does a picked file contain the app backup (either format)? */
 function bkApply(txt){
   var o; try{ o=JSON.parse(txt); }catch(e){ toast('Invalid backup file'); return; }
@@ -8755,4 +8775,25 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 </div>
 
+<script>
+(function(){
+  var CHAT_URL = "http://192.168.1.67:8099/";
+  window.openChat = function(){
+    var o = document.getElementById("chatOverlay");
+    if (!o) return;
+    o.classList.add("on");
+    var f = document.getElementById("chatFrame");
+    if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
+  };
+  var b = document.querySelector('[data-nav="chat"]');
+  if (b) b.addEventListener("click", function(e){
+    e.preventDefault(); e.stopPropagation();
+    window.openChat();
+  }, true);
+  var back = document.getElementById("chatBack");
+  if (back) back.addEventListener("click", function(){
+    var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on");
+  });
+})();
+</script>
 </body>
