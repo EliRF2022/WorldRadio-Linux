@@ -219,6 +219,26 @@
   var adminOpen = false;
   var lastOnline = null;
 
+  /* The chat can live inside the World Radio app as an iframe. The app
+     needs to know about private messages even when the chat page is not
+     on screen, so we talk to it with postMessage. */
+  function toHost(obj) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(obj, "*");
+      }
+    } catch (e) {}
+  }
+  function fromHost() {
+    try {
+      window.addEventListener("message", function (ev) {
+        var d = ev.data || {};
+        if (d.__wr === "openPm") { setPM(d.peer || "", d.peerName || ""); }
+      });
+    } catch (e) {}
+  }
+  fromHost();
+
   function setPM(id, name) {
     pmPeer = id; pmPeerName = name || "";
     var delAll = $("pmDelAll");
@@ -396,6 +416,9 @@
           pb.textContent = "PM";
           pb.classList.remove("has");
         }
+        /* tell the app how many unread private messages I have, so it
+           can put a badge on its CHAT button */
+        toHost({ __wr: "pmUnread", n: pmTotalUnread });
 
         /* banner for a NEW private message */
         var nt = r.notify;
@@ -406,6 +429,9 @@
           $("pmNotice").style.display = "flex";
           $("pmNotice").dataset.peer = nt.id;
           $("pmNotice").dataset.peerName = who;
+          /* the app shows its own banner on every page */
+          toHost({ __wr: "newPm", from: who, peer: nt.id,
+                   text: nt.text || "", ts: nt.ts, mid: nt.mid || "" });
         }
       })
       .catch(function () {});
@@ -540,6 +566,10 @@
         localStorage.setItem("wr_pass", pass);
         localStorage.setItem("wr_name", name);
       } catch (e) {}
+      /* let the app know we are in - it polls for private messages with
+         this token so it can show a banner on every page */
+      toHost({ __wr: "chatToken", token: me.token, id: me.id,
+               name: name, role: me.role });
       if (me.role === "admin" || me.role === "mod") {
         $("adminBtn").style.display = "";
         $("adminBtn").classList.add("on");
@@ -833,6 +863,8 @@
       me.role = r.role || "user";
       me.name = r.name || me.name;
       me.room = r.room || me.room;
+      toHost({ __wr: "chatToken", token: me.token, id: me.id,
+               name: me.name, role: me.role });
       localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
       (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
       $("roomLabel").textContent = roomNames[me.room] || me.room;

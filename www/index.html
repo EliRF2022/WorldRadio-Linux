@@ -354,6 +354,22 @@
   .ghost{background:transparent;border-color:var(--line)!important;color:var(--dim)}
 
   /* ---------- now playing ---------- */
+  /* ---- global private message banner (works on every page) ---- */
+  #pmBanner{position:fixed;left:0;right:0;top:0;z-index:9998;display:flex;align-items:center;
+    gap:8px;padding:calc(var(--safe-t) + 8px) 10px 8px;
+    background:linear-gradient(90deg,#0d4f36,#137a4f);color:#e6fff2;
+    font:700 12px/1.25 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+  #pmBanner .pmb-ico{font-size:15px;flex:0 0 auto}
+  #pmBanner .pmb-txt{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;
+    text-overflow:ellipsis}
+  #pmBanner button{flex:0 0 auto;border:1px solid rgba(255,255,255,.45);
+    background:rgba(0,0,0,.18);color:#fff;font:700 10.5px/1 system-ui,sans-serif;
+    border-radius:6px;padding:5px 8px;cursor:pointer}
+  /* unread badge on the CHAT button */
+  .bnav{position:relative}
+  .bnav .chat-badge{position:absolute;top:2px;right:14px;min-width:16px;height:16px;
+    border-radius:8px;background:#ff4d5e;color:#fff;font:800 9px/16px system-ui,sans-serif;
+    padding:0 4px;box-shadow:0 0 0 2px rgba(5,7,13,.9)}
   #np{position:fixed;left:10px;right:10px;bottom:calc(var(--safe-b) + 10px);z-index:21;
     display:flex;align-items:center;gap:11px;padding:11px 14px;border-radius:16px;
     background:rgba(6,12,22,.92);border:1px solid rgba(53,224,255,.32);
@@ -985,6 +1001,14 @@
 </style>
 </head>
 <body>
+<!-- private message banner: appears on EVERY page of the app, not just the chat -->
+<div id="pmBanner" style="display:none" role="alert" aria-live="polite">
+  <span class="pmb-ico">&#128274;</span>
+  <span class="pmb-txt" id="pmBannerTxt">Private message</span>
+  <button id="pmBannerGo">Open</button>
+  <button id="pmBannerX" title="hide">&#10005;</button>
+</div>
+
 <!-- weather alert banner: hidden unless something is actually coming (see wxplus.js) -->
 <div id="wxAlert" class="wx-alert" style="display:none" role="alert" aria-live="polite">
   <span class="wx-alert-ico" id="wxAlertIco">⚠</span>
@@ -1002,7 +1026,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1522</span>
+        <span id="ldBuild" class="ld-ver">v2.1523</span>
       </div>
     </div>
 
@@ -1986,7 +2010,7 @@
   <button class="bnav" data-nav="map"><span class="ic">🗺️</span>MAP</button>
   <button class="bnav" data-nav="news"><span class="ic">📰</span>NEWS</button>
   <button class="bnav" data-nav="wx"><span class="ic">🌤️</span>WEATHER</button>
-  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button><button class="bnav" data-nav="chat"><span class="ic">💬</span>CHAT</button>
+  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button><button class="bnav" data-nav="chat"><span class="ic">💬</span>CHAT<span class="chat-badge" id="chatBadge" style="display:none">0</span></button>
 </nav>
 
 <div id="sheet" class="hide">
@@ -8778,12 +8802,17 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script>
 (function(){
   var CHAT_URL = "http://192.168.1.67:8099/";
+  var chatToken = "", chatId = "";
+  var lastPmKey = "", pendingPeer = null;
+
   window.openChat = function(){
     var o = document.getElementById("chatOverlay");
     if (!o) return;
     o.classList.add("on");
     var f = document.getElementById("chatFrame");
     if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
+    /* the chat page shows its own banner - no need for two of them */
+    try { var pb = document.getElementById("pmBanner"); if (pb) pb.style.display = "none"; } catch(e){}
   };
   var b = document.querySelector('[data-nav="chat"]');
   if (b) b.addEventListener("click", function(e){
@@ -8794,6 +8823,108 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   if (back) back.addEventListener("click", function(){
     var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on");
   });
+
+  /* ---- the global private message banner ---- */
+  var banner = document.getElementById("pmBanner");
+  var bTxt = document.getElementById("pmBannerTxt");
+  var badge = document.getElementById("chatBadge");
+  function showBadge(n){
+    if (!badge) return;
+    n = n || 0;
+    if (n > 0) { badge.textContent = n > 9 ? "9+" : String(n); badge.style.display = ""; }
+    else badge.style.display = "none";
+  }
+  function chatIsOpen(){
+    var o = document.getElementById("chatOverlay");
+    return !!(o && o.classList.contains("on"));
+  }
+  function showBanner(peer, peerName){
+    if (!banner || !bTxt) return;
+    if (chatIsOpen()) return;          /* the chat page has its own banner */
+    bTxt.textContent = "\uD83D\uDD12 Private message from " + (peerName || "someone");
+    banner.dataset.peer = peer || "";
+    banner.dataset.peerName = peerName || "";
+    banner.style.display = "flex";
+  }
+  function hideBanner(){ if (banner) banner.style.display = "none"; }
+  var go = document.getElementById("pmBannerGo");
+  if (go) go.addEventListener("click", function(){
+    var peer = banner.dataset.peer || "", pname = banner.dataset.peerName || "";
+    hideBanner();
+    window.openChat();
+    pendingPeer = { peer: peer, peerName: pname };
+    sendOpenPm();
+  });
+  var bx = document.getElementById("pmBannerX");
+  if (bx) bx.addEventListener("click", hideBanner);
+
+  function sendOpenPm(){
+    if (!pendingPeer) return;
+    try {
+      var f = document.getElementById("chatFrame");
+      if (f && f.contentWindow) {
+        f.contentWindow.postMessage({ __wr: "openPm",
+          peer: pendingPeer.peer, peerName: pendingPeer.peerName }, "*");
+        pendingPeer = null;
+      }
+    } catch(e){}
+  }
+
+  /* ---- the chat page (in the frame) tells us what is going on ---- */
+  window.addEventListener("message", function(ev){
+    var d = ev.data || {};
+    if (!d.__wr) return;
+    if (d.__wr === "chatToken") {
+      chatToken = d.token || ""; chatId = d.id || "";
+      try { localStorage.setItem("wr_app_chat_token", chatToken);
+             localStorage.setItem("wr_app_chat_id", chatId); } catch(e){}
+      sendOpenPm();
+    } else if (d.__wr === "newPm") {
+      var key = (d.peer || "") + ":" + (d.ts || "");
+      if (key !== lastPmKey) { lastPmKey = key; showBanner(d.peer, d.from); }
+    } else if (d.__wr === "pmUnread") {
+      showBadge(d.n || 0);
+    }
+  });
+
+  /* The chat page runs inside the frame and keeps the session alive.
+     We poll the server ourselves with the same token so a private
+     message is noticed on EVERY page, even when the chat is closed. */
+  function pollPm(){
+    if (!chatToken) return;
+    try {
+      fetch("http://192.168.1.67:8099/api/inbox?token=" + encodeURIComponent(chatToken))
+        .then(function(r){ return r.json(); })
+        .then(function(r){
+          if (!r || !r.peers) return;
+          showBadge(r.total_unread || 0);
+          var nt = r.notify;
+          if (nt && nt.ts) {
+            var key = (nt.id || "") + ":" + nt.ts;
+            if (key !== lastPmKey) {
+              lastPmKey = key;
+              showBanner(nt.id, nt.from);
+            }
+          }
+        })
+        .catch(function(){});
+    } catch(e){}
+  }
+  setInterval(pollPm, 4000);
+
+  /* Load the chat page in the frame straight away so it can send us
+     its token - that way private messages are noticed on every page,
+     even before the chat is opened. */
+  try {
+    chatToken = localStorage.getItem("wr_app_chat_token") || "";
+    chatId = localStorage.getItem("wr_app_chat_id") || "";
+  } catch(e){}
+  function bootChat(){
+    var f = document.getElementById("chatFrame");
+    if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
+  }
+  if (document.readyState === "complete") bootChat();
+  else window.addEventListener("load", bootChat);
 })();
 </script>
 </body>
