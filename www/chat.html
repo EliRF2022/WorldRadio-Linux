@@ -164,7 +164,7 @@
         <span id="stats"></span>
         <span id="myRole" style="display:none"></span>
         <span style="display:flex;gap:6px">
-          <button id="pmBtn" style="display:none">PM</button>
+          <button id="pmBtn">PM</button>
           <button id="adminBtn" style="display:none">ADMIN</button>
           <button id="logoutBtn">Log out</button>
         </span>
@@ -388,7 +388,7 @@
 
         /* the private inbox button - only YOU can see your own count */
         var pb = $("pmBtn");
-        pb.style.display = (Object.keys(pmPeers).length || pmTotalUnread) ? "" : "none";
+        pb.style.display = "";                 /* everybody has the button */
         if (pmTotalUnread > 0) {
           pb.textContent = "PM " + pmTotalUnread;
           pb.classList.add("has");
@@ -464,7 +464,7 @@
     getJSON("/api/room?token=" + encodeURIComponent(me.token) + "&room=" + encodeURIComponent(me.room))
       .then(function (r) {
         if (r && r.error) {
-          if (r.error === "no session") { showJoin("Session expired - join again with your passcode."); }
+          if (r.error === "no session") { silentRejoin(); }
           else setStatus("reconnecting...", "bad");
           return;
         }
@@ -497,6 +497,32 @@
     }).catch(function () {});
   }
 
+  /* The session now lives until the user logs out by hand. If the
+     token ever goes stale (server restarted), rejoin quietly with the
+     stored passcode instead of throwing the user out. */
+  var rejoining = false;
+  function silentRejoin() {
+    if (rejoining || !me.token) return;
+    var pass = "";
+    try { pass = localStorage.getItem("wr_pass") || ""; } catch (e) {}
+    if (!pass) { showJoin("Session expired - join again with your passcode."); return; }
+    rejoining = true;
+    api("/api/join", { id: me.id, pass: pass, name: me.name, room: me.room })
+      .then(function (r) {
+        rejoining = false;
+        if (!r || r.error) { showJoin("Session expired - join again with your passcode."); return; }
+        me.token = r.token;
+        me.role = r.role || "user";
+        me.room = r.room || me.room;
+        try { localStorage.setItem("wr_token", me.token); } catch (e) {}
+        $("myRole").textContent = me.role;
+        $("myRole").className = (me.role === "admin" ? "admin" : "");
+        setStatus("connected", "ok");
+        poll();
+      })
+      .catch(function () { rejoining = false; showJoin("Session expired - join again with your passcode."); });
+  }
+
   function join() {
     var name = ($("name").value || "").trim() || me.name || "anon";
     var pass = $("pass").value || me.pass || "";
@@ -509,7 +535,11 @@
       if (!r || r.error) { $("err").textContent = (r && r.error) || "Join failed"; return; }
       me.token = r.token;
       me.role = r.role || "user";
-      try { localStorage.setItem("wr_token", me.token); } catch (e) {}
+      try {
+        localStorage.setItem("wr_token", me.token);
+        localStorage.setItem("wr_pass", pass);
+        localStorage.setItem("wr_name", name);
+      } catch (e) {}
       if (me.role === "admin" || me.role === "mod") {
         $("adminBtn").style.display = "";
         $("adminBtn").classList.add("on");
@@ -523,6 +553,7 @@
       rl.textContent = me.role;
       rl.className = (me.role === "admin" ? "admin" : "");
       localStorage.setItem("wr_role", me.role);
+      $("pmBtn").style.display = "";
       /* the server resolves the room - do not guess */
       me.room = r.room || (r.rooms && r.rooms[0] ? r.rooms[0].id : "general");
       localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
@@ -560,7 +591,7 @@
     }
     api("/api/msg", { token: me.token, room: me.room, text: t }).then(function (r) {
       if (r && r.error) {
-        if (r.error === "no session") { showJoin("Session expired - join again with your passcode."); return; }
+        if (r.error === "no session") { silentRejoin(); return; }
         $("err").textContent = r.error;
         return;
       }
@@ -670,6 +701,18 @@
             s3.appendChild(row);
           });
           b.appendChild(s3);
+        }
+
+        /* note about how privileges work */
+        if (me.role === "admin") {
+          var note = document.createElement("div");
+          note.id = "adminSec";
+          note.innerHTML = '<h3>About privileges</h3><div class="admRow" style="font-size:12px;opacity:.85">' +
+            "Everybody is a normal user. An admin is anybody who logs in with the admin code - " +
+            "no name gives anybody extra rights. The buttons below hand a person admin or mod " +
+            "rights for as long as they are online; nothing is stored against their name." +
+            '</div>';
+          b.appendChild(note);
         }
 
         /* danger zone */
@@ -802,6 +845,7 @@
       rl.textContent = me.role;
       rl.className = (me.role === "admin" ? "admin" : "");
       localStorage.setItem("wr_role", me.role);
+      $("pmBtn").style.display = "";
       showApp();
       poll();
       refreshRooms();
