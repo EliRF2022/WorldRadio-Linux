@@ -163,7 +163,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var roomNames = {};
-  var VERSION = "20261212.1";
+  var VERSION = "__CHAT_VERSION__";
   var me = { id: localStorage.getItem("wr_id") || ("u" + Math.random().toString(36).slice(2, 8)), name: "", token: "", room: "general", pass: "", role: "user" };
   var linkFails = 0, peopleCount = 0, msgCount = 0, seen = {};
   var pmPeer = null;          /* id of the person we are talking to privately */
@@ -290,9 +290,21 @@
     setStats();
   }
 
+  function newer(serverV, mine) {
+    /* compare 20261212.3 style strings numerically */
+    var a = String(serverV).split(".").map(Number);
+    var b = String(mine).split(".").map(Number);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] || 0, y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
   function checkVersion() {
     getJSON("/version.json?t=" + Date.now()).then(function (r) {
-      if (r && r.v && r.v !== VERSION) { $("upd").style.display = "block"; }
+      /* only nag when the server really is newer - a stale page used to
+         nag forever and "Reload" could never clear it */
+      if (r && r.v && newer(r.v, VERSION)) { $("upd").style.display = "block"; }
     }).catch(function () {});
   }
   $("updReload").onclick = function () { location.reload(); };
@@ -371,6 +383,7 @@
       if (!r || r.error) { $("err").textContent = (r && r.error) || "Join failed"; return; }
       me.token = r.token;
       me.role = r.role || "user";
+      try { localStorage.setItem("wr_token", me.token); } catch (e) {}
       if (me.role === "admin" || me.role === "mod") {
         $("adminBtn").style.display = "";
         $("adminBtn").classList.add("on");
@@ -463,7 +476,9 @@
           function mk(label, cls, act) {
             var b2 = document.createElement("button");
             b2.textContent = label; if (cls) b2.className = cls;
-            b2.onclick = function () { adminAction(act, m.id).then(renderAdmin); };
+            b2.onclick = function () {
+              adminAction(act, m.id, { target_name: m.name }).then(renderAdmin);
+            };
             row.appendChild(b2);
           }
           mk("Kick", "", "kick");
@@ -575,6 +590,7 @@
     try {
       localStorage.removeItem("wr_token");
       localStorage.removeItem("wr_role");
+      localStorage.removeItem("wr_id");
     } catch (e) {}
     $("adminBtn").style.display = "none";
     $("adminBtn").classList.remove("on");
@@ -605,7 +621,42 @@
       $("err").textContent = "You were signed in as " + lastRole + ". Tap Log out to switch to a normal user.";
     }
   } catch (e) {}
-  showJoin();
+
+  /* Resume a previous session so "Reload" keeps you in the chat */
+  function resume() {
+    var tok = "";
+    try { tok = localStorage.getItem("wr_token") || ""; } catch (e) {}
+    if (!tok) { showJoin(); return; }
+    api("/api/resume", { token: tok }).then(function (r) {
+      if (!r || r.error) {
+        try { localStorage.removeItem("wr_token"); } catch (e) {}
+        showJoin();
+        return;
+      }
+      me.token = r.token;
+      me.role = r.role || "user";
+      me.name = r.name || me.name;
+      me.room = r.room || me.room;
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      $("roomLabel").textContent = roomNames[me.room] || me.room;
+      renderRooms(r.rooms || []);
+      $("adminBtn").style.display = (me.role === "admin" || me.role === "mod") ? "" : "none";
+      if (me.role === "admin" || me.role === "mod") $("adminBtn").classList.add("on");
+      else $("adminBtn").classList.remove("on");
+      var rl = $("myRole");
+      rl.style.display = "";
+      rl.textContent = me.role;
+      rl.className = (me.role === "admin" ? "admin" : "");
+      localStorage.setItem("wr_role", me.role);
+      showApp();
+      poll();
+      refreshRooms();
+      setInterval(poll, 1500);
+      setInterval(refreshRooms, 20000);
+    }).catch(function () { showJoin(); });
+  }
+  resume();
 })();
 </script>
 </body>
