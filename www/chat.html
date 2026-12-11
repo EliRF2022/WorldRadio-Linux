@@ -48,6 +48,9 @@
   .msg.pm .pmtag { color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
   /* admin panel */
   #adminBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #logoutBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #myRole { color: var(--accent); font-size: 11px; font-weight: 700; }
+  #myRole.admin { color: #ffd166; }
   #adminBtn.on { color: #06121f; background: var(--accent); border-color: var(--accent); font-weight: 700; }
   #adminPanel { position: fixed; inset: 0; z-index: 120; background: #08111c; display: none; flex-direction: column; }
   #adminPanel.open { display: flex; }
@@ -129,7 +132,11 @@
       <div class="right">
         <span id="status">not connected</span>
         <span id="stats"></span>
-        <button id="adminBtn" style="display:none">ADMIN</button>
+        <span id="myRole" style="display:none"></span>
+        <span style="display:flex;gap:6px">
+          <button id="adminBtn" style="display:none">ADMIN</button>
+          <button id="logoutBtn">Log out</button>
+        </span>
       </div>
     </div>
     <div id="chat"></div>
@@ -161,8 +168,9 @@
   var linkFails = 0, peopleCount = 0, msgCount = 0, seen = {};
   var pmPeer = null;          /* id of the person we are talking to privately */
   var pmPeerName = "";
-  var pmPeers = {};           /* id -> true when that person has a new PM */
+  var pmPeers = {};           /* id -> number of private messages with that person */
   var adminOpen = false;
+  var lastOnline = null;
 
   function setPM(id, name) {
     pmPeer = id; pmPeerName = name || "";
@@ -245,9 +253,8 @@
       if (pmPeers[m.id]) {
         var badge = document.createElement("span");
         badge.id = "pmBadge";
-        badge.textContent = "1";
+        badge.textContent = String(pmPeers[m.id]);
         d.appendChild(badge);
-        pmPeers[m.id] = false;
       }
       if (m.id !== me.id) {
         d.title = "Tap for a private message";
@@ -301,9 +308,13 @@
     getJSON("/api/inbox?token=" + encodeURIComponent(me.token))
       .then(function (r) {
         if (!r || !r.peers) return;
+        pmPeers = {};
+        var counts = r.counts || {};
         (r.peers || []).forEach(function (p) {
-          if (p !== pmPeer) pmPeers[p] = true;
+          pmPeers[p] = counts[p] || 1;
         });
+        /* repaint the People panel so the badges show the counts */
+        if (typeof lastOnline !== "undefined" && lastOnline) renderPeople(lastOnline);
       })
       .catch(function () {});
   }
@@ -321,7 +332,8 @@
         }
         setStatus("connected", "ok");
         /* the People panel shows EVERYONE connected, whatever room they are in */
-        renderPeople(r.online && r.online.length ? r.online : r.members);
+        lastOnline = r.online && r.online.length ? r.online : r.members;
+        renderPeople(lastOnline);
         renderMessages(r.messages);
         checkVersion();
       })
@@ -366,6 +378,12 @@
         $("adminBtn").style.display = "none";
         $("adminBtn").classList.remove("on");
       }
+      /* show the role we actually got - so a plain user can see they are NOT admin */
+      var rl = $("myRole");
+      rl.style.display = "";
+      rl.textContent = me.role;
+      rl.className = (me.role === "admin" ? "admin" : "");
+      localStorage.setItem("wr_role", me.role);
       /* the server resolves the room - do not guess */
       me.room = r.room || (r.rooms && r.rooms[0] ? r.rooms[0].id : "general");
       localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
@@ -544,6 +562,32 @@
       .catch(function () {});
   }
 
+  $("logoutBtn").onclick = function () {
+    var t = me.token;
+    if (t) {
+      api("/api/logout", { token: t }).catch(function () {});
+    }
+    me.token = "";
+    me.role = "user";
+    pmPeer = null;
+    pmPeers = {};
+    lastOnline = null;
+    try {
+      localStorage.removeItem("wr_token");
+      localStorage.removeItem("wr_role");
+    } catch (e) {}
+    $("adminBtn").style.display = "none";
+    $("adminBtn").classList.remove("on");
+    $("myRole").style.display = "none";
+    $("chat").innerHTML = "";
+    $("peopleList").innerHTML = "";
+    $("roomsList").innerHTML = "";
+    $("roomLabel").textContent = "-";
+    setStatus("logged out", "");
+    $("stats").textContent = "";
+    showJoin("You are logged out. Enter your name and passcode to join again.");
+  };
+
   $("adminBtn").onclick = function () {
     adminOpen = !adminOpen;
     $("adminPanel").classList.toggle("open", adminOpen);
@@ -555,6 +599,12 @@
   };
 
   $("name").value = me.name;
+  try {
+    var lastRole = localStorage.getItem("wr_role");
+    if (lastRole && lastRole !== "user") {
+      $("err").textContent = "You were signed in as " + lastRole + ". Tap Log out to switch to a normal user.";
+    }
+  } catch (e) {}
   showJoin();
 })();
 </script>
