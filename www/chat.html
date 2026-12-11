@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121e2c; --center: #0c1520; --line: #1f3044;
+    --ink: #e6eef7; --dim: #93a6b8; --accent: #4ea1ff; --ok: #54d18c; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--ink); }
+  #join { max-width: 360px; margin: 10vh auto; background: var(--panel); padding: 22px; border-radius: 10px; box-shadow: 0 2px 14px rgba(0,0,0,.4); }
+  #join h1 { font-size: 20px; margin: 0 0 14px; }
+  #join label { display: block; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+  #join input { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); }
+  #join button { margin-top: 16px; width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  #err { color: #ff8b8b; font-size: 14px; margin-top: 10px; min-height: 18px; }
+  #app { display: grid; grid-template-columns: 190px 1fr 210px; grid-template-rows: 1fr auto; height: 100vh; }
+  #left, #right { background: var(--panel); overflow-y: auto; padding: 10px; }
+  #left { border-right: 1px solid var(--line); }
+  #right { border-left: 1px solid var(--line); }
+  .panelTitle { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 4px 0 8px; }
+  .roomItem, .person { padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+  .roomItem:hover, .person:hover { background: #182739; }
+  .roomItem.active { background: #1b2f45; font-weight: 600; }
+  .person.me { color: var(--accent); font-weight: 600; }
+  #center { display: flex; flex-direction: column; overflow: hidden; background: var(--center); }
+  #head { padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 15px; display: flex; justify-content: space-between; gap: 10px; }
+  #head .roomName { font-weight: 600; }
+  #head .right { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; }
+  #status.ok { color: var(--ok); }
+  #status.bad { color: var(--bad); }
+  #status { font-weight: 600; }
+  #stats { color: var(--dim); font-size: 11px; }
+  #chat { flex: 1; overflow-y: auto; padding: 14px; }
+  .msg { margin: 8px 0; font-size: 15px; line-height: 1.35; }
+  .msg .who { color: var(--accent); font-weight: 600; }
+  .msg.sys { color: var(--dim); font-size: 13px; }
+  #composer { grid-column: 1 / -1; display: flex; gap: 10px; padding: 12px; background: var(--panel); border-top: 1px solid var(--line); }
+  #txt { flex: 1; padding: 13px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); }
+  #send { padding: 13px 22px; font-size: 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  #upd { position: fixed; top: 0; left: 0; right: 0; background: #1b2f45; color: var(--ink); padding: 10px 12px; font-size: 14px; z-index: 60; text-align: center; }
+  #upd button { margin-left: 10px; padding: 6px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  /* private message bubble */
+  .msg.pm { background: #14283f; border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 6px; }
+  .msg.pm .pmtag { color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+  /* admin panel */
+  #adminBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #adminBtn.on { color: #06121f; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  #adminPanel { position: fixed; inset: 0; z-index: 120; background: #08111c; display: none; flex-direction: column; }
+  #adminPanel.open { display: flex; }
+  #adminHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 700; }
+  #adminHead button { background: var(--accent); color: #06121f; border: 0; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 700; }
+  #adminBody { flex: 1; overflow-y: auto; padding: 12px; }
+  #adminSec { margin-bottom: 18px; }
+  #adminSec h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+  .admRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-radius: 7px; margin-bottom: 6px; font-size: 14px; }
+  .admRow .nm { flex: 1; }
+  .admRow button { background: #1c2f45; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+  .admRow button.danger { background: #4a1f2a; color: #ffb3b3; border-color: #6b2a36; }
+  #adminRoomAdd { display: flex; gap: 8px; margin-top: 6px; }
+  #adminRoomAdd input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #27405a; background: #0d1725; color: var(--ink); }
+  #adminRoomAdd button { padding: 10px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 700; }
+  #pmBadge { background: var(--accent); color: #06121f; border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 700; margin-left: 6px; }
+  #pmTitle { color: var(--accent); font-weight: 700; }
+  #adminLoginBtn { margin-top: 12px; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  #adminLoginRow { display: none; margin-top: 10px; }
+  #adminLoginRow.show { display: block; }
+  #adminPass { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); margin-bottom: 8px; }
+
+  /* ---- ANDROID / PHONE LAYOUT -------------------------------------------
+     The composer MUST sit at the very bottom, rooms on the left and people
+     on the right side by side, chat in the middle. */
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+    /* the side panels scroll - hide the scrollbar so it does not show as a white bar */
+    #left, #right, #chat, #adminBody { scrollbar-width: none; -ms-overflow-style: none; }
+    #left::-webkit-scrollbar, #right::-webkit-scrollbar, #chat::-webkit-scrollbar, #adminBody::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    #left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+            max-height: 116px; overflow-y: auto; padding: 6px; }
+    #right { grid-column: 2; grid-row: 1; border-left: 0; border-bottom: 1px solid var(--line);
+             max-height: 116px; overflow-y: auto; padding: 6px; }
+    #left .panelTitle, #right .panelTitle { font-size: 10px; margin: 2px 0 4px; }
+    #center { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
+    #head { padding: 7px 10px; font-size: 13px; }
+    #chat { padding: 8px; }
+    .msg { font-size: 15px; }
+    #composer { grid-column: 1 / -1; grid-row: 3; padding: 8px; gap: 8px; }
+    #txt { padding: 12px; font-size: 16px; }
+    #send { padding: 12px 18px; font-size: 15px; }
+    #upd { font-size: 12px; }
+    #adminBody { padding: 8px; }
+    .admRow { font-size: 13px; padding: 7px 8px; }
+  }
+  /* very small phones: keep the two side panels but shorter */
+  @media (max-width: 400px) {
+    #left, #right { max-height: 92px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="join">
+  <h1>Chat</h1>
+  <label>Your name</label>
+  <input id="name" maxlength="24" placeholder="name">
+  <label>Passcode</label>
+  <input id="pass" type="password" placeholder="passcode">
+  <button id="go">Join</button>
+  <button id="adminLoginBtn">Admin login</button>
+  <div id="adminLoginRow">
+    <label>Admin code</label>
+    <input id="adminPass" type="password" placeholder="admin code">
+  </div>
+  <div id="err"></div>
+</div>
+
+<div id="app" style="display:none">
+  <div id="upd" style="display:none">New version available. <button id="updReload">Reload</button></div>
+  <div id="left">
+    <div class="panelTitle">Rooms</div>
+    <div id="roomsList"></div>
+  </div>
+  <div id="center">
+    <div id="head">
+      <span class="roomName" id="roomLabel">-</span>
+      <div class="right">
+        <span id="status">not connected</span>
+        <span id="stats"></span>
+        <button id="adminBtn" style="display:none">ADMIN</button>
+      </div>
+    </div>
+    <div id="chat"></div>
+  </div>
+  <div id="right">
+    <div class="panelTitle">People</div>
+    <div id="peopleList"></div>
+  </div>
+  <div id="composer">
+    <input id="txt" placeholder="Type a message..." maxlength="2000">
+    <button id="send">Send</button>
+  </div>
+</div>
+
+<div id="adminPanel">
+  <div id="adminHead">
+    <span>Admin</span>
+    <button id="adminClose">Close</button>
+  </div>
+  <div id="adminBody"></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var roomNames = {};
+  var VERSION = "20261212.1";
+  var me = { id: localStorage.getItem("wr_id") || ("u" + Math.random().toString(36).slice(2, 8)), name: "", token: "", room: "general", pass: "", role: "user" };
+  var linkFails = 0, peopleCount = 0, msgCount = 0, seen = {};
+  var pmPeer = null;          /* id of the person we are talking to privately */
+  var pmPeerName = "";
+  var pmPeers = {};           /* id -> true when that person has a new PM */
+  var adminOpen = false;
+
+  function setPM(id, name) {
+    pmPeer = id; pmPeerName = name || "";
+    var lbl = $("roomLabel");
+    if (pmPeer) {
+      lbl.innerHTML = '<span id="pmTitle">Private \u00b7 ' + esc(pmPeerName) + "</span>";
+      lbl.style.cursor = "pointer";
+    } else {
+      lbl.textContent = roomNames[me.room] || me.room;
+      lbl.style.cursor = "default";
+    }
+    $("txt").placeholder = pmPeer ? "Private message to " + pmPeerName + "..." : "Type a message...";
+    poll();
+  }
+  $("roomLabel").onclick = function () { if (pmPeer) setPM(null, ""); };
+
+  function setStatus(text, kind) {
+    var s = $("status");
+    s.textContent = text;
+    s.className = kind || "";
+  }
+  function setStats() {
+    $("stats").textContent = "people " + peopleCount + " \u00b7 msgs " + msgCount;
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var CHAT_HOME = "http://192.168.1.67:8099";
+  function api(path, body) {
+    var opt = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch(path, opt).then(function (r) { return r.json(); }).catch(function () {
+      return fetch(CHAT_HOME + path, opt).then(function (r) { return r.json(); });
+    });
+  }
+  function getJSON(path) {
+    return fetch(path).then(function (r) { return r.json(); }).catch(function () {
+      return fetch(CHAT_HOME + path).then(function (r) { return r.json(); });
+    });
+  }
+
+  function showJoin(msg) {
+    $("join").style.display = "block";
+    $("app").style.display = "none";
+    if (msg) $("err").textContent = msg;
+  }
+  function showApp() {
+    $("join").style.display = "none";
+    $("app").style.display = "grid";
+  }
+
+  function renderRooms(rooms) {
+    var box = $("roomsList");
+    box.innerHTML = "";
+    (rooms || []).forEach(function (r) {
+      var d = document.createElement("div");
+      d.className = "roomItem" + (r.id === me.room ? " active" : "");
+      d.textContent = r.name || r.id;
+      d.onclick = function () { switchRoom(r.id); };
+      box.appendChild(d);
+    });
+  }
+
+  function renderPeople(members) {
+    var seenIds = {};
+    var list = (members || []).filter(function (m) { if (seenIds[m.id]) return false; seenIds[m.id] = 1; return 1; });
+    var box = $("peopleList");
+    box.innerHTML = "";
+    list.forEach(function (m) {
+      var d = document.createElement("div");
+      d.className = "person" + (m.id === me.id ? " me" : "");
+      var who = document.createElement("span");
+      who.textContent = m.name + (m.role === "admin" ? " *" : "") + (m.id === me.id ? " (you)" : "");
+      d.appendChild(who);
+      if (pmPeers[m.id]) {
+        var badge = document.createElement("span");
+        badge.id = "pmBadge";
+        badge.textContent = "1";
+        d.appendChild(badge);
+        pmPeers[m.id] = false;
+      }
+      if (m.id !== me.id) {
+        d.title = "Tap for a private message";
+        d.onclick = function () { setPM(m.id, m.name); };
+      }
+      box.appendChild(d);
+    });
+    peopleCount = list.length;
+    setStats();
+  }
+
+  function renderMessages(list) {
+    var box = $("chat");
+    box.innerHTML = "";
+    seen = {};
+    msgCount = 0;
+    (list || []).forEach(function (m) {
+      var k = m.id + ":" + m.ts + ":" + m.text;
+      if (seen[k]) return;
+      seen[k] = 1;
+      var d = document.createElement("div");
+      if (m.t === "sys") { d.className = "msg sys"; d.textContent = m.text; }
+      else if (m.t === "pm") {
+        d.className = "msg pm";
+        d.innerHTML = '<span class="pmtag">PRIVATE</span> <span class="who">' +
+          esc(m.from) + ":</span> " + esc(m.text);
+      }
+      else { d.className = "msg"; d.innerHTML = '<span class="who">' + esc(m.from) + ":</span> " + esc(m.text); }
+      box.appendChild(d);
+      msgCount++;
+    });
+    box.scrollTop = box.scrollHeight;
+    setStats();
+  }
+
+  function checkVersion() {
+    getJSON("/version.json?t=" + Date.now()).then(function (r) {
+      if (r && r.v && r.v !== VERSION) { $("upd").style.display = "block"; }
+    }).catch(function () {});
+  }
+  $("updReload").onclick = function () { location.reload(); };
+
+  function pollPM() {
+    if (!me.token || !pmPeer) return;
+    getJSON("/api/pms?token=" + encodeURIComponent(me.token) + "&peer=" + encodeURIComponent(pmPeer))
+      .then(function (r) { if (r && r.messages) renderMessages(r.messages); })
+      .catch(function () {});
+  }
+  function pollInbox() {
+    if (!me.token) return;
+    getJSON("/api/inbox?token=" + encodeURIComponent(me.token))
+      .then(function (r) {
+        if (!r || !r.peers) return;
+        (r.peers || []).forEach(function (p) {
+          if (p !== pmPeer) pmPeers[p] = true;
+        });
+      })
+      .catch(function () {});
+  }
+
+  function poll() {
+    if (!me.token) return;
+    if (pmPeer) { pollPM(); pollInbox(); return; }
+    pollInbox();
+    getJSON("/api/room?token=" + encodeURIComponent(me.token) + "&room=" + encodeURIComponent(me.room))
+      .then(function (r) {
+        if (r && r.error) {
+          if (r.error === "no session") { showJoin("Session expired - join again with your passcode."); }
+          else setStatus("reconnecting...", "bad");
+          return;
+        }
+        setStatus("connected", "ok");
+        renderPeople(r.members);
+        renderMessages(r.messages);
+        checkVersion();
+      })
+      .catch(function () { setStatus("reconnecting...", "bad"); });
+  }
+
+  function switchRoom(room) {
+    if (!room || room === me.room || !me.token) return;
+    me.room = room;
+    $("roomLabel").textContent = roomNames[room] || room;
+    renderRooms(JSON.parse(localStorage.getItem("wr_rooms") || "[]"));
+    poll();
+  }
+
+  function join() {
+    var name = ($("name").value || "").trim() || me.name || "anon";
+    var pass = $("pass").value || me.pass || "";
+    me.name = name; me.pass = pass;
+    localStorage.setItem("wr_id", me.id);
+    localStorage.setItem("wr_name", name);
+    $("err").textContent = "";
+    var admin = ($("adminPass").value || "").trim();
+    api("/api/join", { id: me.id, pass: pass, name: name, room: me.room, admin: admin }).then(function (r) {
+      if (!r || r.error) { $("err").textContent = (r && r.error) || "Join failed"; return; }
+      me.token = r.token;
+      me.role = r.role || "user";
+      if (me.role === "admin" || me.role === "mod") {
+        $("adminBtn").style.display = "";
+        $("adminBtn").classList.add("on");
+      }
+      me.room = r.rooms && r.rooms[0] ? r.rooms[0].id : "general";
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      $("roomLabel").textContent = me.room;
+      renderRooms(r.rooms || []);
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      showApp();
+      poll();
+      setInterval(poll, 1500);
+      setTimeout(function () { $("txt").focus(); }, 100);
+    }).catch(function () { $("err").textContent = "Server not reachable"; });
+  }
+
+  $("adminLoginBtn").onclick = function () {
+    var r = $("adminLoginRow");
+    r.style.display = (r.style.display === "block") ? "none" : "block";
+  };
+  $("go").onclick = join;
+  $("pass").addEventListener("keydown", function (e) { if (e.key === "Enter") join(); });
+  $("name").addEventListener("keydown", function (e) { if (e.key === "Enter") join(); });
+
+  $("send").onclick = function () {
+    var t = ($("txt").value || "").trim();
+    if (!t) return;
+    if (pmPeer) {
+      api("/api/pm", { token: me.token, to: pmPeer, text: t }).then(function (r) {
+        if (r && r.error) { $("err").textContent = r.error; return; }
+        $("txt").value = "";
+        pollPM();
+      }).catch(function () {});
+      return;
+    }
+    api("/api/msg", { token: me.token, room: me.room, text: t }).then(function (r) {
+      if (r && r.error) {
+        if (r.error === "no session") { showJoin("Session expired - join again with your passcode."); return; }
+        $("err").textContent = r.error;
+        return;
+      }
+      $("txt").value = "";
+      poll();
+    }).catch(function () {});
+  };
+  $("txt").addEventListener("keydown", function (e) { if (e.key === "Enter") $("send").click(); });
+
+  /* ---------------- admin panel ---------------- */
+  function adminAction(action, target, extra) {
+    var body = { token: me.token, action: action, target: target || "" };
+    if (extra) for (var k in extra) body[k] = extra[k];
+    return api("/api/action", body).then(function (r) {
+      if (r && r.error) { $("err").textContent = r.error; return r; }
+      return r;
+    });
+  }
+
+  function renderAdmin() {
+    if (!me.token) return;
+    getJSON("/api/admin?token=" + encodeURIComponent(me.token))
+      .then(function (r) {
+        if (!r || r.error) { $("adminBody").innerHTML = "<p style='color:#ff8b8b'>" + esc(r && r.error || "no access") + "</p>"; return; }
+        var b = $("adminBody");
+        b.innerHTML = "";
+
+        /* people */
+        var s1 = document.createElement("div");
+        s1.id = "adminSec";
+        s1.innerHTML = "<h3>People online (" + (r.members || []).length + ")</h3>";
+        (r.members || []).forEach(function (m) {
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm";
+          nm.textContent = m.name + (m.role === "admin" ? " [admin]" : m.role === "mod" ? " [mod]" : "") + " · " + m.room;
+          row.appendChild(nm);
+          function mk(label, cls, act) {
+            var b2 = document.createElement("button");
+            b2.textContent = label; if (cls) b2.className = cls;
+            b2.onclick = function () { adminAction(act, m.id).then(renderAdmin); };
+            row.appendChild(b2);
+          }
+          mk("Kick", "", "kick");
+          mk("Ban", "danger", "ban");
+          mk(m.muted ? "Unmute" : "Mute", "", m.muted ? "unmute" : "mute");
+          if (me.role === "admin") mk(m.role === "user" ? "Make mod" : "Demote", "", "promote");
+          s1.appendChild(row);
+        });
+        b.appendChild(s1);
+
+        /* rooms */
+        var s2 = document.createElement("div");
+        s2.id = "adminSec";
+        s2.innerHTML = "<h3>Rooms</h3>";
+        (r.rooms || []).forEach(function (rm) {
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm"; nm.textContent = rm.name;
+          row.appendChild(nm);
+          if (me.role === "admin") {
+            var del = document.createElement("button");
+            del.className = "danger"; del.textContent = "Delete";
+            del.onclick = function () { adminAction("delroom", "", { room: rm.id }).then(renderAdmin); };
+            row.appendChild(del);
+          }
+          s2.appendChild(row);
+        });
+        var add = document.createElement("div");
+        add.id = "adminRoomAdd";
+        var inp = document.createElement("input");
+        inp.id = "adminRoomName"; inp.placeholder = "New room name";
+        var btn = document.createElement("button");
+        btn.textContent = "Create";
+        btn.onclick = function () {
+          var v = (inp.value || "").trim();
+          if (!v) return;
+          adminAction("room", "", { name: v }).then(function () { inp.value = ""; renderAdmin(); });
+        };
+        add.appendChild(inp); add.appendChild(btn);
+        s2.appendChild(add);
+        b.appendChild(s2);
+
+        /* banned */
+        var bans = Object.keys(r.bans || {});
+        if (bans.length) {
+          var s3 = document.createElement("div");
+          s3.id = "adminSec";
+          s3.innerHTML = "<h3>Banned</h3>";
+          bans.forEach(function (bid) {
+            var row = document.createElement("div");
+            row.className = "admRow";
+            var nm = document.createElement("span");
+            nm.className = "nm"; nm.textContent = bid;
+            row.appendChild(nm);
+            var un = document.createElement("button");
+            un.textContent = "Unban";
+            un.onclick = function () { adminAction("unban", bid).then(renderAdmin); };
+            row.appendChild(un);
+            s3.appendChild(row);
+          });
+          b.appendChild(s3);
+        }
+
+        /* danger zone */
+        if (me.role === "admin") {
+          var s4 = document.createElement("div");
+          s4.id = "adminSec";
+          s4.innerHTML = "<h3>Server</h3>";
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm"; nm.textContent = "Reset every passcode (new setup code is shown)";
+          row.appendChild(nm);
+          var rst = document.createElement("button");
+          rst.className = "danger"; rst.textContent = "Reset";
+          rst.onclick = function () {
+            adminAction("resetpw", "").then(function (r2) {
+              if (r2 && r2.setup) {
+                var p = document.createElement("div");
+                p.style.color = "#ffb3b3"; p.style.marginTop = "8px"; p.style.fontSize = "13px";
+                p.textContent = "New setup code: " + r2.setup;
+                row.appendChild(p);
+              }
+              renderAdmin();
+            });
+          };
+          row.appendChild(rst);
+          s4.appendChild(row);
+          b.appendChild(s4);
+        }
+      })
+      .catch(function () {});
+  }
+
+  $("adminBtn").onclick = function () {
+    adminOpen = !adminOpen;
+    $("adminPanel").classList.toggle("open", adminOpen);
+    if (adminOpen) renderAdmin();
+  };
+  $("adminClose").onclick = function () {
+    adminOpen = false;
+    $("adminPanel").classList.remove("open");
+  };
+
+  $("name").value = me.name;
+  showJoin();
+})();
+</script>
+</body>
+</html>

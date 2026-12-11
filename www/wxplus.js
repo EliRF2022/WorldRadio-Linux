@@ -98,8 +98,8 @@
       var g = num(gust[i]);
       if (g !== null && g >= 60) out.push({ k: 2, t: 'High wind ' + when + ' \u2014 gusts to ' + Math.round(g * 0.621371) + ' mph' });
       var lo = num(tmin[i]);
-      if (lo !== null && lo <= 0) out.push({ k: 3, t: 'Freeze ' + (i === 0 ? 'tonight' : 'tomorrow night') + ' \u2014 low ' + lo + '\u00b0C' });
-      else if (lo !== null && lo <= 2) out.push({ k: 3, t: 'Frost possible ' + when + ' night \u2014 low ' + lo + '\u00b0C' });
+      if (lo !== null && lo <= 0) out.push({ k: 3, t: 'Freeze ' + (i === 0 ? 'tonight' : 'tomorrow night') + ' \u2014 low ' + fmtT(lo, false) + (window.unitSym ? window.unitSym() : '\u00b0C') });
+      else if (lo !== null && lo <= 2) out.push({ k: 3, t: 'Frost possible ' + when + ' night \u2014 low ' + fmtT(lo, false) + (window.unitSym ? window.unitSym() : '\u00b0C') });
     }
     return out;
   }
@@ -327,8 +327,10 @@
     } catch (e) {}
     var hi = num(day.temperature_2m_max && day.temperature_2m_max[0]);
     var lo = num(day.temperature_2m_min && day.temperature_2m_min[0]);
+    /* the high and low were printed as raw Celsius, so the card showed the
+       current temperature in Fahrenheit and the day's range in Celsius */
     if (hi !== null && lo !== null && typeof window.fmtTemp === 'function') {
-      set('homeWxHiLo', Math.round(hi) + '\u00b0 / ' + Math.round(lo) + '\u00b0');
+      set('homeWxHiLo', window.fmtTemp(hi, false) + '\u00b0 / ' + window.fmtTemp(lo, false) + '\u00b0');
     }
   }
 

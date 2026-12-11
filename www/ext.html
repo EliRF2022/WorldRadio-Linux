@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewer</title>
+<style>
+  html, body { margin:0; padding:0; background:#0b0f14; color:#e8eef6;
+               font:14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  #bar { position:sticky; top:0; z-index:5; display:flex; gap:6px; align-items:center;
+         padding:8px 10px; background:#111820; border-bottom:1px solid #22303f; }
+  #bar b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  button { background:#1b2634; border:1px solid #2c3a4d; color:#e8eef6;
+           border-radius:8px; padding:7px 11px; font-size:14px; }
+  button:active { background:#25344a; }
+  #stage { position:relative; overflow:hidden; }
+  iframe { border:0; width:1280px; height:2600px; background:#fff;
+           transform-origin:top left; }
+  #tip { padding:10px; color:#8fa3b8; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b id="ttl">Loading…</b>
+  <button id="fit" title="fit the whole page">Fit</button>
+  <button id="out" title="open in the phone browser">Outside</button>
+</div>
+<div id="stage"><iframe id="f" title="page"></iframe></div>
+<div id="tip">The whole page is scaled to fit your phone · drag up and down to scroll it ·
+pinch to zoom · “Outside” opens it in the phone browser, where you can use “Desktop site”</div>
+<script>
+(function () {
+  'use strict';
+  function q(k) {
+    var m = new RegExp('[?&]' + k + '=([^&]*)').exec(location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+  }
+  var url   = q('url');
+  var ttl   = q('title') || 'Viewer';
+  var f     = document.getElementById('f');
+  var stage = document.getElementById('stage');
+  var BASE  = 1280;          /* the desktop width the site was built for */
+  var IH    = 2600;          /* how much of the page we show */
+  var baseW = window.innerWidth;   /* the phone width - NOT the current innerWidth,
+                                      which grows when the content is wider */
+  var scale = 1;
+
+  document.getElementById('ttl').textContent = ttl;
+  if (url) f.src = url;
+
+  /* The site keeps its own 1280 px layout and is scaled down to the phone
+     width, so the menu and the search box are on screen instead of off-page.
+     The scale is measured against the PHONE width, not the current
+     innerWidth - that grows as soon as the scaled content is wider than the
+     screen, and using it made the Fit button do nothing. */
+  function fit() {
+    scale = Math.min(1, baseW / BASE);
+    f.style.transform = 'scale(' + scale + ')';
+    stage.style.height = (IH * scale) + 'px';
+  }
+  document.getElementById('fit').onclick = fit;
+  document.getElementById('out').onclick = function () {
+    try {
+      if (typeof Bridge !== 'undefined' && Bridge.openUrl) { Bridge.openUrl(url); return; }
+    } catch (e) {}
+    window.open(url, '_blank');
+  };
+  window.addEventListener('resize', function () {
+    /* a rotation changes the phone width; the viewport only grows when the
+       content is wider, so ignore that case */
+    if (document.documentElement.scrollWidth > window.innerWidth + 2) return;
+    baseW = window.innerWidth;
+    fit();
+  });
+  /* test hooks */
+  window.__extFit = fit;
+  window.__extScale = function () { return scale; };
+  fit();
+})();
+</script>
+</body>
+</html>
