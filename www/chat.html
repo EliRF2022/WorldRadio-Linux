@@ -63,6 +63,12 @@
   #txt { flex: 1; padding: 13px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); }
   #send { padding: 13px 22px; font-size: 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
   #upd { position: fixed; top: 0; left: 0; right: 0; background: #1b2f45; color: var(--ink); padding: 10px 12px; font-size: 14px; z-index: 60; text-align: center; }
+  /* jump to the newest - only while the reader is up in the history */
+  #jumpBtn { position: absolute; right: 12px; bottom: 10px; z-index: 5; display: none;
+             align-items: center; gap: 5px; background: var(--accent); color: #06121f;
+             border: 0; border-radius: 999px; padding: 7px 13px; font-size: 12px;
+             font-weight: 700; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.45); }
+  #jumpBtn:hover { filter: brightness(1.1); }
   #upd button { margin-left: 10px; padding: 6px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
   /* private message banner - only the person who received it sees this */
   #pmNotice { position: fixed; top: 0; left: 0; right: 0; background: #123a2a; color: #d7ffe9;
@@ -201,6 +207,7 @@
     <div id="roomsList"></div>
   </div>
   <div id="center">
+    <button id="jumpBtn">&#8595; newest</button>
     <div id="head">
       <span class="roomName" id="roomLabel">-</span>
       <div class="right">
@@ -495,8 +502,39 @@
     setStats();
   }
 
+  /* the last list we drew - if it is the same, do not touch the window */
+  var lastMsgSig = "";
+  /* how far from the bottom the reader has scrolled */
+  var anchorDist = 0;
+  var atBottom = true;
+
+  function msgSignature(list) {
+    var parts = [];
+    (list || []).forEach(function (m) {
+      parts.push(m.id + ":" + m.ts + ":" + (m.text || "") + ":" + (m.img ? m.img.url : ""));
+    });
+    return parts.join("|");
+  }
+
+  /* keep the reader where they were, even while pictures load */
+  function holdAnchor() {
+    var box = $("chat");
+    if (atBottom) { box.scrollTop = box.scrollHeight; return; }
+    box.scrollTop = Math.max(0, box.scrollHeight - anchorDist);
+  }
+
   function renderMessages(list) {
     var box = $("chat");
+
+    /* nothing new - leave the window exactly as the reader left it */
+    var sig = msgSignature(list);
+    if (sig === lastMsgSig) { setStats(); return; }
+    lastMsgSig = sig;
+
+    /* where are we now? */
+    var atBottomBefore = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+    var distBefore = box.scrollHeight - box.scrollTop;
+
     box.innerHTML = "";
     seen = {};
     msgCount = 0;
@@ -523,6 +561,7 @@
             pic2.replaceWith(g);
           };
           pic2.onclick = function () { openPic(m.img.url, m.img.name); };
+          pic2.onload = function () { holdAnchor(); };
           d.appendChild(pic2);
         }
         if (pmPeer) {
@@ -558,15 +597,45 @@
             pic.replaceWith(g);
           };
           pic.onclick = function () { openPic(m.img.url, m.img.name); };
+          /* a picture changes the height when it loads - keep the
+             reader's place instead of letting the page jump */
+          pic.onload = function () { holdAnchor(); };
           d.appendChild(pic);
         }
       }
       box.appendChild(d);
       msgCount++;
     });
-    box.scrollTop = box.scrollHeight;
+
+    /* put the reader back where they were */
+    if (atBottomBefore) {
+      atBottom = true;
+      anchorDist = 0;
+      box.scrollTop = box.scrollHeight;
+    } else {
+      atBottom = false;
+      anchorDist = distBefore;
+      box.scrollTop = Math.max(0, box.scrollHeight - anchorDist);
+    }
     setStats();
+    updateJumpBtn();
   }
+
+  /* a small "jump to the newest" button that shows only when the
+     reader has scrolled up */
+  function updateJumpBtn() {
+    var b = $("jumpBtn");
+    if (!b) return;
+    var box = $("chat");
+    var near = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+    atBottom = near;
+    if (near) { anchorDist = 0; b.style.display = "none"; }
+    else {
+      anchorDist = box.scrollHeight - box.scrollTop;
+      b.style.display = "flex";
+    }
+  }
+  $("chat").addEventListener("scroll", updateJumpBtn);
 
   function newer(serverV, mine) {
     /* compare 20261212.3 style strings numerically */
@@ -586,6 +655,13 @@
     }).catch(function () {});
   }
   $("updReload").onclick = function () { location.reload(); };
+  $("jumpBtn").onclick = function () {
+    var box = $("chat");
+    atBottom = true;
+    anchorDist = 0;
+    box.scrollTop = box.scrollHeight;
+    updateJumpBtn();
+  };
 
   function pollPM() {
     if (!me.token || !pmPeer) return;
