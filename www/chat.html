@@ -100,32 +100,55 @@
   #adminPass { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); margin-bottom: 8px; }
 
   /* ---- ANDROID / PHONE LAYOUT -------------------------------------------
-     The composer MUST sit at the very bottom, rooms on the left and people
-     on the right side by side, chat in the middle. */
+     Same 3 columns as the server - rooms on the LEFT, the chat in the
+     MIDDLE and people on the RIGHT - but scaled down so it all fits on a
+     narrow phone screen instead of being cramped. The side panels shrink
+     with the screen, the chat keeps whatever room is left. */
   @media (max-width: 760px) {
-    #app { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+    /* rooms | chat | people - the side panels take a % so they shrink
+       with the screen and the chat always keeps the middle */
+    #app { grid-template-columns: 22% minmax(0, 1fr) 26%;
+           grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
     /* the side panels scroll - hide the scrollbar so it does not show as a white bar */
     #left, #right, #chat, #adminBody { scrollbar-width: none; -ms-overflow-style: none; }
     #left::-webkit-scrollbar, #right::-webkit-scrollbar, #chat::-webkit-scrollbar, #adminBody::-webkit-scrollbar { width: 0; height: 0; display: none; }
-    #left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
-            max-height: 116px; overflow-y: auto; padding: 6px; }
-    #right { grid-column: 2; grid-row: 1; border-left: 0; border-bottom: 1px solid var(--line);
-             max-height: 116px; overflow-y: auto; padding: 6px; }
-    #left .panelTitle, #right .panelTitle { font-size: 10px; margin: 2px 0 4px; }
-    #center { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
-    #head { padding: 7px 10px; font-size: 13px; }
-    #chat { padding: 8px; }
-    .msg { font-size: 15px; }
-    #composer { grid-column: 1 / -1; grid-row: 3; padding: 8px; gap: 8px; }
-    #txt { padding: 12px; font-size: 16px; }
-    #send { padding: 12px 18px; font-size: 15px; }
+    #left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line);
+            padding: 5px 4px; overflow-y: auto; overflow-x: hidden; }
+    #right { grid-column: 3; grid-row: 1; border-left: 1px solid var(--line);
+             padding: 5px 4px; overflow-y: auto; overflow-x: hidden; }
+    #center { grid-column: 2; grid-row: 1; min-height: 0; min-width: 0; }
+    /* the side panels get smaller text so names fit the narrow column */
+    #left .panelTitle, #right .panelTitle { font-size: 9px; margin: 1px 0 4px;
+      letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .roomItem, .person { padding: 5px 5px; border-radius: 5px; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* the composer stays at the very bottom, full width */
+    #head { padding: 6px 8px; font-size: 12px; gap: 6px; }
+    #head .roomName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #head .right { font-size: 10px; flex-shrink: 0; }
+    #chat { padding: 7px; }
+    .msg { font-size: 14px; margin: 6px 0; }
+    #composer { grid-column: 1 / -1; grid-row: 2; padding: 7px; gap: 7px; }
+    #txt { padding: 11px; font-size: 16px; min-width: 0; }
+    #send { padding: 11px 15px; font-size: 14px; flex-shrink: 0; }
     #upd { font-size: 12px; }
     #adminBody { padding: 8px; }
-    .admRow { font-size: 13px; padding: 7px 8px; }
+    .admRow { font-size: 13px; padding: 7px 8px; flex-wrap: wrap; }
+    .admRow .nm { min-width: 100%; }
   }
-  /* very small phones: keep the two side panels but shorter */
-  @media (max-width: 400px) {
-    #left, #right { max-height: 92px; }
+  /* very narrow phones - shrink the sides a bit more */
+  @media (max-width: 420px) {
+    #app { grid-template-columns: 24% minmax(0, 1fr) 28%; }
+    .roomItem, .person { font-size: 11px; padding: 4px 4px; }
+    #left .panelTitle, #right .panelTitle { font-size: 8.5px; }
+    #head { padding: 5px 6px; font-size: 11px; }
+    .msg { font-size: 13px; }
+    #txt { padding: 10px; font-size: 16px; }
+    #send { padding: 10px 12px; font-size: 13px; }
+  }
+  /* the admin buttons need room - stack them instead of squeezing */
+  @media (max-width: 760px) {
+    .admRow button { padding: 6px 10px; font-size: 12px; flex: 0 0 auto; }
   }
 </style>
 </head>
@@ -287,6 +310,12 @@
     $("app").style.display = "none";
     if (msg) $("err").textContent = msg;
   }
+  /* an admin kicked us - say so instead of silently rejoining */
+  function wasKicked() {
+    me.token = "";
+    try { localStorage.removeItem("wr_token"); } catch (e) {}
+    showJoin("You were kicked by an administrator.");
+  }
   function showApp() {
     $("join").style.display = "none";
     $("app").style.display = "grid";
@@ -392,13 +421,17 @@
   function pollPM() {
     if (!me.token || !pmPeer) return;
     getJSON("/api/pms?token=" + encodeURIComponent(me.token) + "&peer=" + encodeURIComponent(pmPeer))
-      .then(function (r) { if (r && r.messages) renderMessages(r.messages); })
+      .then(function (r) {
+        if (r && r.error === "kicked") { wasKicked(); return; }
+        if (r && r.messages) renderMessages(r.messages);
+      })
       .catch(function () {});
   }
   function pollInbox() {
     if (!me.token) return;
     getJSON("/api/inbox?token=" + encodeURIComponent(me.token))
       .then(function (r) {
+        if (r && r.error === "kicked") { wasKicked(); return; }
         if (!r || !r.peers) return;
         pmPeers = r.counts || {};
         pmUnread = r.unread || {};
@@ -490,11 +523,23 @@
     getJSON("/api/room?token=" + encodeURIComponent(me.token) + "&room=" + encodeURIComponent(me.room))
       .then(function (r) {
         if (r && r.error) {
+          if (r.error === "kicked") { wasKicked(); return; }
           if (r.error === "no session") { silentRejoin(); }
           else setStatus("reconnecting...", "bad");
           return;
         }
         setStatus("connected", "ok");
+        /* if an admin promoted or demoted US, pick it up at once */
+        if (r.yourRole && r.yourRole !== me.role) {
+          me.role = r.yourRole;
+          var rl = $("myRole");
+          rl.style.display = "";
+          rl.textContent = me.role;
+          rl.className = (me.role === "admin" ? "admin" : "");
+          try { localStorage.setItem("wr_role", me.role); } catch (e) {}
+          $("adminBtn").style.display = (me.role === "admin" || me.role === "mod") ? "" : "none";
+          $("adminBtn").classList.toggle("on", me.role === "admin" || me.role === "mod");
+        }
         /* the People panel shows EVERYONE connected, whatever room they are in */
         lastOnline = r.online && r.online.length ? r.online : r.members;
         renderPeople(lastOnline);
@@ -529,6 +574,7 @@
   var rejoining = false;
   function silentRejoin() {
     if (rejoining || !me.token) return;
+    if (me.kicked) { wasKicked(); return; }
     var pass = "";
     try { pass = localStorage.getItem("wr_pass") || ""; } catch (e) {}
     if (!pass) { showJoin("Session expired - join again with your passcode."); return; }
@@ -637,6 +683,27 @@
     if (extra) for (var k in extra) body[k] = extra[k];
     return api("/api/action", body).then(function (r) {
       if (r && r.error) { $("err").textContent = r.error; return r; }
+      /* say what happened so it is obvious it worked */
+      var who = (extra && extra.target_name) || "that person";
+      var said = {
+        kick: "Kicked " + who + ".",
+        ban: "Banned " + who + ".",
+        mute: "Muted " + who + ".",
+        unmute: "Unmuted " + who + ".",
+        promote: who + " is now a moderator.",
+        makeadmin: who + " is now an administrator.",
+        demote: who + " is now a normal user (moderator removed).",
+        rmadmin: who + " is now a normal user (administrator removed)."
+      };
+      var msg = said[action];
+      if (msg) {
+        var b = $("adminBody");
+        var n = document.createElement("div");
+        n.className = "admRow";
+        n.style.color = "var(--ok)";
+        n.textContent = msg;
+        if (b) b.insertBefore(n, b.firstChild);
+      }
       return r;
     });
   }
@@ -664,7 +731,11 @@
             var b2 = document.createElement("button");
             b2.textContent = label; if (cls) b2.className = cls;
             b2.onclick = function () {
-              adminAction(act, m.id, { target_name: m.name }).then(renderAdmin);
+              b2.disabled = true;
+              adminAction(act, m.id, { target_name: m.name }).then(function (r) {
+                if (r && r.error) { $("err").textContent = r.error; b2.disabled = false; }
+                renderAdmin();
+              });
             };
             row.appendChild(b2);
           }
@@ -672,8 +743,15 @@
           mk("Ban", "danger", "ban");
           mk(m.muted ? "Unmute" : "Mute", "", m.muted ? "unmute" : "mute");
           if (me.role === "admin") {
-            mk(m.role === "user" ? "Make mod" : "Demote", "", "promote");
-            mk("Make admin", "", "makeadmin");
+            if (m.role === "user") {
+              mk("Make mod", "", "promote");
+              mk("Make admin", "", "makeadmin");
+            } else if (m.role === "mod") {
+              mk("Remove mod", "", "demote");
+              mk("Make admin", "", "makeadmin");
+            } else if (m.role === "admin") {
+              mk("Remove admin", "danger", "rmadmin");
+            }
           }
           s1.appendChild(row);
         });
