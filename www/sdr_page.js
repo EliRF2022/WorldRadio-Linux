@@ -5395,8 +5395,9 @@
     if (sync && sync !== "voice") return "";        /* data burst, not a talker */
     var call = "", name = "", dest = "", ts = "";
     if (mode === "DMR") {
-      call = (v.additional && v.additional.callsign) || "";
-      name = (v.additional && v.additional.fname) || "";
+      var a = v.additional || {};
+      call = a.callsign || "";
+      name = (((a.fname || "") + " " + (a.surname || "")).trim()) || a.name || "";
       var al = String(v.talkeralias || "");
       if (al) {
         var mm = /^([A-Z0-9]{3,})[\s,]+(.*)$/i.exec(al);
@@ -5408,9 +5409,17 @@
         dest = (String(v.type || "group").toLowerCase() === "direct" ? "ID " : "TG ") + v.target;
       }
       if (v.slot === 0 || v.slot === 1) ts = " TS" + (v.slot + 1);
+      /* RadioID record (enriched server-side): where they are */
+      var locParts = [];
+      var locKeys = ["city", "state", "country"];
+      for (var li = 0; li < locKeys.length; li++) {
+        var lv = a[locKeys[li]] ? String(a[locKeys[li]]).trim() : "";
+        if (lv) locParts.push(lv);
+      }
+      var loc = locParts.join(", ");
       var who = dvWho(call, name);
       if (!who) return "";
-      return "DMR" + ts + " \u00b7 " + who + (dest ? " \u2192 " + dest : "");
+      return "DMR" + ts + " \u00b7 " + who + (loc ? " \u00b7 " + loc : "") + (dest ? " \u2192 " + dest : "");
     }
     if (mode === "YSF") {
       call = String(v.source || "");
