@@ -1186,6 +1186,116 @@ def _rb(path):
     return None
 
 
+_wx_cache = {}
+_wx_lock = threading.Lock()
+WEATHER_TTL = 15 * 60
+
+
+def _wx_points(raw):
+    """Turn an Open-Meteo answer into a list of point objects."""
+    try:
+        d = json.loads(raw)
+    except Exception:
+        return None
+    if isinstance(d, dict):
+        if d.get("error"):
+            return None
+        cur = d.get("current")
+        if isinstance(cur, dict):
+            plain = {k: v for k, v in cur.items() if "_member" not in k}
+            d["current"] = plain
+            return [d]
+        return None
+    if isinstance(d, list):
+        return d
+    return None
+
+
+def api_tempgrid(q):
+    """A temperature (or cloud) grid for the weather maps."""
+    lats = [x for x in (q.get("lats", [""])[0] or "").split(",") if x.strip()]
+    lons = [x for x in (q.get("lons", [""])[0] or "").split(",") if x.strip()]
+    if not lats or not lons or len(lats) != len(lons):
+        return json.dumps({"error": "need matching lats and lons"})
+    if len(lats) > 600:
+        return json.dumps({"error": "too many points"})
+    fields = (q.get("fields", ["temperature_2m"])[0] or "temperature_2m").strip()
+    fields = re.sub(r"[^a-z0-9_,]", "", fields.lower()) or "temperature_2m"
+    ck = "%s|%s|%s" % (fields, ",".join(lats), ",".join(lons))
+    now = time.time()
+    with _wx_lock:
+        hit = _wx_cache.get(ck)
+        if hit and now - hit[0] < WEATHER_TTL:
+            return hit[1]
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
+           "&current=%s&timezone=auto" % (",".join(lats), ",".join(lons), fields))
+    try:
+        raw = http_text(url, 45)
+    except Exception as e:
+        with _wx_lock:
+            old = _wx_cache.get(ck)
+        if old:
+            return old[1]
+        return json.dumps({"error": "weather data unavailable: %s" % str(e)[:100]})
+    if not _wx_points(raw):
+        with _wx_lock:
+            old = _wx_cache.get(ck)
+        if old:
+            return old[1]
+        return raw
+    with _wx_lock:
+        if len(_wx_cache) > 60:
+            _wx_cache.clear()
+        _wx_cache[ck] = (now, raw)
+    return raw
+
+
+def api_tempworld(q):
+    """The whole-world temperature grid in ONE request."""
+    try:
+        nx = max(4, min(64, int(q.get("nx", ["32"])[0] or 32)))
+        ny = max(4, min(32, int(q.get("ny", ["16"])[0] or 16)))
+    except Exception:
+        nx, ny = 32, 16
+    fields = (q.get("fields", ["temperature_2m"])[0] or "temperature_2m").strip()
+    fields = re.sub(r"[^a-z0-9_,]", "", fields.lower()) or "temperature_2m"
+    ck = "WORLD|%d|%d|%s" % (nx, ny, fields)
+    now = time.time()
+    with _wx_lock:
+        hit = _wx_cache.get(ck)
+        if hit and now - hit[0] < WEATHER_TTL:
+            return hit[1]
+    dLat = 170.0 / ny
+    dLon = 360.0 / nx
+    lats, lons = [], []
+    for i in range(ny):
+        la = 85 - dLat * (i + 0.5)
+        for j in range(nx):
+            lats.append(round(la, 2))
+            lons.append(round(-180 + dLon * (j + 0.5), 2))
+    url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
+           "&current=%s&timezone=auto" % (",".join(map(str, lats)), ",".join(map(str, lons)), fields))
+    try:
+        raw = http_text(url, 60)
+    except Exception as e:
+        with _wx_lock:
+            old = _wx_cache.get(ck)
+        if old:
+            return old[1]
+        return json.dumps({"error": "weather data unavailable: %s" % str(e)[:100]})
+    if not _wx_points(raw):
+        with _wx_lock:
+            old = _wx_cache.get(ck)
+        if old:
+            return old[1]
+        return raw
+    with _wx_lock:
+        if len(_wx_cache) > 60:
+            _wx_cache.clear()
+        _wx_cache[ck] = (now, raw)
+    return raw
+
+
 def api_temps():
     """A coarse world temperature grid, from one Open-Meteo request."""
     lats = [str(la) for la in range(-77, 78, 14) for _ in range(24)]
@@ -1300,6 +1410,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/stations":
                 limit = int(q.get("limit", ["6000"])[0])
                 return self._send(api_stations(limit), "application/json")
+            if path == "/api/tempworld":
+                return self._send(api_tempworld(q), "application/json")
+            if path == "/api/tempgrid":
+                return self._send(api_tempgrid(q), "application/json")
             if path == "/api/temps":
                 return self._send(api_temps(), "application/json")
             if path == "/api/weather":

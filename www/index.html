@@ -828,10 +828,37 @@
   .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
   body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
   body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
-  .wx-tint{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
-  .wx-tint button{font:700 9.5px ui-monospace,monospace;padding:3px 6px;border-radius:6px;cursor:pointer;
-    background:rgba(12,22,32,.92);border:1px solid rgba(53,224,255,.22);color:#8fb3c6}
-  .wx-tint button.on{background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.65);color:#eaf7ff}
+  /* the colour strength slider under the temperature legend */
+  .wx-tintrow{display:block;margin-top:10px;padding-top:10px;
+              border-top:1px solid rgba(43,95,127,.35)}
+  .wx-tint{display:flex;gap:10px;align-items:center;justify-content:center;
+           margin:0;flex-wrap:wrap}
+  .wx-tint .tlab{font-size:11px;color:#8fb3c6;letter-spacing:.04em;
+                 text-transform:uppercase;white-space:nowrap}
+  /* the slider - this is what really sets how strong the colours are */
+  .wx-tint-slider{flex:1 1 130px;min-width:110px;max-width:230px;
+                   height:22px;accent-color:#35e0ff;cursor:pointer;
+                   background:transparent}
+  .wx-tint-slider::-webkit-slider-runnable-track{
+    height:6px;border-radius:3px;background:linear-gradient(90deg,#2b5f7f,#35e0ff)}
+  .wx-tint-slider::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#eaf7ff;border:2px solid #35e0ff;margin-top:-6px;
+    box-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .wx-tint-slider::-moz-range-track{height:6px;border-radius:3px;background:#2b5f7f}
+  .wx-tint-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
+    background:#eaf7ff;border:2px solid #35e0ff}
+  .wx-tint-val{font:700 12px ui-monospace,monospace;color:#eaf7ff;
+               min-width:42px;text-align:right}
+  .wx-tint-btns{display:inline-flex;gap:6px}
+  .wx-tint button{font:600 12px system-ui,-apple-system,Segoe UI,sans-serif;
+                  padding:8px 13px;border-radius:9px;cursor:pointer;min-width:70px;
+                  background:#12293a;border:1px solid #2b5f7f;color:#bfe4ff;
+                  transition:background .15s,border-color .15s,color .15s}
+  .wx-tint button:hover{background:#1a3b52;border-color:#4a90c4;color:#eaf7ff}
+  .wx-tint button.on{background:rgba(53,224,255,.22);border-color:#35e0ff;
+                     color:#eaf7ff;font-weight:700}
+  .wx-tint button:active{transform:scale(.97)}
   .wx-hour{flex:0 0 auto;width:56px;min-height:82px;padding:6px 4px;border-radius:10px;text-align:center;
     background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16);
     display:flex;flex-direction:column;justify-content:center;gap:1px}
@@ -874,6 +901,38 @@
     text-align:center;pointer-events:none}
 
   .wxm-note{margin-top:5px;font:700 10px ui-monospace,monospace;color:#ffca6b;text-align:center;min-height:12px}
+  /* The OpenStreetMap tiles laid over the satellite as a label layer.
+     OSM's own names are dark text on a pale map; inverting them makes
+     the names light and the map drawing dark.  The screen blend has to
+     sit on the LAYER CONTAINER - when it is on the tile image the
+     blend has nothing underneath to work with, the layer paints an
+     opaque dark sheet over the satellite and the photograph is lost. */
+  /* The OpenStreetMap tiles laid over the satellite as a label layer.
+     OSM's own names are dark text on a pale map; inverting them makes
+     the names light and the map drawing dark.  The screen blend has to
+     sit on the LAYER CONTAINER - when it is on the tile image the
+     blend has nothing underneath to work with, the layer paints an
+     opaque dark sheet over the satellite and the photograph is lost. */
+  .map-label-layer{
+    mix-blend-mode: lighten;
+  }
+  .map-label-layer img.leaflet-tile{
+    filter: grayscale(1) invert(1) brightness(1.08) contrast(2.7);
+    opacity: 1;
+  }
+  /* The place names over the weather maps.
+     The OpenStreetMap tile is white where the map drawing is and dark
+     where the TEXT is.  With the pane set to multiply, a white pixel
+     leaves the map alone and a dark pixel darkens it - so the names
+     are painted straight onto the colours and the satellite, with
+     nothing of the OSM map drawing left over.  The high contrast
+     pushes everything except the text to pure white so only the
+     names survive the multiply. */
+  .leaflet-wxNames-pane{ mix-blend-mode: multiply; }
+  .wx-name-layer img.leaflet-tile{
+    filter: grayscale(1) brightness(1.1) contrast(3.4);
+    opacity: 1;
+  }
   .wxm-owm{display:flex;gap:6px;margin-top:6px}
   .wxm-owm input{flex:1 1 auto;min-width:0;background:#0d1a24;border:1px solid #21415a;border-radius:7px;
     color:#cfe6f5;font:600 10.5px ui-monospace,monospace;padding:5px 8px}
@@ -1026,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1526</span>
+        <span id="ldBuild" class="ld-ver">v2.1532</span>
       </div>
     </div>
 
@@ -2196,7 +2255,11 @@
             function (t) { window.onWeather(t); }, '{}');
     },
     fetchTemps: function () {
-      call('/api/temps', function (t) { window.onTemps(t); }, null);
+      /* The temperature grid is a big request that only the current
+         companion server (8771) has - the packaged .exe on 8770 has an
+         older build.  Read it from there first, like news and weather
+         already do. */
+      fresh('/api/temps', function (t) { window.onTemps(t); }, null);
     },
     geocode: function (n) {
       call('/api/geocode?q=' + encodeURIComponent(n),
@@ -2629,9 +2692,60 @@ const MAP_BASE = {
   'Dark':      L.tileLayer(MAP_ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19}),
   'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19})
 };
+/* The satellite, terrain and dark tiles are photographs with NO place
+   names on them.  OpenStreetMap's own tiles carry the names, so they
+   go on top as a label layer - the CSS knocks the map drawing out of
+   them and leaves only the text (see .map-labels in the stylesheet).
+   The OpenStreetMap and Streets bases already have names in them, so
+   nothing is added there. */
+const MAP_LABELS = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, className: 'map-label-layer', zIndex: 60 });
 const MAP_OVERLAY = {
-  'Labels': L.tileLayer(MAP_ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19})
+  'Labels': MAP_LABELS
 };
+/* The state and country borders.  The satellite photo carries no lines
+   of its own, so without these there is no way to tell which state or
+   country you are looking at.  They go in their own pane above the
+   photo and below the place names. */
+const MAP_BORDER_STATES = 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json';
+const MAP_BORDER_WORLD  = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
+let mapBorderLayer = null;
+function loadMapBorders(m){
+  if (!m || mapBorderLayer) return;
+  /* the borders go in their own pane ABOVE the tile pane (200) - a
+     pane below it is painted under the satellite photo and cannot be
+     seen at all */
+  if (!m.getPane('wrBorders')){
+    const bp = m.createPane('wrBorders');
+    bp.style.zIndex = 350;                    /* tile 200, overlay 400 */
+    bp.style.pointerEvents = 'none';
+  }
+  const grp = L.layerGroup();
+  mapBorderLayer = grp;
+  grp.addTo(m);
+  const style = { color:'#e9f2fa', weight:1.1, opacity:0.55, fill:false, interactive:false };
+  function add(j){
+    if (!j || !grp) return;
+    try{
+      L.geoJSON(j, { style: style, pane:'wrBorders' })
+        .eachLayer(function(l){ grp.addLayer(l); });
+    }catch(e){}
+  }
+  function cached(key, url, cb){
+    try{
+      const t = localStorage.getItem(key);
+      if (t){ cb(JSON.parse(t)); return; }
+    }catch(e){}
+    fetch(url, { cache:'force-cache' })
+      .then(r => r.json())
+      .then(j => { try{ localStorage.setItem(key, JSON.stringify(j)); }catch(e){} cb(j); })
+      .catch(() => cb(null));
+  }
+  cached('wr_geo_states_v1', MAP_BORDER_STATES, add);
+  cached('wr_geo_world_v1',  MAP_BORDER_WORLD,  add);
+}
+/* the bases that need the label layer on top */
+const MAP_NEEDS_LABELS = ['Satellite', 'Dark'];
 const MAP_ATTR = '<a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics · ' +
                  '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
 const MAP_STYLE = {radio:['#35e0ff', 5.5], sdr:['#ffb020', 5.5], air:['#8b5cf6', 4.5], sat:['#ff5cf0', 5]};
@@ -2668,8 +2782,9 @@ function initMap(){
   if (mapReady) return;
   void $('mapView').offsetHeight;      // flush layout so L.map() sees a real box
   map = L.map('mapView', {worldCopyJump: true, minZoom: 2, maxZoom: 16});
-  MAP_BASE['Satellite'].addTo(map);
-  MAP_OVERLAY['Labels'].addTo(map);
+  /* OpenStreetMap is the base - its tiles carry the place names already,
+     so no separate label layer is drawn on top of it */
+  MAP_BASE['OpenStreetMap'].addTo(map);
   /* The map's own layers control (base map + labels). Kept - this is the
      one that switches the flat map's tiles. */
   L.control.layers(MAP_BASE, MAP_OVERLAY, {collapsed: true}).addTo(map);
@@ -2678,6 +2793,29 @@ function initMap(){
      second, redundant control that sat under the header and never
      reflected the app's own state. MAP_BASE/MAP_OVERLAY stay - the
      default layers above are added from them. */
+  /* the label layer follows the base map: photographs get names on
+     top, the bases that already carry names do not */
+  function mapHasLabels(baseName){
+    return MAP_NEEDS_LABELS.indexOf(baseName) >= 0;
+  }
+  map.on('baselayerchange', function (e){
+    try {
+      var name = '';
+      for (var k in MAP_BASE) { if (MAP_BASE[k] === e.layer) { name = k; break; } }
+      if (mapHasLabels(name)) {
+        if (!map.hasLayer(MAP_LABELS)) MAP_LABELS.addTo(map);
+        /* keep the label tiles on top of the base tiles - the screen
+           blend needs the photograph to be underneath them */
+        MAP_LABELS.setZIndex(60);
+        var tp = map.getPane('tilePane');
+        if (tp && MAP_LABELS._container) tp.appendChild(MAP_LABELS._container);
+      } else if (map.hasLayer(MAP_LABELS)) {
+        map.removeLayer(MAP_LABELS);
+      }
+    } catch (e) {}
+  });
+  /* the state and country lines over the photo */
+  try { loadMapBorders(map); } catch(e){}
   map.on('click', mapPick);
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution(MAP_ATTR);
@@ -4580,21 +4718,13 @@ function labelTexture(text){
   return { tex:t, aspect:c.width/c.height };
 }
 
+/* The place names come from the map tiles themselves - OpenStreetMap
+   carries them - so no extra set of country-name sprites is drawn on
+   top of the globe any more. */
 function buildLabels(list){
+  if (labelGroup){ try { scene.remove(labelGroup); } catch (e) {} }
   labelGroup = new THREE.Group();
-  for (const l of list){
-    const made = labelTexture(l.n);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:made.tex, transparent:true, depthWrite:false, depthTest:false
-    }));
-    s.position.copy(llToVec(l.la, l.lo, R*1.016));
-    s.userData.aspect = made.aspect;
-    s.userData.dir = s.position.clone().normalize();
-    s.visible = false;
-    labelGroup.add(s);
-    countryLabels.push(s);
-  }
-  labelGroup.renderOrder = 6;
+  countryLabels.length = 0;
   scene.add(labelGroup);
 }
 
@@ -7279,6 +7409,45 @@ document.querySelectorAll('.wx-tab').forEach(btn => {
     }
   });
 });
+
+/* ---- the OpenWeatherMap key box -------------------------------------
+   It was on screen with no JavaScript behind it, so a key could be
+   pasted and nothing happened.  Now it saves the key and the
+   temperature and cloud maps are rebuilt with the real tiles. */
+(function () {
+  function wireOwm() {
+    var box = document.getElementById('owmKey');
+    var btn = document.getElementById('owmSave');
+    if (!box) return;
+    /* show the key that is already saved */
+    try { box.value = (localStorage.getItem('wr_owm_key') || '').trim(); } catch (e) {}
+    if (btn && !btn.__wired) {
+      btn.__wired = true;
+      btn.addEventListener('click', function () {
+        var k = (box.value || '').trim();
+        try {
+          if (k) localStorage.setItem('wr_owm_key', k);
+          else localStorage.removeItem('wr_owm_key');
+        } catch (e) {}
+        var note = document.getElementById('wxTempNote');
+        if (note) note.textContent = k ? 'Using OpenWeatherMap tiles.' : 'Using the built-in temperature field.';
+        /* rebuild both maps with the new key */
+        try {
+          if (window.WXM && WXM.applyOwmKey) WXM.applyOwmKey(k);
+        } catch (e) {}
+      });
+    }
+    /* pressing Enter in the box does the same thing */
+    if (!box.__wired) {
+      box.__wired = true;
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && btn) { e.preventDefault(); btn.click(); }
+      });
+    }
+  }
+  if (document.readyState === 'complete') wireOwm();
+  else window.addEventListener('load', wireOwm);
+})();
 $('wxQ').addEventListener('input', e => {
   clearTimeout(wxGeoTimer);
   const v = e.target.value.trim();
@@ -7795,10 +7964,11 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
 <script src="skypath.js?v=2.1478"></script>
-<script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1484"></script>
-<script src="update.js?v=2.1478"></script>
-<script src="sdr_page.js?v=2.1478"></script>
+<script src="wxplus.js?v=2.1532"></script>
+<script src="wxmap.js?v=2.1532"></script>
+<script src="wxwind.js?v=2.1532"></script>
+<script src="update.js?v=2.1532"></script>
+<script src="sdr_page.js?v=2.1527"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -8884,8 +9054,48 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
       if (key !== lastPmKey) { lastPmKey = key; showBanner(d.peer, d.from); }
     } else if (d.__wr === "pmUnread") {
       showBadge(d.n || 0);
+    } else if (d.__wr === "savePicture") {
+      /* the chat wants a picture saved - use the real Save As dialog
+         so the user picks the folder and the name */
+      savePictureFile(d.url || "", d.name || "picture.jpg");
     }
   });
+
+  /* Save a chat picture.
+     PC   : the data server shows the real Windows "Save as" dialog.
+     Phone: the native document picker - the user chooses the folder. */
+  function savePictureFile(url, name) {
+    if (!url) return;
+    var nm = (name || "picture.jpg").replace(/[\\/:*?"<>|]/g, "_");
+    /* the phone app can save it natively */
+    try {
+      if (typeof window.Bridge === "object" && typeof window.Bridge.saveUrlFile === "function") {
+        window.Bridge.saveUrlFile(url, nm);
+        return;
+      }
+    } catch (e) {}
+    /* the PC data server does the same with a Windows dialog */
+    try {
+      fetch("http://127.0.0.1:8771/api/picsave", {
+        method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ url: url, name: nm })
+      }).then(function (r) { return r.json(); }).then(function (o) {
+        if (o && o.cancelled) { toast("Save cancelled"); return; }
+        if (o && o.ok) { toast("Picture saved"); return; }
+        toast("Could not save the picture");
+      }).catch(function () { toast("Could not save the picture"); });
+      return;
+    } catch (e) {}
+    /* last resort: a plain download */
+    try {
+      var a = document.createElement("a");
+      a.href = url; a.download = nm;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { a.remove(); }, 1500);
+      toast("Picture saved");
+    } catch (e) {}
+  }
+  window.__wrSavePicture = savePictureFile;
 
   /* The chat page runs inside the frame and keeps the session alive.
      We poll the server ourselves with the same token so a private

@@ -35,6 +35,10 @@
 
   var ATTR = '&copy; OpenStreetMap';
   var TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  /* the satellite photo - the weather maps sit on this, because a
+     bright map underneath washes the colours out */
+  var SAT_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  var SAT_ATTR = ' &copy; Esri';
   /* the temperature map uses a DARK basemap with place labels drawn ABOVE the
      colour field, the way Windy does it - over a white basemap the field turns
      to pastel and the place names disappear under it */
@@ -42,9 +46,26 @@
      stamped over the tile), so labels come from Esri's ArcGIS reference layer,
      which is keyless, transparent and carries no watermark */
   var LABEL_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+  /* kept only as a fallback - the map now uses OpenStreetMap's own tiles
+     for the place names, so the extra reference layer is not needed */
   /* the same canvas without the place names - the temperature field sits on this */
   var CANVAS_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
   var ESRI_ATTR = ' &copy; Esri';
+  /* The base layers the weather maps offer, the same list the main
+     map has: satellite, streets, terrain, a dark canvas and plain
+     OpenStreetMap.  The little layers button in the corner of the map
+     switches between them. */
+  var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+  var WX_BASE = {
+    'Satellite': { url: SAT_TILES, attr: ATTR + SAT_ATTR },
+    'Streets':   { url: ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', attr: ATTR + SAT_ATTR },
+    'Terrain':   { url: ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', attr: ATTR + SAT_ATTR },
+    'Dark':      { url: CANVAS_TILES, attr: ATTR + ESRI_ATTR },
+    'OpenStreetMap': { url: TILES, attr: ATTR }
+  };
+  /* the bases that carry no place names of their own, so the name
+     layer has to go on top of them */
+  var WX_NEEDS_LABELS = ['Satellite', 'Dark'];
   var GEO_STATES = 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json';
   var GEO_WORLD = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
 
@@ -62,10 +83,28 @@
     if (!el) return null;
     m = L.map(el, { zoomControl: true, worldCopyJump: true, preferCanvas: true })
       .setView([place().lat, place().lon], zoom || 7);
+    /* the pane the colour field goes in - the place names go in this
+       same pane so they can sit on top of the colours */
     if (kind === 'temp') {
-      /* no place names on the field: the grey canvas instead of the labelled
-         street map, so the colours are the only thing on top */
-      L.tileLayer(CANVAS_TILES, { maxZoom: 12, attribution: ATTR + ESRI_ATTR }).addTo(m);
+      if (!m.getPane('wxField')) {
+        var fp = m.createPane('wxField');
+        fp.style.zIndex = 400;
+        fp.style.pointerEvents = 'none';
+      }
+    } else if (kind === 'clouds') {
+      if (!m.getPane('wxCloud')) {
+        var cp = m.createPane('wxCloud');
+        cp.style.zIndex = 390;
+        cp.style.pointerEvents = 'none';
+      }
+    }
+    /* the layers control comes FIRST: it builds the base layers and
+       puts the default one (satellite) on the map, so the place names
+       and the borders are added over it */
+    try { addWxLayersControl(m, kind); } catch (e) {}
+    if (kind === 'temp') {
+      /* over OpenStreetMap's bright tiles the colour field went pastel
+         and the names disappeared under it */
       /* the field sits in the normal overlay pane; borders and place names need
          to sit ABOVE it, so they get their own panes */
       m.createPane('wxBorders'); m.getPane('wxBorders').style.zIndex = 420;
@@ -79,7 +118,11 @@
       /* the grey canvas has no place names. This reference layer carries the
          country and city labels, and it lives in its own pane above the colour
          field and the borders - that is the entire reason for the pane */
-      L.tileLayer(LABEL_TILES, { maxZoom: 12, attribution: ' &copy; Esri', pane: 'wxLabels' }).addTo(m);
+      /* the place names come from OpenStreetMap's own tiles, laid over
+         the satellite photo as a label layer.  They go in the field's
+         own pane so the screen blend can see the field underneath and
+         the names stay on top of the colours. */
+      addWxLabels(m, false);
       loadBorders(m);
       /* readout under the cursor: the temperature at the pointer, on the whole
          world as well as zoomed in. One point per move, cached, debounced. */
@@ -96,17 +139,16 @@
           if (hc.has(k)) return cb(hc.get(k));
           if (hcReq) { try { hcReq.abort(); } catch (e) {} }
           hcReq = new AbortController();
-          var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3)
-                + '&longitude=' + lon.toFixed(3) + '&current=temperature_2m&timezone=auto';
-          fetch(u, { cache: 'no-store', signal: hcReq.signal }).then(function (r) { return r.json(); })
-            .then(function (d) {
-              var c = (d && d.current) || {};
-              var t = c.temperature_2m;
-              if (t === null || t === undefined || !isFinite(t)) return;
-              hc.set(k, t);
-              if (hc.size > 300) hc.delete(hc.keys().next().value);
-              cb(t);
-            }).catch(function () {});
+          var one = { lats: [+lat.toFixed(3)], lons: [+lon.toFixed(3)], nx: 1, ny: 1,
+                      dLat: 1, dLon: 1, south: lat, north: lat, west: lon, east: lon };
+          wxFetchGrid(one, 'temperature_2m', function (arr) {
+            var c = (arr[0] && arr[0].current) || {};
+            var t = c.temperature_2m;
+            if (t === null || t === undefined || !isFinite(t)) return;
+            hc.set(k, t);
+            if (hc.size > 300) hc.delete(hc.keys().next().value);
+            cb(t);
+          }, function () {});
         }
         m.on('mousemove', function (e) {
           tll = e.latlng;
@@ -131,10 +173,25 @@
         m.on('dragstart', function () { tip.style.display = 'none'; });
       })();
     } else {
-      L.tileLayer(TILES, { maxZoom: 12, attribution: ATTR }).addTo(m);
+      /* the radar and the clouds sit on the satellite photo as well -
+         the base is added by the layers control below */
+      /* with the names over the photo, so a place is still findable */
+      addWxLabels(m, true);
+      /* the radar sits on a photo with no borders on it - the state
+         and country lines have to be drawn over it or there is no way
+         to tell which state you are looking at */
+      loadBorders(m);
     }
+    m._wxKind = kind;
     maps[kind] = m;
     if (kind === 'temp') {
+      /* the particles follow the map when it is panned or zoomed */
+      m.on('moveend', function () {
+        try { if (window.wxWind && window.wxWind.isRunning()) window.wxWind.onMove(); } catch (e) {}
+      });
+      m.on('resize', function () {
+        try { if (window.wxWind) window.wxWind.resize(); } catch (e) {}
+      });
       /* a raster has to be re-sampled for the new view, otherwise the field
          stays over the old area when the map is dragged or zoomed */
       m.on('moveend', function () {
@@ -262,9 +319,9 @@
     var m = maps[kind];
     if (!m) return;
     if (kind === 'clouds' && owmClouds(m)) return;      /* real tiles when a key exists */
-    var g = gridPoints(m);
-    var key = (kind === 'temp')
-      ? ('temp:' + g.nx + 'x' + g.ny + ':' + Math.round(g.south) + ',' + Math.round(g.west) +
+    var g = (kind === 'clouds') ? cloudGrid(m) : gridPoints(m);
+    var key = (g.nx)
+      ? (kind + ':' + g.nx + 'x' + g.ny + ':' + Math.round(g.south) + ',' + Math.round(g.west) +
          ':' + Math.round(g.north) + ',' + Math.round(g.east))
       : (kind + ':' + g.lats[0].toFixed(0) + ',' + g.lons[0].toFixed(0) + ':' + g.lats[g.lats.length - 1].toFixed(0) + ':' + g.z);
     var now = Date.now();
@@ -274,8 +331,9 @@
     }
     var lab = $(kind === 'temp' ? 'wxTempNow' : 'wxCloudsNow');
     if (lab) lab.textContent = 'Loading\u2026';
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lats.join(',') +
-      '&longitude=' + g.lons.join(',') + '&current=temperature_2m,cloud_cover&timezone=auto';
+    var url = '/api/tempgrid?lats=' + encodeURIComponent(g.lats.join(',')) +
+      '&lons=' + encodeURIComponent(g.lons.join(',')) +
+      '&fields=temperature_2m,cloud_cover';
     fetch(url, { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -297,6 +355,7 @@
     layers[kind] = group;
 
     var lo = null, hi = null, tempSum = 0, cnt = 0;
+    var clouds = [];
     for (var i = 0; i < arr.length; i++) {
       var cur = (arr[i] && arr[i].current) || {};
       var lat = +g.lats[i], lon = +g.lons[i];
@@ -321,10 +380,8 @@
       } else {
         var cc = cur.cloud_cover;
         if (cc === null || cc === undefined) continue;
-        L.circleMarker([lat, lon], {
-          radius: g.z >= 7 ? 16 : 12, stroke: false,
-          fillColor: '#eaf4ff', fillOpacity: 0.06 + (cc / 100) * 0.62, interactive: true
-        }).bindTooltip(cc + '% cloud', { direction: 'top' }).addTo(group);
+        /* the value is kept for the raster that is painted below */
+        clouds.push(Math.max(0, Math.min(100, cc)));
       }
     }
 
@@ -337,10 +394,176 @@
       }
       legendTemp(lo, hi);
     } else {
+      /* the cloud raster goes over the map */
+      var hiC = paintClouds(clouds, g);
       var cl = $('wxCloudsNow');
-      if (cl) cl.textContent = 'Cloud cover over this area';
+      if (cl) {
+        if (!clouds.length) cl.textContent = 'No cloud data for this area';
+        else if (!hiC) cl.textContent = 'Clear sky over this area';
+        else cl.textContent = 'Cloud cover up to ' + Math.round(hiC) + '%';
+      }
       legendClouds();
     }
+  }
+
+  /* ------------------------------------------------------------ cloud raster
+     The clouds used to be faint white circles, which vanished against
+     the pale map - and a clear sky (0%) was nothing at all.  This
+     paints them as one smooth field instead: transparent where the
+     sky is clear, thin grey for thin cloud, solid white for overcast.
+     The pane sits above the map tiles and below the place names. */
+  function paintClouds(vals, g) {
+    var m = maps.clouds;
+    if (!m) return;
+    if (layers.cloudField) { try { m.removeLayer(layers.cloudField); } catch (e) {} layers.cloudField = null; }
+    if (!vals || !vals.length) return;
+
+    /* the samples come back in the order the grid was asked for:
+       row by row, north to south, west to east - the same order the
+       canvas rows are painted in, so the value goes straight into the
+       pixel */
+    var nx = g.nx, ny = g.ny;
+    if (!nx || !ny) return;
+
+    var small = document.createElement('canvas');
+    small.width = nx; small.height = ny;
+    var sctx = small.getContext('2d');
+    var img = sctx.createImageData(nx, ny);
+    var maxC = 0;
+    for (var i = 0; i < nx * ny; i++) {
+      var v = vals[i];
+      if (v === null || v === undefined || !isFinite(v)) v = 0;
+      if (v > maxC) maxC = v;
+      var o = i * 4;
+      /* thin cloud is a cool grey, thick cloud is bright white */
+      var t = Math.max(0, Math.min(1, v / 100));
+      img.data[o]     = Math.round(198 + 57 * t);
+      img.data[o + 1] = Math.round(212 + 43 * t);
+      img.data[o + 2] = 255;
+      /* The alpha is what makes it visible.  It was too thin to read
+         over the photo - a low cover now still shows, and a high
+         cover is nearly solid white.  There is also a base haze on
+         every pixel, the way a real satellite photo is always veiled,
+         so the place names read over the whole map. */
+      img.data[o + 3] = Math.round(255 * Math.min(0.97, 0.16 + Math.pow(t, 0.42) * 0.84));
+    }
+    sctx.putImageData(img, 0, 0);
+
+    var S = 18, big = document.createElement('canvas');
+    big.width = nx * S; big.height = ny * S;
+    var bctx = big.getContext('2d');
+    bctx.imageSmoothingEnabled = true;
+    try { bctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    try { bctx.filter = 'blur(2px)'; } catch (e) {}
+    bctx.drawImage(small, 0, 0, big.width, big.height);
+
+    var url;
+    try { url = big.toDataURL('image/png'); } catch (e) { return; }
+
+    if (!m.getPane('wxCloud')) {
+      var cp = m.createPane('wxCloud');
+      cp.style.zIndex = 390;
+      cp.style.pointerEvents = 'none';
+    }
+    /* zoomed out, Leaflet repeats the world side by side - draw a copy
+       for each visible copy, or everything past the antimeridian is bare */
+    var group = L.layerGroup();
+    var raw = m.getBounds();
+    var k0 = Math.floor((raw.getWest() + 180) / 360), k1 = Math.ceil((raw.getEast() - 180) / 360);
+    if (k1 < k0) k1 = k0;
+    if (k1 - k0 > 4) { k0 = -1; k1 = 1; }
+    for (var kk = k0; kk <= k1; kk++) {
+      var sh = kk * 360;
+      L.imageOverlay(url, [[g.south, g.west + sh], [g.north, g.east + sh]],
+                     { opacity: 1, interactive: false, pane: 'wxCloud' }).addTo(group);
+    }
+    layers.cloudField = group;
+    group.addTo(m);
+    raiseWxLabels(m);
+    return maxC;
+  }
+
+  /* ---------------------------------------------------- the layers menu
+     The little button in the corner of the map - the same one
+     OpenStreetMap has - that switches the map under the weather
+     overlay between satellite, streets, terrain, a dark canvas and
+     plain OpenStreetMap, and turns the place names and the borders
+     on and off.
+
+     Every weather map gets its own copy of the base layers: a
+     Leaflet layer can only live on one map at a time. */
+  function addWxLayersControl(m, kind) {
+    if (!m || m._wxLayers) return;
+    m._wxLayers = true;
+
+    var bases = {};
+    for (var k in WX_BASE) {
+      var b = WX_BASE[k];
+      bases[k] = L.tileLayer(b.url, { maxZoom: 12, attribution: b.attr });
+    }
+    m._wxBase = bases;
+
+    /* the overlays are added as they appear - the label and border
+       layers are built after this */
+    var overlays = {};
+
+    /* the base that is on the map NOW.  It has to be one of the
+       control's own layers, or picking "Satellite" later would put a
+       second satellite layer on top of the first. */
+    var start = 'Satellite';
+    try {
+      var first = bases[start];
+      if (first) first.addTo(m);
+      m._wxBaseName = start;
+    } catch (e) {}
+
+    try {
+      var ctl = L.control.layers(bases, overlays, { collapsed: true, position: 'topright' });
+      ctl.addTo(m);
+      m._wxLayersCtl = ctl;
+    } catch (e) {}
+
+    /* switching the base map has to keep the right layers on top:
+       the photo has no place names of its own, so the name layer
+       goes on top of it; the maps that carry their own names do not
+       need it and would get them twice */
+    m.on('baselayerchange', function (e) {
+      var name = '';
+      for (var k in bases) { if (bases[k] === e.layer) { name = k; break; } }
+      m._wxBaseName = name;
+      var l = m._wxLabelLayer;
+      if (!l) return;
+      try {
+        if (WX_NEEDS_LABELS.indexOf(name) >= 0) {
+          if (!m.hasLayer(l)) l.addTo(m);
+          l.setZIndex(60);
+          var tp = m.getPane('tilePane');
+          if (tp && l._container) tp.appendChild(l._container);
+        } else if (m.hasLayer(l)) {
+          m.removeLayer(l);
+        }
+      } catch (e) {}
+    });
+
+    /* the layers button sits at the top right - on the phone the
+       zoom buttons are at the top left, so they do not collide */
+    try {
+      var c = m.getContainer().querySelector('.leaflet-control-layers');
+      if (c) { c.style.zIndex = 620; }
+    } catch (e) {}
+  }
+
+  /* An overlay that is built after the layers control was made still
+     has to be offered on it - this is how the place names and the
+     borders become checkboxes in the little menu. */
+  function wxAddOverlay(m, layer, name) {
+    if (!m || !layer || !m._wxLayersCtl) return;
+    try {
+      if (m._wxLayersCtl._wxDone && m._wxLayersCtl._wxDone[name]) return;
+      m._wxLayersCtl.addOverlay(layer, name);
+      m._wxLayersCtl._wxDone = m._wxLayersCtl._wxDone || {};
+      m._wxLayersCtl._wxDone[name] = true;
+    } catch (e) {}
   }
 
   /* ------------------------------------------------------- borders (states)
@@ -365,16 +588,37 @@
       .catch(function () { cb(null); });
   }
 
+  /* The borders go in their own layer group so the layers control can
+     turn them on and off with one checkbox - and so the two geojson
+     files land in ONE object instead of two separate layers.
+
+     The state and country lines are drawn DARK with a pale outline
+     behind them, so they show over a bright temperature field and
+     over a dark satellite photo alike. */
   function loadBorders(m) {
-    if (!m || bordersLoading) return;
-    bordersLoading = true;
-    var style = { color: '#05121b', weight: 0.9, opacity: 0.34, fill: false, interactive: false };
-    cachedGeo('wr_geo_states_v1', GEO_STATES, function (j) {
-      if (j && m) { try { L.geoJSON(j, { style: style, pane: 'wxBorders' }).addTo(m); } catch (e) {} }
-    });
-    cachedGeo('wr_geo_world_v1', GEO_WORLD, function (j) {
-      if (j && m) { try { L.geoJSON(j, { style: style, pane: 'wxBorders' }).addTo(m); } catch (e) {} }
-    });
+    if (!m) return;
+    if (!m.getPane('wxBorders')) {
+      var bp = m.createPane('wxBorders');
+      bp.style.zIndex = 420;
+      bp.style.pointerEvents = 'none';
+    }
+    var style = { color: '#e9f2fa', weight: 1.1, opacity: 0.5, fill: false, interactive: false };
+    var grp = m._wxBorderLayer;
+    if (!grp) {
+      grp = L.layerGroup();
+      m._wxBorderLayer = grp;
+      grp.addTo(m);
+      wxAddOverlay(m, grp, 'Borders');
+    }
+    function add(j) {
+      if (!j || !grp) return;
+      try {
+        L.geoJSON(j, { style: style, pane: 'wxBorders' })
+          .eachLayer(function (l) { grp.addLayer(l); });
+      } catch (e) {}
+    }
+    cachedGeo('wr_geo_states_v1', GEO_STATES, add);
+    cachedGeo('wr_geo_world_v1', GEO_WORLD, add);
   }
 
   /* ------------------------------------------------------ temperature raster
@@ -392,8 +636,14 @@
   var TEMP_TTL = 60 * 60000;
   var WORLD_TTL = 30 * 60000;      /* world field: refreshed every 30 min */
   var WORLD_MANUAL_GAP = 120000;   /* manual refresh: at most one every 2 min */
-  /* world base grid: 16 columns per 90-degree chunk, 32 rows, 4 chunks */
-  var WORLD_NX = 16, WORLD_NY = 32, WORLD_CHUNKS = 4;
+  /* World base grid: 8 columns per 90-degree chunk, 16 rows, 4 chunks
+     = 512 points in total.
+     It used to be 16 x 32 (2,048 points).  Open-Meteo counts EVERY point
+     against a per-hour limit, and the big request blew the budget, so
+     the field sat on "Loading world..." forever.  The field is blurred
+     heavily anyway, so a quarter of the points looks the same and costs
+     a quarter of the budget. */
+  var WORLD_NX = 8, WORLD_NY = 16, WORLD_CHUNKS = 4;
   /* the world is ONE grid: the four chunks side by side make 64x32, so a
      chunk fetched as 16x32 drops straight into its slice (same cell size). */
   var WORLD_WX = WORLD_CHUNKS * WORLD_NX, WORLD_WY = WORLD_NY;
@@ -412,6 +662,7 @@
   var TEMP_HOURLY_CAP = 60;                 /* refined fetches per hour (60 x 160 = 9,600 points) */
   var tempLastAt = 0, tempTimer = null, tempBusy = false, tempWatch = null;
   var tempBaseInfo = null, tempRefBox = null, baseBusy = false, baseTimer = null, worldLastAt = 0;   /* what is on screen */
+  var tempRefBusy = false;      /* a fine grid is on its way */
   var tempCache = {};
   try { tempCache = JSON.parse(localStorage.getItem('wr_wxtemp_cache') || '{}') || {}; } catch (e) { tempCache = {}; }
 
@@ -434,6 +685,50 @@
   /* Two translucent rasters on top of each other double up into a paler, edge-
      visible rectangle, so exactly one is on the map: the fine field whenever it
      covers the view, otherwise the coarse world field. */
+  /* How strong the temperature colours are.
+     Soft / Normal / Strong come from the buttons at the bottom of the
+     temperature panel.  The field itself is drawn at full colour - the
+     softness comes from how opaque it is over the map, so the place
+     names underneath still show through. */
+  /* The colour strength is a slider now, 0 to 100.  It sets how strong
+     the colour field is: 0 is nearly clear, 100 is the full strength.
+     The old three buttons (soft / normal / strong) are still there as
+     quick presets, but the slider goes past them - "strong" was not
+     strong enough on its own. */
+  /* the name layer for each weather map, keyed by map kind */
+  var wxLabels = {};
+
+  var FIELD_MIN = 0.22, FIELD_MAX = 0.62;
+  function fieldStrength() {
+    try {
+      var v = parseFloat(localStorage.getItem('wr_wx_strength'));
+      if (!isNaN(v)) return Math.max(0, Math.min(100, v));
+      var t = localStorage.getItem('wr_owm_tint');
+      return t === 'soft' ? 42 : t === 'norm' ? 68 : 92;
+    } catch (e) { return 92; }
+  }
+  function fieldOpacity() {
+    return FIELD_MIN + (fieldStrength() / 100) * (FIELD_MAX - FIELD_MIN);
+  }
+  /* how much the colours are pushed - the higher the slider, the more
+     saturated the field is, so the map does not go flat */
+  function fieldSaturation() {
+    return 1.30 + (fieldStrength() / 100) * 2.20;
+  }
+  function fieldContrast() {
+    return 1.10 + (fieldStrength() / 100) * 0.65;
+  }
+  /* repaint the field when the strength changes */
+  function applyTempTint() {
+    var m = maps.temp;
+    if (!m) return;
+    ['temp', 'tempRef'].forEach(function (slot) {
+      if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
+    });
+    tempBaseInfo = null;
+    loadTempRaster(true);
+  }
+
   function syncTempLayers() {
     var m = maps.temp;
     if (!m) return;
@@ -472,6 +767,24 @@
              south: south, north: north, west: west, east: east };
   }
 
+  /* the cloud grid - the same box as the temperature field, so the
+     raster lands in the right place on the map and the samples come
+     back in the order the canvas rows are painted in */
+  function cloudGrid(m) {
+    var b = m.getBounds();
+    var south = Math.max(-85, Math.min(85, b.getSouth()));
+    var north = Math.max(-85, Math.min(85, b.getNorth()));
+    var west = b.getWest(), east = b.getEast();
+    while (west < -180) { west += 360; east += 360; }
+    if (east - west > 360) { west = -180; east = 180; }
+    west = Math.max(-180, west); east = Math.min(180, east);
+    if (north - south < 2) { var ml = (north + south) / 2; south = ml - 1; north = ml + 1; }
+    if (east - west < 2) { var mo = (west + east) / 2; west = mo - 1; east = mo + 1; }
+    var nx = 16;
+    var ny = Math.max(5, Math.min(10, Math.round(nx * (north - south) / (east - west))));
+    return boxGrid(south, north, west, east, nx, ny);
+  }
+
   function tempGrid(m) {
     var b = m.getBounds();
     var south = Math.max(-85, Math.min(85, b.getSouth()));
@@ -508,41 +821,124 @@
     return (b.getEast() - b.getWest()) > 120;
   }
 
-  function fetchTemps(g, onOk, onFail) {
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + g.lats.join(',') +
-      '&longitude=' + g.lons.join(',') + '&current=temperature_2m&timezone=auto';
-    /* a hung request used to latch tempBusy and leave the tab on 'Loading…'
-       forever - abort it so the failure path always runs */
+  /* ---------------------------------------------------------------------
+     The weather grid has to come from somewhere that works on every
+     platform.  On the PC the page is served over http, so a relative
+     /api/tempgrid is fine.  On a phone or the Fire TV the page is
+     loaded from file:///android_asset, where a relative fetch fails
+     with "URL scheme file is not supported" - there the native
+     bridge asks Open-Meteo directly and hands the answer back.
+     --------------------------------------------------------------------- */
+  function wxGridUrl(g, fields) {
+    return '/api/tempgrid?lats=' + encodeURIComponent(g.lats.join(',')) +
+      '&lons=' + encodeURIComponent(g.lons.join(',')) + '&fields=' + fields;
+  }
+
+  /* the same grid straight from Open-Meteo - used by the native
+     bridge, which cannot ask our own server */
+  function wxOpenMeteoUrl(g, fields) {
+    var lats = g.lats.join(','), lons = g.lons.join(',');
+    return 'https://api.open-meteo.com/v1/forecast?latitude=' + lats +
+      '&longitude=' + lons + '&current=' + fields + '&timezone=auto';
+  }
+
+  /* does this page run on a native bridge? */
+  function wxHasBridge() {
+    return !!(window.Bridge && window.Bridge.fetchWxGrid);
+  }
+
+  /* fetch the grid and hand back the parsed rows */
+  var wxGridSeq = 0;
+  function wxFetchGrid(g, fields, onOk, onFail) {
+    if (wxHasBridge()) {
+      try {
+        var url = wxOpenMeteoUrl(g, fields);
+        /* every request gets its own number - the world grid and the
+           fine grid are fetched at the same time and one shared
+           callback would lose one of them */
+        var id = ++wxGridSeq;
+        var fn = 'onWxGrid' + id;
+        window[fn] = function (txt) {
+          try { delete window[fn]; } catch (e) {}
+          try {
+            var arr = JSON.parse(txt);
+            if (!arr) { onFail('bad grid'); return; }
+            onOk(Array.isArray(arr) ? arr : [arr]);
+          } catch (e) { onFail('bad grid'); }
+        };
+        window.Bridge.fetchWxGrid(url, fn);
+        return;
+      } catch (e) { /* fall through to the normal fetch */ }
+    }
     var ctrl = new AbortController();
-    var watchdog = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000);
-    fetch(url, { cache: 'no-store', signal: ctrl.signal })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+    var watchdog = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 25000);
+    fetch(wxGridUrl(g, fields), { cache: 'no-store', signal: ctrl.signal })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         clearTimeout(watchdog);
         var arr = res.j;
-        if (!res.ok || (arr && arr.error)) {
-          onFail(String((arr && arr.reason) || ('HTTP ' + res.status)));
-          return;
-        }
-        arr = Array.isArray(arr) ? arr : [arr];
-        var vals = [];
-        for (var k = 0; k < arr.length; k++) {
-          var cur = (arr[k] && arr[k].current) || {};
-          var t = cur.temperature_2m;
-          vals.push((t === null || t === undefined || !isFinite(t)) ? null : +t);
-        }
-        onOk(vals);
+        if (!res.ok || (arr && arr.error)) { onFail('no data'); return; }
+        onOk(Array.isArray(arr) ? arr : [arr]);
       })
       .catch(function (e) {
         clearTimeout(watchdog);
-        onFail((e && e.name === 'AbortError') ? 'timed out' : 'check the connection');
+        onFail((e && e.name === 'AbortError') ? 'timed out' : 'no data');
       });
+  }
+
+  /* the native side delivers the answer here - the callback name
+     carries the request number, so two grids can arrive together */
+  window.onWxGrid = function (txt) {
+    var cb = window.__wxGridCb;
+    if (cb) { window.__wxGridCb = null; cb(txt); }
+  };
+
+  /* the wind particles live in their own file and need the same
+     grid fetch - so it is published on window */
+  window.wxFetchGrid = wxFetchGrid;
+  window.wxHasBridge = wxHasBridge;
+
+  /* the whole-world grid, built the same way as the finer ones */
+  function wxWorldGrid() {
+    var nx = WORLD_WX, ny = WORLD_WY;
+    var lats = [], lons = [];
+    var dLat = 180 / ny, dLon = 360 / nx;
+    for (var i = 0; i < ny; i++) {
+      var la = 90 - dLat * (i + 0.5);
+      for (var j = 0; j < nx; j++) {
+        lats.push(+la.toFixed(2));
+        lons.push(+(-180 + dLon * (j + 0.5)).toFixed(2));
+      }
+    }
+    return { lats: lats, lons: lons, nx: nx, ny: ny, dLat: dLat, dLon: dLon,
+             south: -90, north: 90, west: -180, east: 180 };
+  }
+
+  function fetchTemps(g, onOk, onFail) {
+    /* a hung request used to latch tempBusy and leave the tab on 'Loading…'
+       forever - the helper aborts it so the failure path always runs */
+    wxFetchGrid(g, 'temperature_2m', function (arr) {
+      var vals = [];
+      for (var k = 0; k < arr.length; k++) {
+        var cur = (arr[k] && arr[k].current) || {};
+        var t = cur.temperature_2m;
+        vals.push((t === null || t === undefined || !isFinite(t)) ? null : +t);
+      }
+      onOk(vals);
+    }, function (why) { onFail(why || 'check the connection'); });
   }
 
   /* paint one grid into a layer slot ('temp' = base, 'tempRef' = refined) */
   function paintTemp(vals, g, slot) {
     var m = maps.temp;
     if (!m) return null;
+    /* the field sits in its own pane so the Soft/Normal/Strong buttons
+       can change how strong the colours are */
+    if (!m.getPane('wxField')) {
+      var fp = m.createPane('wxField');
+      fp.style.zIndex = 400;
+      fp.style.pointerEvents = 'none';
+    }
     if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
     var nx = g.nx, ny = g.ny, n = nx * ny, i;
     var lo = null, hi = null, sum = 0, cnt = 0;
@@ -598,7 +994,10 @@
     /* a hair of blur to hide the cell edges, then saturation/contrast: Windy's
        field is vivid, and at low saturation a 20-degree range looks like one flat
        smear */
-    try { bctx.filter = 'blur(1px) saturate(2.0) contrast(1.35)'; } catch (e) {}
+    try {
+      bctx.filter = 'blur(1px) saturate(' + fieldSaturation().toFixed(2) +
+                    ') contrast(' + fieldContrast().toFixed(2) + ') brightness(1.04)';
+    } catch (e) {}
     bctx.drawImage(small, 0, 0, big.width, big.height);
 
     var url;
@@ -613,17 +1012,135 @@
     if (k1 - k0 > 4) { k0 = -1; k1 = 1; }
     for (var kk = k0; kk <= k1; kk++) {
       var sh = kk * 360;
+      /* not fully opaque: the OpenStreetMap base underneath has to show
+         through, and so do its place names */
       L.imageOverlay(url, [[g.south, g.west + sh], [g.north, g.east + sh]],
-                     { opacity: 1, interactive: false, zIndex: 3 }).addTo(group);
+                     { opacity: fieldOpacity(), interactive: false,
+                       pane: 'wxField' }).addTo(group);
     }
     layers[slot] = group;
     group.addTo(m);
+    raiseWxLabels(m);
     syncTempLayers();
     return { lo: lo, hi: hi, vals: vals };
   }
 
   /* the always-present world layer */
   function owmKey() { try { return (localStorage.getItem('wr_owm_key') || '').trim(); } catch (e) { return ''; } }
+
+  /* ---- the OpenWeatherMap key box ------------------------------------
+     The box was on screen with CSS and HTML but nothing was ever wired
+     to it, so a key could be typed and nothing happened.  Now it saves
+     the key and rebuilds the temperature and cloud tiles with it. */
+  function saveOwmKey() {
+    var box = $('owmKey');
+    if (!box) return;
+    var k = (box.value || '').trim();
+    try {
+      if (k) localStorage.setItem('wr_owm_key', k);
+      else localStorage.removeItem('wr_owm_key');
+    } catch (e) {}
+    var note = $('wxTempNote');
+    if (note) note.textContent = k ? 'Using OpenWeatherMap tiles.' : 'Using the built-in temperature field.';
+    /* rebuild the temperature map with the new key */
+    var m = maps.temp;
+    if (m) {
+      if (k) {
+        owmLayer(m);
+      } else {
+        ['tempOwm'].forEach(function (slot) {
+          if (layers[slot]) { try { m.removeLayer(layers[slot]); } catch (e) {} layers[slot] = null; }
+        });
+        loadTempRaster(true);
+      }
+    }
+    /* and the cloud map */
+    var cm = maps.clouds;
+    if (cm) {
+      if (k) owmClouds(cm);
+      else {
+        if (layers.clouds) { try { cm.removeLayer(layers.clouds); } catch (e) {} layers.clouds = null; }
+        loadGrid('clouds', true);
+      }
+    }
+  }
+
+  function fillOwmKeyBox() {
+    var box = $('owmKey');
+    if (box) box.value = owmKey();
+  }
+
+  /* ---- the map labels ------------------------------------------------
+     The satellite photo has no place names in it.  OpenStreetMap's own
+     tiles carry the names, so they go over the photo as a label layer:
+     inverted they turn the dark text light and the map drawing dark,
+     and the screen blend on the LAYER CONTAINER lets the dark parts
+     drop out into the photograph so only the names are left showing.
+     The blend has to be on the container - on the tile image it paints
+     an opaque sheet over the photo and the map goes black. */
+  function addWxLabels(m, halo) {
+    try {
+      /* the pane the names live in - above the colour field */
+      if (!m.getPane('wxNames')) {
+        var np = m.createPane('wxNames');
+        np.style.zIndex = 460;
+        np.style.pointerEvents = 'none';
+        /* the blend goes on the PANE, not on the tiles: the pane is a
+           child of the map pane, so it can reach the satellite and the
+           colour field underneath it.  A blend on the tiles inside a
+           pane can only ever reach that one pane.
+           multiply, not screen: the OSM tile is white where the map
+           drawing is and dark where the TEXT is, so multiplying paints
+           the names onto the map and leaves everything else alone. */
+        np.style.mixBlendMode = 'multiply';
+        /* the clouds are a white sheet, so their names need a dark
+           halo to be readable */
+        if (halo) np.classList.add('halo');
+      }
+      var lbl = L.tileLayer(TILES, {
+        maxZoom: 12, className: 'wx-name-layer', zIndex: 60, opacity: 1,
+        pane: 'wxNames'
+      });
+      lbl.addTo(m);
+      wxLabels[m._wxKind] = lbl;
+      /* the layers control offers it as an overlay */
+      m._wxLabelLayer = lbl;
+      wxAddOverlay(m, lbl, 'Labels');
+      return lbl;
+    } catch (e) { return null; }
+  }
+
+  /* put the name tiles back on top of the field - the field is drawn
+     again every time it is re-sampled, so the names have to be
+     re-appended after it or they end up underneath */
+  function raiseWxLabels(m) {
+    try {
+      var lbl = wxLabels[m && m._wxKind];
+      if (!lbl || !lbl._container) return;
+      var pane = m.getPane(lbl.options.pane || 'tilePane');
+      if (pane) pane.appendChild(lbl._container);
+    } catch (e) {}
+  }
+
+  /* ---- the map labels ------------------------------------------------
+     The temperature map drew its own place names on a separate Esri
+     reference layer.  The request is to use the labels that come with
+     OpenStreetMap itself and drop the extra ones. */
+  function osmLabels(m) {
+    if (!m.getPane('wxOsmLabels')) {
+      var op = m.createPane('wxOsmLabels');
+      op.style.zIndex = 450;
+      op.style.pointerEvents = 'none';
+    }
+    /* OpenStreetMap's own reference tiles - the place names that ship
+       with the map, no watermark, no second label set of our own */
+    if (!layers.osmLabels) {
+      layers.osmLabels = L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { maxZoom: 19, pane: 'wxOsmLabels', opacity: 0.0, attribution: '' });
+    }
+    return layers.osmLabels;
+  }
 
   /* Optional real raster: OpenWeatherMap temperature tiles. One request per map
      tile, so a whole world view costs a couple of dozen calls instead of the
@@ -697,7 +1214,7 @@
     if (baseBusy) return;
     /* the whole world is 2,048 points - one attempt every two minutes at most,
        otherwise a slow load would hammer the API and never finish */
-    if (worldLastAt && Date.now() - worldLastAt < 120000 && !complete) return;
+    if (worldLastAt && Date.now() - worldLastAt < 20000 && !complete) return;
 
     var plon = 0;
     try { plon = +wxPlace.lon || 0; } catch (e) { plon = 0; }
@@ -737,29 +1254,106 @@
 
     baseBusy = true;
     worldLastAt = Date.now();
-    order.forEach(function (next, idx) {
-      window.setTimeout(function () {
-        var west = -180 + next * 90, east = west + 90;
-        fetchTemps(boxGrid(-85, 85, west, east, 16, WORLD_NY), function (vals) {
-          for (var r = 0; r < WORLD_NY; r++) {
-            for (var c = 0; c < 16; c++) out[r * WORLD_WX + next * 16 + c] = vals[r * 16 + c];
-          }
-          done[next] = true;
-          if (--pending === 0) settle();
-        }, function () {
-          if (--pending === 0) {
-            baseBusy = false;
-            window.clearTimeout(baseTimer);
-            baseTimer = window.setTimeout(loadTempBase, 45000);
-          }
-        });
-      }, idx * 400);
+
+    /* ONE request for the whole world.  It used to be four chunks in a
+       row - Open-Meteo counts every grid point against a per-minute
+       limit, and four chunks back to back tripped it, so the field
+       never arrived and the tab stayed on "Loading world...". */
+    fetchWorld(function (vals) {
+      if (!vals || !vals.length) {
+        baseBusy = false;
+        window.clearTimeout(baseTimer);
+        baseTimer = window.setTimeout(loadTempBase, 30000);
+        return;
+      }
+      for (var i = 0; i < vals.length && i < out.length; i++) out[i] = vals[i];
+      for (var d = 0; d < done.length; d++) done[d] = true;
+      settle();
     });
+  }
+
+  /* the whole-world grid, one request */
+  function fetchWorld(onOk) {
+    /* the whole world in one request - on a native bridge the grid
+       is built here instead, the same way as the finer grids */
+    if (wxHasBridge()) {
+      wxFetchGrid(wxWorldGrid(), 'temperature_2m', function (arr) {
+        var vals = [];
+        for (var k = 0; k < arr.length; k++) {
+          var cur = (arr[k] && arr[k].current) || {};
+          var t = cur.temperature_2m;
+          vals.push((t === null || t === undefined || !isFinite(t)) ? null : +t);
+        }
+        onOk(vals);
+      }, function () { onOk(null); });
+      return;
+    }
+    var url = '/api/tempworld?nx=' + WORLD_WX + '&ny=' + WORLD_WY +
+              '&fields=temperature_2m';
+    var ctrl = new AbortController();
+    var watchdog = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 60000);
+    fetch(url, { cache: 'no-store', signal: ctrl.signal })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        clearTimeout(watchdog);
+        var arr = res.j;
+        if (!res.ok || !Array.isArray(arr) || (arr && arr.error)) { onOk(null); return; }
+        var vals = [];
+        for (var k = 0; k < arr.length; k++) {
+          var cur = (arr[k] && arr[k].current) || {};
+          var t = cur.temperature_2m;
+          vals.push((t === null || t === undefined || !isFinite(t)) ? null : +t);
+        }
+        onOk(vals);
+      })
+      .catch(function () { clearTimeout(watchdog); onOk(null); });
+  }
+
+  /* the fine grid for the area on screen, drawn on top of the coarse
+     world field.  It is what makes the colours change as you pan and
+     zoom instead of staying one flat colour. */
+  function loadTempRefine() {
+    var m = maps.temp;
+    if (!m) return;
+    if (tempRefBusy) return;
+    var b = m.getBounds();
+    var south = Math.max(-85, Math.min(85, b.getSouth()));
+    var north = Math.max(-85, Math.min(85, b.getNorth()));
+    var west = b.getWest(), east = b.getEast();
+    while (west < -180) { west += 360; east += 360; }
+    if (east - west > 360) { west = -180; east = 180; }
+    /* a very wide view is already covered by the world field */
+    if (east - west > 120 || north - south > 90) {
+      if (layers.tempRef) { try { m.removeLayer(layers.tempRef); } catch (e) {} layers.tempRef = null; }
+      tempRefBox = null;
+      return;
+    }
+    var nx = 16, ny = 12;
+    var g = boxGrid(south, north, west, east, nx, ny);
+    var key = 'ref:' + nx + 'x' + ny + ':' + Math.round(south) + ',' + Math.round(west) +
+              ':' + Math.round(north) + ',' + Math.round(east);
+    var now = Date.now();
+    if (gridCache[key] && now - gridCache[key].at < 600000) {
+      tempRefBox = g;
+      paintTemp(gridCache[key].data, g, 'tempRef');
+      syncTempLayers();
+      return;
+    }
+    tempRefBusy = true;
+    fetchTemps(g, function (vals) {
+      tempRefBusy = false;
+      gridCache[key] = { at: Date.now(), data: vals };
+      tempRefBox = g;
+      paintTemp(vals, g, 'tempRef');
+      syncTempLayers();
+    }, function () { tempRefBusy = false; });
   }
 
   function loadTempRaster(force) {
     var m = maps.temp;
     if (!m) return;
+    /* the fine grid for what is on screen, on top of the world field */
+    setTimeout(loadTempRefine, 600);
     /* The world grid is the field at every zoom. It is cached on this device
        (and across restarts) and refreshed on a timer, so panning and zooming
        never wait on the API and never show the previous area's colours. The
@@ -846,18 +1440,62 @@
   }
 
   /* ------------------------------------------------------------------- open */
+  /* The strength slider under the temperature legend calls this with
+     the 0-100 value, so the built-in field changes strength as well as
+     the OpenWeatherMap tiles.  The old three button names are still
+     accepted so nothing else breaks. */
+  WXM.applyTempTint = function (v) {
+    if (typeof v === 'number' && !isNaN(v)) {
+      try { localStorage.setItem('wr_wx_strength', String(Math.round(v))); } catch (e) {}
+    } else if (v) {
+      try { localStorage.setItem('wr_owm_tint', v); } catch (e) {}
+    }
+    applyTempTint();
+  };
+
+  /* The page calls this when the user pastes an OpenWeatherMap key.
+     It rebuilds the temperature and cloud maps with the real tiles. */
+  WXM.applyOwmKey = function (k) {
+    try {
+      if (k) localStorage.setItem('wr_owm_key', k);
+      else localStorage.removeItem('wr_owm_key');
+    } catch (e) {}
+    var m = maps.temp;
+    if (m) {
+      if (k) { owmLayer(m); }
+      else {
+        if (layers.tempOwm) { try { m.removeLayer(layers.tempOwm); } catch (e) {} layers.tempOwm = null; }
+        loadTempRaster(true);
+      }
+    }
+    var cm = maps.clouds;
+    if (cm) {
+      if (k) { owmClouds(cm); }
+      else {
+        if (layers.clouds) { try { cm.removeLayer(layers.clouds); } catch (e) {} layers.clouds = null; }
+        loadGrid('clouds', true);
+      }
+    }
+  };
+
   WXM.open = function (kind) {
     if (kind === 'radar') {
       if (!ensure('radar', 'wxRadarMap', 7)) return;
       radarLoad(maps.radar && !done.radar ? true : false);
       done.radar = true;
       radarPlay(radar.playing);
+      stopWindParticles();
       return;
     }
     if (kind === 'temp') {
       if (!ensure('temp', 'wxTempMap', 6)) return;
+      /* with an OpenWeatherMap key the real tiles are used */
+      if (owmLayer(maps.temp)) { done.temp = true; return; }
       loadTempRaster(!done.temp);
       done.temp = true;
+      /* the wind particles - the flowing streaks Windy draws over the
+         temperature field */
+      startWindParticles(maps.temp);
       /* watchdog: if the field has not arrived, stop claiming 'Loading…' and
          try again instead of leaving the tab stuck */
       if (!tempWatch) {
@@ -876,8 +1514,27 @@
       if (!ensure('clouds', 'wxCloudsMap', 6)) return;
       loadGrid('clouds', !done.clouds);
       done.clouds = true;
+      /* the wind particles belong to the temperature map only */
+      stopWindParticles();
     }
   };
+
+  /* -------------------------------------------------------- wind particles
+     Windy draws the wind as little streaks that flow along the wind
+     field, and that is the most recognisable part of its map.  The
+     wind is loaded on the same grid as the fine temperature grid and
+     the animation lives in wxwind.js. */
+  function startWindParticles(m) {
+    if (!m || typeof window.wxWind === 'undefined') return;
+    try {
+      window.wxWind.load(m);
+      window.wxWind.start();
+    } catch (e) {}
+  }
+  function stopWindParticles() {
+    if (typeof window.wxWind === 'undefined') return;
+    try { window.wxWind.stop(); } catch (e) {}
+  }
 
   /* refresh when the city changes while a map tab is open */
   WXM.placeChanged = function () {

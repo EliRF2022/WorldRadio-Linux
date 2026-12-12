@@ -445,29 +445,96 @@
     if (!inp || !btn || btn._wired) return;
     btn._wired = true;
     try { inp.value = localStorage.getItem('wr_owm_key') || ''; } catch (e) {}
-    /* colour strength of the OpenWeatherMap field - tastes differ, and the
-       tiles ship pale, so let him pick instead of guessing */
+    /* Colour strength of the temperature field.  The three buttons were
+       not enough - "strong" was still not strong enough - so there is a
+       SLIDER now that goes from clear to full strength, and the buttons
+       are kept as quick presets that move the slider. */
     try {
       var tints = [['soft', 'Soft'], ['norm', 'Normal'], ['strong', 'Strong']];
-      var row = document.createElement('span');
+      var PRESET = { soft: 42, norm: 68, strong: 92 };
+      var row = document.createElement('div');
       row.className = 'wx-tint';
+
+      var tlab = document.createElement('span');
+      tlab.className = 'tlab';
+      tlab.textContent = 'Colour strength';
+      row.appendChild(tlab);
+
+      var slider = document.createElement('input');
+      slider.type = 'range';
+      slider.className = 'wx-tint-slider';
+      slider.min = '0'; slider.max = '100'; slider.step = '1';
+      slider.title = 'drag for the colour strength';
+      row.appendChild(slider);
+
+      var val = document.createElement('span');
+      val.className = 'wx-tint-val';
+      row.appendChild(val);
+
+      var btns = document.createElement('span');
+      btns.className = 'wx-tint-btns';
+      row.appendChild(btns);
+
+      function paintVal(v) {
+        val.textContent = Math.round(v) + '%';
+      }
       function applyTint(mode) {
         document.body.classList.remove('wx-owm-soft', 'wx-owm-strong');
         if (mode === 'soft') document.body.classList.add('wx-owm-soft');
         if (mode === 'strong') document.body.classList.add('wx-owm-strong');
-        Array.prototype.forEach.call(row.children, function (c) {
+        Array.prototype.forEach.call(btns.children, function (c) {
           c.classList.toggle('on', c.getAttribute('data-tint') === mode);
         });
         localStorage.setItem('wr_owm_tint', mode);
       }
+      /* the slider is the real control - it changes how strong the
+         colour field is, and the OWM tiles follow it too */
+      function applyStrength(v, fromButton) {
+        v = Math.max(0, Math.min(100, Math.round(v)));
+        slider.value = String(v);
+        paintVal(v);
+        localStorage.setItem('wr_wx_strength', String(v));
+        document.body.classList.remove('wx-owm-soft', 'wx-owm-strong');
+        if (v <= 45) document.body.classList.add('wx-owm-soft');
+        else if (v >= 88) document.body.classList.add('wx-owm-strong');
+        if (!fromButton) {
+          Array.prototype.forEach.call(btns.children, function (c) {
+            c.classList.remove('on');
+          });
+        }
+        try {
+          if (window.WXM && typeof WXM.applyTempTint === 'function') WXM.applyTempTint(v);
+        } catch (e) {}
+      }
+      slider.addEventListener('input', function () { applyStrength(+slider.value, false); });
+      slider.addEventListener('change', function () { applyStrength(+slider.value, false); });
       tints.forEach(function (pair) {
         var b2 = document.createElement('button');
         b2.type = 'button'; b2.textContent = pair[1]; b2.setAttribute('data-tint', pair[0]);
-        b2.onclick = function () { applyTint(pair[0]); };
-        row.appendChild(b2);
+        b2.onclick = function () {
+          applyTint(pair[0]);
+          applyStrength(PRESET[pair[0]], true);
+        };
+        btns.appendChild(b2);
       });
-      if (inp && inp.parentNode) inp.parentNode.insertBefore(row, inp.nextSibling);
-      applyTint(localStorage.getItem('wr_owm_tint') || 'strong');
+      /* the buttons go on their OWN row under the key box - squeezed in
+         next to it they were too small to read or tap */
+      if (inp && inp.parentNode) {
+        var holder = inp.parentNode.parentNode;
+        if (holder) {
+          var wrap = document.createElement('div');
+          wrap.className = 'wx-tintrow';
+          wrap.appendChild(row);
+          holder.insertBefore(wrap, inp.parentNode.nextSibling);
+        } else {
+          inp.parentNode.insertBefore(row, inp.nextSibling);
+        }
+      }
+      var startMode = localStorage.getItem('wr_owm_tint') || 'strong';
+      applyTint(startMode);
+      var startV = parseFloat(localStorage.getItem('wr_wx_strength'));
+      if (isNaN(startV)) startV = PRESET[startMode] !== undefined ? PRESET[startMode] : 92;
+      applyStrength(startV, true);
     } catch (e) {}
 
     btn.onclick = function () {
