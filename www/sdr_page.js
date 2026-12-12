@@ -1083,7 +1083,7 @@
      or gap-ridden window producing a nonsense rate. Exposed through
      sdrPage.testing so the harness can assert it directly. */
   function rateAcceptable(type, hz) {
-    var expect = (type === 2) ? (dvAudioRate() || 12000) : 48000;
+    var expect = (type === 2) ? 12000 : 48000;   /* the receiver resamples every stream to its client rate */
     if (!isFinite(hz) || hz <= 0) return false;
     return Math.abs(hz - expect) / expect <= 0.25;
   }
@@ -1330,65 +1330,47 @@
      each move an audible pitch/tempo step ("sounds like it keeps changing filters").
      The receiver's own audio never changed: tone (zcr 2862->2888) and level
      (rms 9430->9570) were flat the whole time. Fixed rates, always. */
-  /* Every digital-VOICE chain (FreeDV, DMR, D-Star, YSF, NXDN, P25, M17, TETRA,
-     RADE and the other Codec2 ones) declares a FIXED 8 kHz audio rate, while
-     ordinary analog/digimode streams run at 12 kHz. Playing 8 kHz speech as if it
-     were 12 kHz makes it run 1.5x fast - the "chipmunk" symptom - so the rate is
-     taken from the mode, not assumed. */
-  var DV_8K = {
-    freedv: 1, dmr: 1, dstar: 1, dect: 1, ysf: 1, nxdn: 1, p25: 1, m17: 1, tetra: 1,
-    dpmr: 1, radel: 1, radeu: 1, rade: 1, dstar_: 1, dstarx: 1
-  };
-  function dvAudioRate() {
-    var m = String(S.mode || "").toLowerCase();
-    if (DV_8K[m]) return 8000;
-    return 0;
-  }
+  /* What rate is each incoming audio stream, really?
+     OpenWebRX resamples EVERY demodulator chain to its client rate before
+     sending: 12000 for a normal type-2 stream, 48000 for hd type 4/6
+     (owrx/dsp.py: output_rate=12000, and csdr's ClientAudioChain inserts an
+     AudioResampler whenever the chain's own rate differs).  That is why PMR
+     and the digital-voice modes arrive at 12000 even though the digiham chain
+     itself declares a fixed 8000.  Assuming 8000 here played DMR at 2/3 speed -
+     the slow "demon" voice.
 
+     So: default to the client rate, MEASURE continuously, and adopt a
+     different snapped rate only when three 2-second windows in a row agree
+     to within 1%.  That keeps a receiver that streams digital voice at its
+     native 8 kHz (no resampler) correct too, after a few seconds, without
+     ever flipping a working stream on a single glitch. */
   function rateForType(type, count) {
-    if (type === 2) {
-      var dv = dvAudioRate();
-      if (dv) return dv;                 /* digital voice: the chain says 8 kHz */
-    }
     var FIXED = { 2: 12000, 4: 48000, 6: 48000 };
     if (!S.rateOf) S.rateOf = { 2: 12000, 4: 48000, 6: 48000 };
-    if (FIXED[type]) {
-      if (S.rateOf[type] !== FIXED[type]) S.rateOf[type] = FIXED[type];   /* undo any old wobble */
-      if (count) {                       /* keep a rolling measurement purely as a readout */
-        if (!S.estByType) S.estByType = {};
-        var em = S.estByType[type];
-        var nw = performance.now();
-        if (!em) S.estByType[type] = { n: count, t0: nw };
-        else {
-          em.n += count;
-          var elm = (nw - em.t0) / 1000;
-          if (elm >= 1.5) { dbg["meas" + type] = Math.round(em.n / elm); em.n = 0; em.t0 = nw; }
-        }
-      }
-      return FIXED[type];
-    }
-    /* An unknown stream type: this is the only case where a measurement is allowed
-       to decide, and it must repeat before it is trusted. */
-    var def = 12000;
-    if (S.rateOf[type] === undefined) S.rateOf[type] = def;
+    if (S.rateOf[type] === undefined) S.rateOf[type] = FIXED[type] || 12000;
+    if (!count) return S.rateOf[type];
     if (!S.estByType) S.estByType = {};
     var e = S.estByType[type];
     var now = performance.now();
-    if (!e) { S.estByType[type] = { n: count || 0, t0: now, last: 0, agree: 0 }; return S.rateOf[type]; }
-    e.n += (count || 0);
+    if (!e) { S.estByType[type] = { n: count, t0: now, last: 0, agree: 0 }; return S.rateOf[type]; }
+    e.n += count;
     var el = (now - e.t0) / 1000;
     if (el < 2.0) return S.rateOf[type];
     var hz = e.n / el;
     dbg["meas" + type] = Math.round(hz);
     var snapped = snapRate(hz);
-    /* three windows in a row that agree to within 1% before believing it */
-    if (e.last && Math.abs(snapped - e.last) / Math.max(1, e.last) < 0.01) e.agree = (e.agree || 0) + 1;
-    else e.agree = 0;
-    e.last = snapped;
-    if (e.agree >= 3 && snapped && snapped !== S.rateOf[type]) {
-      S.rateOf[type] = snapped;
-      S.nextPlay = 0;
-      dbg["rateFix" + type] = snapped;
+    if (snapped && snapped !== S.rateOf[type]) {
+      if (e.last && Math.abs(snapped - e.last) / Math.max(1, e.last) < 0.01) e.agree = (e.agree || 0) + 1;
+      else e.agree = 0;
+      e.last = snapped;
+      if (e.agree >= 3) {
+        S.rateOf[type] = snapped;
+        S.nextPlay = 0;
+        dbg["rateFix" + type] = snapped;
+      }
+    } else {
+      e.agree = 0;
+      e.last = snapped;
     }
     e.n = 0; e.t0 = now;
     return S.rateOf[type];
