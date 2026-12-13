@@ -661,6 +661,8 @@
   }
   function sdrDevStatusInit() {
     if (!el("sdrDevStatus")) return;
+    if (window.__sdrDevInitDone) return;
+    window.__sdrDevInitDone = true;
     var battMode = "none";
     function battFromBridge() {
       try {
@@ -671,17 +673,31 @@
       } catch (e) {}
       return false;
     }
-    if (navigator.getBattery) {
-      navigator.getBattery().then(function (b) {
-        battMode = "api";
-        sdrBattSet(b.level, b.charging);
-        if (b.addEventListener) {
-          b.addEventListener("levelchange", function () { sdrBattSet(b.level, b.charging); });
-          b.addEventListener("chargingchange", function () { sdrBattSet(b.level, b.charging); });
-        }
-      }).catch(function () { if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } });
-    } else if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); }
-    setInterval(function () { if (battMode === "bridge") battFromBridge(); }, 30000);
+    function battApi() {
+      if (!navigator.getBattery) return false;
+      var settled = false;
+      try {
+        navigator.getBattery().then(function (b) {
+          if (settled) return; settled = true; battMode = "api";
+          sdrBattSet(b.level, b.charging);
+          if (b.addEventListener) {
+            b.addEventListener("levelchange", function () { sdrBattSet(b.level, b.charging); });
+            b.addEventListener("chargingchange", function () { sdrBattSet(b.level, b.charging); });
+          }
+        }).catch(function () {
+          if (!settled) { settled = true; if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } }
+        });
+      } catch (e) { return false; }
+      setTimeout(function () {
+        if (!settled) { settled = true; if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } }
+      }, 2000);
+      return true;
+    }
+    /* Native bridge first: on Android WebView the browser battery API can
+       hang or report stub values, while Bridge.battery() reads the real
+       BatteryManager. On PC (no bridge battery) the browser API is used. */
+    if (!battFromBridge()) battApi();
+    setInterval(function () { if (battMode === "bridge" || battMode === "none") battFromBridge(); }, 30000);
     var netMode = "none";
     function netFromBridge() {
       try {
@@ -693,23 +709,30 @@
       return false;
     }
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (conn) {
-      netMode = "api";
-      var updNet = function () {
+    function netUpd() {
+      if (netFromBridge()) return;
+      if (conn) {
         var dl = conn.downlink || 0;
         sdrSigSet(sdrNetBars(conn), "network " + (conn.effectiveType || "?") + (dl ? " ~" + dl + " Mb/s" : ""));
-      };
-      updNet();
-      if (conn.addEventListener) conn.addEventListener("change", updNet);
-      window.addEventListener("online", updNet);
-      window.addEventListener("offline", updNet);
-    } else {
-      if (!netFromBridge()) { netMode = "assume"; sdrSigSet(navigator.onLine ? 4 : 0, navigator.onLine ? "network connected" : "offline"); }
-      setInterval(function () { if (netMode === "bridge") netFromBridge(); }, 15000);
-      window.addEventListener("offline", function () { sdrSigSet(0, "offline"); });
-      window.addEventListener("online", function () { if (netMode === "bridge") netFromBridge(); });
+        netMode = "api";
+      } else {
+        sdrSigSet(navigator.onLine ? 4 : 0, navigator.onLine ? "network connected" : "offline");
+        netMode = "assume";
+      }
     }
+    netUpd();
+    if (conn && conn.addEventListener) conn.addEventListener("change", netUpd);
+    window.addEventListener("online", netUpd);
+    window.addEventListener("offline", function () { sdrSigSet(0, "offline"); });
+    setInterval(netUpd, 15000);
   }
+    /* battery/signal clusters must start at app launch too (Home/Weather/
+     Airport headers), not only when the SDR page wires up */
+  function devStart() { try { sdrDevStatusInit(); } catch (e) {} }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", devStart);
+  else devStart();
+  setTimeout(devStart, 300);
+  setTimeout(devStart, 1500);
   function qkBuild() {
     var host = el("sdrQuick");
     if (!host) return;
