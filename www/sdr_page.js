@@ -8462,3 +8462,27 @@ function drawSmeter() {
     mo.observe(document.body, { childList: true, subtree: true });
   }
 })();
+
+/* Share the current frequency/mode/receiver into the chat composer. */
+window.sdrShareToChat = function () {
+  try {
+    var f = document.getElementById("sdrFreq");
+    var mhz = f ? f.textContent.trim() : "";
+    var mode = "";
+    var mb = document.querySelector("#sdrModes .on") || document.querySelector("#sdrModes .active") ||
+             document.querySelector("#sdrModes .sel") || document.querySelector('#sdrModes [aria-pressed="true"]');
+    if (mb) mode = mb.textContent.trim();
+    var rx = "";
+    var pk = document.getElementById("sdrPick");
+    if (pk && pk.selectedIndex >= 0 && pk.options[pk.selectedIndex]) rx = pk.options[pk.selectedIndex].textContent.trim();
+    var text = "\uD83C\uDFA7 Listening to " + mhz + " MHz" + (mode ? " (" + mode + ")" : "") + (rx ? " on " + rx : "");
+    if (window.openChat) window.openChat();
+    var fr = document.getElementById("chatFrame");
+    if (fr && fr.contentWindow) {
+      var msg = { type: "wr-share", text: text };
+      [150, 700, 1400, 2200, 3200].forEach(function (ms) {
+        setTimeout(function () { try { fr.contentWindow.postMessage(msg, "*"); } catch (e) {} }, ms);
+      });
+    }
+  } catch (e) {}
+};
