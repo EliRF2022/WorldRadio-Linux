@@ -601,13 +601,101 @@
      Six slots for the frequencies he actually uses. Tap = tune (+ its mode).
      Pencil = edit: tap a slot and it stores whatever he is listening to now.
      Long-press a slot = clear it. Kept in localStorage so it survives updates. */
-  var QK_MAX = 6, qkEdit = false;
+  var QK_MAX = 12, qkEdit = false;
   function qkLoad() { try { var a = JSON.parse(localStorage.getItem("sdr_quick") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function qkSave(a) { try { localStorage.setItem("sdr_quick", JSON.stringify(a.slice(0, QK_MAX))); } catch (e) {} }
   function qkFmt(hz) { return (hz / 1e6).toFixed(3); }
   function qkModeShort(m) {
     m = String(m || "").toLowerCase();
     return m === "nfm" ? "FM" : m === "wfm" ? "WFM" : m.toUpperCase();
+  }
+  /* ---- device status in the SDR header: network-signal bars + battery ----
+     Battery: web Battery API (live events) first; the Android bridge
+     (Bridge.battery) as fallback; otherwise shown as full/plugged (PC).
+     Signal: navigator.connection (effectiveType/downlink) mapped to 0-6
+     bars; the Android bridge (Bridge.netSignal: WiFi RSSI / cell type)
+     as fallback.  This is the DEVICE's internet signal, not the radio. */
+  function sdrSigSet(n, label) {
+    n = Math.max(0, Math.min(6, n | 0));
+    var w = el("sdrSig");
+    if (!w) return;
+    var bars = w.children;
+    for (var i = 0; i < bars.length; i++) bars[i].classList.toggle("on", i < n);
+    if (label) w.title = label;
+  }
+  function sdrBattSet(level, charging) {
+    level = (typeof level === "number" && isFinite(level)) ? level : 1;
+    var pct = Math.max(0, Math.min(100, Math.round(level * 100)));
+    var f = el("sdrBattFill"), t = el("sdrBattPct"), w = el("sdrBatt");
+    if (f) {
+      f.style.width = pct + "%";
+      f.style.background = pct < 20 ? "#ff4d4d" : (pct <= 50 ? "#ffb020" : "#28e07a");
+    }
+    if (t) t.textContent = pct + "%" + (charging ? " \u26a1" : "");
+    if (w) w.title = "battery " + pct + "%" + (charging ? " (charging)" : "");
+  }
+  function sdrNetBars(c) {
+    if (!navigator.onLine) return 0;
+    var t = c.effectiveType || "", dl = c.downlink || 0;
+    if (t === "slow-2g") return 1;
+    if (t === "2g") return 2;
+    if (t === "3g") return dl >= 1 ? 4 : 3;
+    if (dl >= 20) return 6;
+    if (dl >= 8) return 5;
+    if (dl >= 3) return 4;
+    if (dl >= 1) return 3;
+    return 2;
+  }
+  function sdrDevStatusInit() {
+    if (!el("sdrDevStatus")) return;
+    var battMode = "none";
+    function battFromBridge() {
+      try {
+        if (window.Bridge && typeof window.Bridge.battery === "function") {
+          var d = JSON.parse(window.Bridge.battery());
+          if (d && typeof d.level === "number") { sdrBattSet(d.level / 100, !!d.charging); battMode = "bridge"; return true; }
+        }
+      } catch (e) {}
+      return false;
+    }
+    if (navigator.getBattery) {
+      navigator.getBattery().then(function (b) {
+        battMode = "api";
+        sdrBattSet(b.level, b.charging);
+        if (b.addEventListener) {
+          b.addEventListener("levelchange", function () { sdrBattSet(b.level, b.charging); });
+          b.addEventListener("chargingchange", function () { sdrBattSet(b.level, b.charging); });
+        }
+      }).catch(function () { if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } });
+    } else if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); }
+    setInterval(function () { if (battMode === "bridge") battFromBridge(); }, 30000);
+    var netMode = "none";
+    function netFromBridge() {
+      try {
+        if (window.Bridge && typeof window.Bridge.netSignal === "function") {
+          var d = JSON.parse(window.Bridge.netSignal());
+          if (d && typeof d.bars === "number") { sdrSigSet(d.bars, "network " + (d.type || "") + " " + d.bars + "/6"); netMode = "bridge"; return true; }
+        }
+      } catch (e) {}
+      return false;
+    }
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) {
+      netMode = "api";
+      var updNet = function () {
+        var dl = conn.downlink || 0;
+        sdrSigSet(sdrNetBars(conn), "network " + (conn.effectiveType || "?") + (dl ? " ~" + dl + " Mb/s" : ""));
+      };
+      updNet();
+      if (conn.addEventListener) conn.addEventListener("change", updNet);
+      window.addEventListener("online", updNet);
+      window.addEventListener("offline", updNet);
+    } else {
+      if (!netFromBridge()) { netMode = "assume"; sdrSigSet(navigator.onLine ? 4 : 0, navigator.onLine ? "network connected" : "offline"); }
+      setInterval(function () { if (netMode === "bridge") netFromBridge(); }, 15000);
+      window.addEventListener("offline", function () { sdrSigSet(0, "offline"); });
+      window.addEventListener("online", function () { if (netMode === "bridge") netFromBridge(); });
+    }
   }
   function qkBuild() {
     var host = el("sdrQuick");
@@ -3145,7 +3233,7 @@
     var b = el("sdrConnBtn");
     if (b) {
       /* it behaves as the radio's power switch, so it is labelled that way regardless
-         of state; the state reads from the colour (green = off, red = on) and the
+         of state; the state reads from the colour (grey = off, glowing cyan = on) and the
          status line, not from a second label. */
       b.textContent = "Power";
       b.classList.toggle("on", !!on);
@@ -3763,6 +3851,7 @@
     var rt = el("sdrRecTxtBtn");
     if (rt) rt.onclick = function () { try { ledFlash("sdrRecTxtBtn"); } catch (e) {} recTranscribe(); };
     try { qkBuild(); } catch (e) {}
+    try { sdrDevStatusInit(); } catch (e) {}
     if (rb) rb.onclick = function () { REC.on ? recStop() : recStart(); };
     var tb2 = el("sdrRecTrim"), ub = el("sdrRecUndo"), wv = el("sdrRecWave");
     if (tb2) tb2.onclick = function () { try { ledFlash("sdrRecTrim"); } catch (e) {} trimAuto(); };

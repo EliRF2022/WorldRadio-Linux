@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1534</span>
+        <span id="ldBuild" class="ld-ver">v2.1537</span>
       </div>
     </div>
 
@@ -1423,11 +1423,20 @@
   .sdr-bands{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
   .sband{background:#1a2230;border:1px solid #2a2f3a;color:#cfe6ff;font-size:.72rem;
     padding:7px 10px;border-radius:8px;cursor:pointer;}
-  #sdrConnBtn.hdr{background:#00ff88;border:0;color:#04120a;font-weight:800;font-size:.68rem;padding:3px 9px;border-radius:7px;margin-left:6px;line-height:1.25;vertical-align:middle;}
-#sdrConnBtn.hdr.on{background:#ff4d4d;color:#180404;}
-#sdrConnBtn{background:#00ff88;border:0;color:#04120a;font-weight:800;font-size:.82rem;
+  #sdrConnBtn.hdr{background:#232a33;border:1px solid rgba(255,255,255,.12);color:#8b95a1;font-weight:800;font-size:.68rem;padding:3px 9px;border-radius:7px;margin-left:6px;line-height:1.25;vertical-align:middle;}
+#sdrConnBtn.hdr.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
+#sdrConnBtn{background:#232a33;border:1px solid rgba(255,255,255,.12);color:#8b95a1;font-weight:800;font-size:.82rem;
     padding:11px 16px;border-radius:10px;cursor:pointer;}
-  #sdrConnBtn.on{background:#ff4d4d;color:#180404;}
+  #sdrConnBtn.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
+#sdrDevStatus{display:inline-flex;align-items:center;gap:7px}
+.sdr-sig{display:inline-flex;align-items:flex-end;gap:1.5px;height:12px}
+.sdr-sig i{width:3px;border-radius:1px;background:#3d4a5a;display:block}
+.sdr-sig i:nth-child(1){height:3px}.sdr-sig i:nth-child(2){height:5px}.sdr-sig i:nth-child(3){height:7px}.sdr-sig i:nth-child(4){height:9px}.sdr-sig i:nth-child(5){height:11px}.sdr-sig i:nth-child(6){height:12px}
+.sdr-sig i.on{background:#35e0ff;box-shadow:0 0 4px rgba(53,224,255,.55)}
+.sdr-batt{display:inline-flex;align-items:center;gap:4px;color:#bfe8f5;font:700 11px/1 ui-monospace,Consolas,monospace}
+.sdr-batt-body{display:inline-block;width:23px;height:11px;border:1.5px solid #8fa6bd;border-radius:3px;position:relative;padding:1px;box-sizing:border-box}
+.sdr-batt-body::after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;border-radius:0 2px 2px 0;background:#8fa6bd}
+#sdrBattFill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
   #sdrDot{width:9px;height:9px;border-radius:50%;background:#3a3f4a;display:inline-block;
     margin-right:6px;}
   #sdrDot.live{background:#00ff88;box-shadow:0 0 10px #00ff88;}
@@ -1644,7 +1653,8 @@
     <span class="ph-title">📻 SDR Receiver</span>
     <span id="sdrRcvName" class="ph-sub"></span>
     <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin-left:4px;"></span>
-    <button id="sdrMenuBtn" class="mini" title="menu" style="margin-left:auto;">☰</button>
+    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span>
+    <button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
   <div class="sdr-top">
@@ -7968,7 +7978,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1534"></script>
+<script src="sdr_page.js?v=2.1537"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
