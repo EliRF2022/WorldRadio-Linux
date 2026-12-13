@@ -3852,6 +3852,7 @@
     if (rt) rt.onclick = function () { try { ledFlash("sdrRecTxtBtn"); } catch (e) {} recTranscribe(); };
     try { qkBuild(); } catch (e) {}
     try { sdrDevStatusInit(); } catch (e) {}
+    try { applyTopClearance(); } catch (e) {}
     if (rb) rb.onclick = function () { REC.on ? recStop() : recStart(); };
     var tb2 = el("sdrRecTrim"), ub = el("sdrRecUndo"), wv = el("sdrRecWave");
     if (tb2) tb2.onclick = function () { try { ledFlash("sdrRecTrim"); } catch (e) {} trimAuto(); };
@@ -4603,6 +4604,24 @@
     return maxB;
   }
   function applyTopClearance() {
+    /* Install the watcher on first run, whatever the current measure is: the
+       top bar can grow after this (weather banner lands, safe-area settles,
+       webfonts swap). On phones the first measure often happens too early,
+       leaving the pad too small and the bar painting over the header row -
+       which hides the short battery/signal cluster. Re-pad whenever the
+       bar's height changes, and re-check a few times after showing. */
+    if (!applyTopClearance._w) {
+      applyTopClearance._w = true;
+      try {
+        var topEl = document.getElementById("top");
+        if (topEl && window.ResizeObserver) {
+          new ResizeObserver(function () { try { applyTopClearance(); } catch (e) {} }).observe(topEl);
+        }
+      } catch (e) {}
+      [600, 1800, 3500].forEach(function (ms) {
+        setTimeout(function () { try { applyTopClearance(); } catch (e) {} }, ms);
+      });
+    }
     var head = document.querySelector("#sdrView .sdr-head");
     if (!head) return;
     var chrome = topChromeBottom();
