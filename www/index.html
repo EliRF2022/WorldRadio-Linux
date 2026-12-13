@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1539</span>
+        <span id="ldBuild" class="ld-ver">v2.1540</span>
       </div>
     </div>
 
@@ -1439,6 +1439,7 @@
 #sdrBattFill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
 #sdrRcvName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 #sdrDevStatus{flex:0 0 auto}
+.sdr-devrow{display:flex;justify-content:flex-end;align-items:center;padding:3px 14px 1px}
 .sdr-head .ph-title{flex:0 0 auto}
 #sdrMenuBtn{flex:0 0 auto}
 @media (max-width:520px){#sdrBuildTag{display:none}.sdr-head{gap:6px}}
@@ -1658,11 +1659,11 @@
     <span class="ph-title">📻 SDR Receiver</span>
     <span id="sdrRcvName" class="ph-sub"></span>
     <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin-left:4px;"></span>
-    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span>
+    
     <button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
-  <div class="sdr-top">
+  <div class="sdr-devrow"><span id="sdrDevStatus" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span></div><div class="sdr-top">
       <select id="sdrPick"></select>
       <span id="sdrClock" class="sdr-pill">--:--</span>
       <span id="sdrDot" class="sdr-pill-dot"></span>
@@ -7983,7 +7984,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1539"></script>
+<script src="sdr_page.js?v=2.1540"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
