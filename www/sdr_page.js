@@ -6778,11 +6778,8 @@ function drawSmeter() {
     var timeOnly = h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap;
     var c = el("sdrHeadClock");
     if (c) c.textContent = timeOnly;
-    var D = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-    var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    var full = D[n.getDay()] + ", " + M[n.getMonth()] + " " + n.getDate() + ", " + n.getFullYear() + " \u00b7 " + timeOnly;
     var dcs = document.querySelectorAll(".devclock");
-    for (var i = 0; i < dcs.length; i++) dcs[i].textContent = full;
+    for (var i = 0; i < dcs.length; i++) dcs[i].textContent = timeOnly;
   }
 
   function wire() {
