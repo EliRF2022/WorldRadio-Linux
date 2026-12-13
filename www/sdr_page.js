@@ -6753,7 +6753,7 @@ function drawSmeter() {
   fixMenuSheet();
 
   function clockTick() {
-    var c = el("sdrClock");
+    var c = el("sdrHeadClock");
     if (!c) return;
     var n = new Date();
     c.textContent = (function (n) { var D = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; var h = n.getHours(), ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12; return D[n.getDay()] + ", " + M[n.getMonth()] + " " + n.getDate() + ", " + n.getFullYear() + " · " + h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap; })(n);
