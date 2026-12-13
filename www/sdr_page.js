@@ -4808,13 +4808,11 @@
          the step line - the app's own header already names the page - so the Connect
          button and the S-meter stay reachable without scrolling. */
       "@media (max-height:760px){" +
-      "#sdrView .sdr-head>*:not(.sdr-top){display:none!important}" +
-      "#sdrView .sdr-head{padding:55px 0 0!important}" +
+            "#sdrView .sdr-head{padding:55px 0 0!important}" +
       "#sdrFreq{font-size:40px!important}" +
       "#sdrZoomRow{margin:1px 0!important}" +
       "#sdrView .sdr-modes button{padding:2px 5px!important;font-size:11px!important}" +
-      "#sdrView .sdr-meter{padding:1px 0!important}" +
-      "}" +
+            "}" +
       "@media (max-height:600px){" +
       "#sdrFreq{font-size:34px!important}" +
       "#sdrView .sdr-top{margin:2px 0 0!important}" +
