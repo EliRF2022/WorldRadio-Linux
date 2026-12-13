@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1537</span>
+        <span id="ldBuild" class="ld-ver">v2.1538</span>
       </div>
     </div>
 
@@ -1437,6 +1437,11 @@
 .sdr-batt-body{display:inline-block;width:23px;height:11px;border:1.5px solid #8fa6bd;border-radius:3px;position:relative;padding:1px;box-sizing:border-box}
 .sdr-batt-body::after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;border-radius:0 2px 2px 0;background:#8fa6bd}
 #sdrBattFill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
+#sdrRcvName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+#sdrDevStatus{flex:0 0 auto}
+.sdr-head .ph-title{flex:0 0 auto}
+#sdrMenuBtn{flex:0 0 auto}
+@media (max-width:520px){#sdrBuildTag{display:none}.sdr-head{gap:6px}}
   #sdrDot{width:9px;height:9px;border-radius:50%;background:#3a3f4a;display:inline-block;
     margin-right:6px;}
   #sdrDot.live{background:#00ff88;box-shadow:0 0 10px #00ff88;}
@@ -7978,7 +7983,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1537"></script>
+<script src="sdr_page.js?v=2.1538"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
