@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1553</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1554</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -7993,7 +7993,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1553"></script>
+<script src="sdr_page.js?v=2.1554"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -8826,7 +8826,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }
   var orig = window.setView;
   window.setView = function (v) {
-    try { if (v !== "chat") { var _o = document.getElementById("chatOverlay"); if (_o) _o.classList.remove("on"); document.body.classList.remove("chatopen"); } } catch (e) {}
+    try { if (v !== "chat") { var _o = document.getElementById("chatOverlay"); if (_o) { _o.classList.remove("on"); _o.style.bottom = ""; } document.body.classList.remove("chatopen"); } } catch (e) {}
     if (!back && typeof viewMode !== 'undefined' && v !== viewMode) hist.push(viewMode);
     if (orig) orig.apply(window, arguments);
     sync(v);
@@ -9006,6 +9006,8 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
     if (!o) return;
     o.classList.add("on");
     document.body.classList.add("chatopen");
+    try { var bn = document.getElementById("bottomnav");
+      if (bn && getComputedStyle(bn).display !== "none") o.style.bottom = bn.offsetHeight + "px"; } catch (e) {}
     var f = document.getElementById("chatFrame");
     if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
     /* the chat page shows its own banner - no need for two of them */
@@ -9018,7 +9020,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }, true);
   var back = document.getElementById("chatBack");
   if (back) back.addEventListener("click", function(){
-    var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on"); document.body.classList.remove("chatopen");
+    var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on"); if (o) o.style.bottom = ""; document.body.classList.remove("chatopen");
   });
 
   /* ---- the global private message banner ---- */
