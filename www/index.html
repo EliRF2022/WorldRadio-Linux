@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1544</span>
+        <span id="ldBuild" class="ld-ver">v2.1545</span>
       </div>
     </div>
 
@@ -7987,7 +7987,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1544"></script>
+<script src="sdr_page.js?v=2.1545"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -9154,6 +9154,55 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }
   if (document.readyState === "complete") bootChat();
   else window.addEventListener("load", bootChat);
+})();
+</script>
+<script>
+/* Header-under-tabbar guard: keep panel headers padded below the fixed #top bar.
+   On phones the bar can grow after first layout (safe-area settles, fonts swap),
+   and a one-time measure then leaves the header covered. Re-clear whenever the
+   bar's bottom moves: ResizeObserver when available, plus a short poll as a
+   fallback. Independent of sdr_page.js init. */
+(function () {
+  function heads() {
+    var out = [], views = ['sdrView', 'atcView', 'newsView', 'wxView'];
+    for (var i = 0; i < views.length; i++) {
+      var v = document.getElementById(views[i]);
+      if (!v) continue;
+      var h = v.querySelector('.panel-head');
+      if (h) out.push(h);
+    }
+    return out;
+  }
+  function clearHeads() {
+    var top = document.getElementById('top');
+    if (!top) return;
+    var pad = Math.max(Math.round(top.getBoundingClientRect().bottom) + 8, 84);
+    var hs = heads(), changed = false;
+    for (var i = 0; i < hs.length; i++) {
+      var cur = parseFloat(getComputedStyle(hs[i]).paddingTop) || 0;
+      if (Math.abs(cur - pad) > 2) {
+        hs[i].style.setProperty('padding-top', pad + 'px', 'important');
+        if (hs[i].classList.contains('sdr-head')) changed = true;
+      }
+    }
+    if (changed) {
+      var sv = document.getElementById('sdrView');
+      if (sv && sv.scrollTop > 0) sv.scrollTop = 0;
+    }
+  }
+  try { clearHeads(); } catch (e) {}
+  window.addEventListener('resize', function () { try { clearHeads(); } catch (e) {} });
+  try {
+    var topEl = document.getElementById('top');
+    if (topEl && window.ResizeObserver) {
+      new ResizeObserver(function () { try { clearHeads(); } catch (e) {} }).observe(topEl);
+    }
+  } catch (e) {}
+  var n = 0;
+  var iv = setInterval(function () {
+    try { clearHeads(); } catch (e) {}
+    if (++n >= 32) clearInterval(iv);
+  }, 500);
 })();
 </script>
 </body>
