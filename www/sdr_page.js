@@ -4579,17 +4579,21 @@
      nearly touching the clock) and squeezed the receiver list. Measure the real chrome:
      the tallest fixed/sticky element pinned to the top of the viewport that is not ours. */
   function topChromeBottom() {
-    /* The app's bar is #top. Measure it directly - and if its search-results overlay is open,
-       subtract that so we get the bar height, not the overlay. */
+    /* Chrome height = the LOWEST bottom edge of anything pinned to the top:
+       the #top bar (minus its search overlay when open) or a fixed banner
+       such as the weather alert. Measure bottoms, not heights, and never
+       short-circuit on #top alone - on phones the bar can sit below a
+       safe-area inset and grow after the first measure. */
+    var chrome = 0;
     var el2 = document.getElementById("top");
     if (el2 && el2.offsetHeight > 0) {
-      var h = el2.getBoundingClientRect().height;
+      var hb = el2.getBoundingClientRect().bottom;
       var res = document.getElementById("results");
-      if (res && res.offsetHeight > 0) h -= res.getBoundingClientRect().height;
-      if (h > 24) return Math.min(320, h);
+      if (res && res.offsetHeight > 0) hb -= res.getBoundingClientRect().height;
+      if (hb > chrome) chrome = hb;
     }
-    var maxB = 0, all;
-    try { all = document.querySelectorAll("body *"); } catch (e) { return 0; }
+    var all;
+    try { all = document.querySelectorAll("body *"); } catch (e) { return Math.min(320, chrome); }
     for (var i = 0; i < all.length; i++) {
       var e = all[i];
       if (e.id === "sdrView" || (e.closest && e.closest("#sdrView"))) continue;
@@ -4599,9 +4603,9 @@
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       if (!e.offsetHeight || e.offsetHeight > 320) continue;
       var r = e.getBoundingClientRect();
-      if (r.height > 0 && r.top < 10 && r.bottom > maxB) maxB = r.bottom;
+      if (r.height > 0 && r.top < 10 && r.bottom > chrome) chrome = r.bottom;
     }
-    return maxB;
+    return Math.min(320, chrome);
   }
   function applyTopClearance() {
     /* Install the watcher on first run, whatever the current measure is: the
@@ -4624,9 +4628,14 @@
     }
     var head = document.querySelector("#sdrView .sdr-head");
     if (!head) return;
+    var view = document.getElementById("sdrView");
+    if (view && view.scrollTop > 0) view.scrollTop = 0;
     var chrome = topChromeBottom();
-    if (!chrome) return;
-    var pad = Math.round(chrome) + 8;      /* a real gap under the header */
+    /* Never shrink below the current padding (the CSS floor): a stale
+       small measure must not pull the header back under the top bar. */
+    var floor = parseFloat(getComputedStyle(head).paddingTop) || 0;
+    var pad = Math.max(chrome ? Math.round(chrome) + 8 : 0, Math.round(floor));
+    if (!pad) return;      /* a real gap under the header */
     try { head.style.setProperty("padding-top", pad + "px", "important"); }
     catch (e) { head.style.paddingTop = pad + "px"; }
     dbg.topClearance = { chrome: Math.round(chrome), pad: pad };
