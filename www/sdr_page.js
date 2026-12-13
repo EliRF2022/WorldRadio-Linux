@@ -622,6 +622,12 @@
     var bars = w.children;
     for (var i = 0; i < bars.length; i++) bars[i].classList.toggle("on", i < n);
     if (label) w.title = label;
+    var sigs = document.querySelectorAll(".devsig");
+    for (var k = 0; k < sigs.length; k++) {
+      var bb = sigs[k].children;
+      for (var m = 0; m < bb.length; m++) bb[m].classList.toggle("on", m < n);
+      if (label) sigs[k].title = label;
+    }
   }
   function sdrBattSet(level, charging) {
     level = (typeof level === "number" && isFinite(level)) ? level : 1;
@@ -633,6 +639,13 @@
     }
     if (t) t.textContent = pct + "%" + (charging ? " \u26a1" : "");
     if (w) w.title = "battery " + pct + "%" + (charging ? " (charging)" : "");
+    var fills = document.querySelectorAll(".devfill");
+    for (var i = 0; i < fills.length; i++) {
+      fills[i].style.width = pct + "%";
+      fills[i].style.background = pct < 20 ? "#ff4d4d" : (pct <= 50 ? "#ffb020" : "#28e07a");
+    }
+    var pcts = document.querySelectorAll(".devpct");
+    for (var j = 0; j < pcts.length; j++) pcts[j].textContent = pct + "%" + (charging ? " \u26a1" : "");
   }
   function sdrNetBars(c) {
     if (!navigator.onLine) return 0;
@@ -6760,10 +6773,16 @@ function drawSmeter() {
   fixMenuSheet();
 
   function clockTick() {
-    var c = el("sdrHeadClock");
-    if (!c) return;
     var n = new Date();
-    c.textContent = (function (n) { var D = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; var h = n.getHours(), ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12; return D[n.getDay()] + ", " + M[n.getMonth()] + " " + n.getDate() + ", " + n.getFullYear() + " · " + h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap; })(n);
+    var h = n.getHours(), ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12;
+    var timeOnly = h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap;
+    var c = el("sdrHeadClock");
+    if (c) c.textContent = timeOnly;
+    var D = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+    var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    var full = D[n.getDay()] + ", " + M[n.getMonth()] + " " + n.getDate() + ", " + n.getFullYear() + " \u00b7 " + timeOnly;
+    var dcs = document.querySelectorAll(".devclock");
+    for (var i = 0; i < dcs.length; i++) dcs[i].textContent = full;
   }
 
   function wire() {

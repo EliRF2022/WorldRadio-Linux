@@ -486,7 +486,7 @@
     white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
   .mini.text{font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:0 12px;gap:5px}
   .mini:active{transform:scale(.96)}
-  .mini.wide{width:46px;font-size:13px;font-weight:800;letter-spacing:.04em}
+  .mini.wide{width:auto;min-width:46px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
   /* °C / °F as a two-position switch, not a cycling button: both options stay
      visible, so the control says what it does without a tooltip. */
   .useg{display:inline-flex;border:1px solid var(--line);border-radius:9px;
@@ -548,9 +548,9 @@
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .ld-tag{margin:5px auto 0;max-width:26em;color:var(--dim);font-size:11.5px;line-height:1.4}
 
-  .ld-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 12px}
+  .ld-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 12px}
   .ld-stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:11px 6px;text-align:center}
+    padding:11px 6px;text-align:center;min-width:0;overflow:hidden}
   .ld-stat b{display:block;font-size:19px;font-weight:800;color:var(--cyan);
     font-variant-numeric:tabular-nums}
   .ld-stat span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.7px;
@@ -584,7 +584,7 @@
 
   @media (max-width:420px){
     .ld-title{font-size:20px}
-    .ld-stats{grid-template-columns:repeat(2,1fr)}
+    .ld-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   .cats{display:flex;gap:6px;overflow-x:auto;padding:0 14px 9px;scrollbar-width:none}
   /* in the main header the genre row must line up with the chip row above it;
@@ -1083,9 +1083,9 @@
     <div class="ld-brand">
       <h1 class="ld-title"><span class="ld-gl">🌍</span>World<span>Radio</span></h1>
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1546</span>
+        <span id="ldBuild" class="ld-ver">v2.1547</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1438,6 +1438,10 @@
 .sdr-batt-body{display:inline-block;width:23px;height:11px;border:1.5px solid #8fa6bd;border-radius:3px;position:relative;padding:1px;box-sizing:border-box}
 .sdr-batt-body::after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;border-radius:0 2px 2px 0;background:#8fa6bd}
 #sdrBattFill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
+.sdr-batt-fill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
+.devclock{font-size:11px;color:var(--dim,#8a8f98);white-space:nowrap}
+.panel-head{flex-wrap:wrap}
+#ldAir{cursor:pointer}
 #sdrRcvName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 #sdrDevStatus{flex:0 0 auto}
 .sdr-headclock{font-size:11px;color:var(--dim,#8a8f98);white-space:nowrap}
@@ -1906,7 +1910,7 @@
 <div id="wxView" class="panel hide">
   <div class="panel-head">
     <span class="ph-title">🌤️ Weather</span>
-    <button id="wxConfig" class="mini" title="settings" style="margin-left:auto;">⚙️</button>
+    <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><button id="wxConfig" class="mini" title="settings" style="margin-left:auto;">⚙️</button>
   </div>
   <div id="wxConfigRow" style="display:none;padding:0 14px 8px;gap:8px;align-items:center;">
     <div id="wxUnit" class="useg" role="group" aria-label="temperature units">
@@ -2017,7 +2021,7 @@
 <div id="atcView" class="panel hide">
   <div class="panel-head">
     <span class="ph-title">✈️ Airport Frequencies</span>
-    <span id="atcCount" class="ph-sub"></span>
+    <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><span id="atcCount" class="ph-sub"></span>
     <button id="atcBack" class="mini wide hide" title="back to the list">‹ Airports</button>
   </div>
   <div class="wx-loc">
@@ -7342,6 +7346,7 @@ $('ldMap').onclick    = () => setView('map');
 $('ldNews').onclick   = () => setView('news');
 $('ldWx').onclick     = () => setView('wx');
 $('ldAtc').onclick    = () => setView('atc');
+  $('ldAir').onclick = () => setView('atc');
 $('ldSdrPage').onclick = () => setView('sdr');
 $('ldLogs').onclick = () => setView('logs');
 $('ldRandom').onclick = () => { setView('map'); $('btnRandom').click(); };
@@ -7987,7 +7992,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1546"></script>
+<script src="sdr_page.js?v=2.1547"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
