@@ -6871,10 +6871,10 @@ function drawSmeter() {
           ver.setAttribute("style", "font:600 10px/1.3 monospace;color:#5f7f8f;letter-spacing:.5px");
           ver.textContent = "WorldRadio v2.1224";
           host.appendChild(ver);
-          view.insertBefore(host, view.firstChild);
+          /* do not insert powerBar: it sat under the top tab bar and hid Power */
         }
         if (host && cb.parentNode !== host) {
-          host.appendChild(cb);
+          /* Power stays in the controls row (visible/tappable) */
           cb.classList.add("hdr");
         }
       } catch (e) {}
