@@ -1085,7 +1085,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1554</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1555</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -2079,7 +2079,7 @@
 
 <!-- Pinned bottom bar for the desktop / web build. The Android app draws its own
      native bar (activity_main.xml), so this one hides itself there. -->
-<div id="chatOverlay"><div id="chatBar"><button id="chatBack">◀ BACK</button><b>CHAT</b></div><iframe id="chatFrame" title="chat"></iframe></div>
+<div id="chatOverlay"><div id="chatBar"><button id="chatBack">◀ BACK</button><b>CHAT</b></div><iframe id="chatFrame" title="chat" allow="microphone; camera"></iframe></div>
 <style>#chatOverlay{position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;background:#0a0f18}
 #chatOverlay.on{display:flex}
 #chatBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a3038}
@@ -7993,7 +7993,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1554"></script>
+<script src="sdr_page.js?v=2.1555"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -8997,7 +8997,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 <script>
 (function(){
-  var CHAT_URL = "http://192.168.1.67:8099/";
+  var CHAT_URL = (window.chrome && window.chrome.webview)
+    ? "http://127.0.0.1:8771/chat.html"
+    : "http://192.168.1.67:8099/";
   var chatToken = "", chatId = "";
   var lastPmKey = "", pendingPeer = null;
 
