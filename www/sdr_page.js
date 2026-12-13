@@ -6756,7 +6756,7 @@ function drawSmeter() {
     var c = el("sdrClock");
     if (!c) return;
     var n = new Date();
-    c.textContent = ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2);
+    c.textContent = (function (n) { var D = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]; var M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; var h = n.getHours(), ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12; return D[n.getDay()] + ", " + M[n.getMonth()] + " " + n.getDate() + ", " + n.getFullYear() + " · " + h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap; })(n);
   }
 
   function wire() {
