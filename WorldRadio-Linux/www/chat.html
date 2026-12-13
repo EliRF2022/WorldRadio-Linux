@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<style>
+  :root {
+    --bg: #0b1220; --panel: #121e2c; --center: #0c1520; --line: #1f3044;
+    --ink: #e6eef7; --dim: #93a6b8; --accent: #4ea1ff; --ok: #54d18c; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--ink); }
+  #join { max-width: 360px; margin: 10vh auto; background: var(--panel); padding: 22px; border-radius: 10px; box-shadow: 0 2px 14px rgba(0,0,0,.4); }
+  #join h1 { font-size: 20px; margin: 0 0 14px; }
+  #join label { display: block; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+  #join input { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); }
+  #join button { margin-top: 16px; width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  #err { color: #ff8b8b; font-size: 14px; margin-top: 10px; min-height: 18px; }
+  #app { display: grid; grid-template-columns: 190px 1fr 210px; grid-template-rows: 1fr auto; height: 100vh; }
+  #left, #right { background: var(--panel); overflow-y: auto; padding: 10px; }
+  #left { border-right: 1px solid var(--line); }
+  #right { border-left: 1px solid var(--line); }
+  .panelTitle { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 4px 0 8px; }
+  .roomItem, .person { padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+  .roomItem:hover, .person:hover { background: #182739; }
+  .roomItem.active { background: #1b2f45; font-weight: 600; }
+  .person.me { color: var(--accent); font-weight: 600; }
+  #center { display: flex; flex-direction: column; overflow: hidden; background: var(--center); }
+  #head { padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 15px; display: flex; justify-content: space-between; gap: 10px; }
+  #head .roomName { font-weight: 600; }
+  #head .right { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; }
+  #status.ok { color: var(--ok); }
+  #status.bad { color: var(--bad); }
+  #status { font-weight: 600; }
+  #stats { color: var(--dim); font-size: 11px; }
+  #chat { flex: 1; overflow-y: auto; padding: 14px; }
+  .msg { margin: 8px 0; font-size: 15px; line-height: 1.35; }
+  .msg .who { color: var(--accent); font-weight: 600; }
+  .msg.sys { color: var(--dim); font-size: 13px; }
+  #composer { grid-column: 1 / -1; display: flex; gap: 10px; padding: 12px; background: var(--panel); border-top: 1px solid var(--line); }
+  #picBtn { background: transparent; border: 1px solid var(--line); color: var(--dim);
+            border-radius: 6px; padding: 13px 14px; font-size: 17px; cursor: pointer; flex-shrink: 0; }
+  #picBtn:disabled { opacity: .5; cursor: default; }
+  #picBtn.busy { color: var(--ok); border-color: var(--ok); }
+  #picFile { display: none; }
+  /* a picture in the chat */
+  .msg .pic { display: block; max-width: 100%; margin-top: 6px; border-radius: 8px;
+              border: 1px solid var(--line); cursor: pointer; background: #0d1725; }
+  .msg .picGone { display: block; margin-top: 6px; padding: 10px; border-radius: 8px;
+                  border: 1px dashed var(--line); color: var(--dim); font-size: 13px; }
+  /* the big view when you tap a picture */
+  #picView { position: fixed; inset: 0; z-index: 200; background: rgba(3,6,12,.94);
+             display: none; align-items: center; justify-content: center; padding: 16px; }
+  #picView.open { display: flex; }
+  #picView img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+  #picView button { position: absolute; top: 14px; right: 14px; background: rgba(255,255,255,.12);
+                    border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 8px;
+                    padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  #picSave { position: absolute; bottom: 14px; right: 14px; background: rgba(255,255,255,.12);
+             border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 8px;
+             padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  #txt { flex: 1; padding: 13px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); }
+  #send { padding: 13px 22px; font-size: 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  #upd { position: fixed; top: 0; left: 0; right: 0; background: #1b2f45; color: var(--ink); padding: 10px 12px; font-size: 14px; z-index: 60; text-align: center; }
+  /* jump to the newest - only while the reader is up in the history */
+  #jumpBtn { position: absolute; right: 12px; bottom: 10px; z-index: 5; display: none;
+             align-items: center; gap: 5px; background: var(--accent); color: #06121f;
+             border: 0; border-radius: 999px; padding: 7px 13px; font-size: 12px;
+             font-weight: 700; cursor: pointer; box-shadow: 0 3px 12px rgba(0,0,0,.45); }
+  #jumpBtn:hover { filter: brightness(1.1); }
+  #upd button { margin-left: 10px; padding: 6px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 600; }
+  /* private message banner - only the person who received it sees this */
+  #pmNotice { position: fixed; top: 0; left: 0; right: 0; background: #123a2a; color: #d7ffe9;
+              padding: 10px 12px; font-size: 14px; z-index: 70; display: flex; align-items: center;
+              justify-content: space-between; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  #pmNotice button { padding: 6px 14px; border: 0; border-radius: 6px; background: var(--ok); color: #06121f; font-weight: 600; }
+  /* private inbox - also private to you */
+  #pmBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 130;
+           width: min(420px, 92vw); max-height: 72vh; background: var(--panel); border: 1px solid var(--line);
+           border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  #pmBox .pmBoxHead { display: flex; align-items: center; justify-content: space-between;
+                      padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; }
+  #pmBox .pmBoxHead button { padding: 6px 12px; border: 1px solid var(--line); background: var(--center);
+                             color: var(--ink); border-radius: 6px; font-size: 13px; }
+  #pmBox .pmBoxHead button#pmBoxClear { background: #4a1f2a; color: #ffb3b3; border-color: #6b2a36; }
+  #pmBoxList { overflow-y: auto; padding: 8px; }
+  #pmBoxList .pmRow { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 7px;
+                      background: var(--center); margin-bottom: 6px; font-size: 14px; }
+  #pmBoxList .pmRow .nm { flex: 1; }
+  #pmBoxList .pmRow .n { color: var(--dim); font-size: 12px; }
+  #pmBoxList .pmRow button { padding: 5px 10px; border: 1px solid var(--line); background: #1c2f45;
+                             color: var(--ink); border-radius: 6px; font-size: 12px; }
+  #pmBoxList .pmRow button.del { background: #4a1f2a; color: #ffb3b3; border-color: #6b2a36; }
+  .msg .del { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line); background: #1c2f45;
+              color: var(--dim); border-radius: 5px; font-size: 11px; cursor: pointer; }
+  .msg .del:hover { background: #4a1f2a; color: #ffb3b3; border-color: #6b2a36; }
+  /* private message bubble */
+  .msg.pm { background: #14283f; border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 6px; }
+  .msg.pm .pmtag { color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+  /* admin panel */
+  #adminBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #logoutBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #pmBtn { background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 4px 10px; font-size: 12px; }
+  #pmBtn.has { color: #06121f; background: var(--ok); border-color: var(--ok); font-weight: 700; }
+  #myRole { color: var(--accent); font-size: 11px; font-weight: 700; }
+  #myRole.admin { color: #ffd166; }
+  #adminBtn.on { color: #06121f; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  #adminPanel { position: fixed; inset: 0; z-index: 120; background: #08111c; display: none; flex-direction: column; }
+  #adminPanel.open { display: flex; }
+  #adminHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 700; }
+  #adminHead button { background: var(--accent); color: #06121f; border: 0; border-radius: 7px; padding: 8px 14px; font-size: 14px; font-weight: 700; }
+  #adminBody { flex: 1; overflow-y: auto; padding: 12px; }
+  #adminSec { margin-bottom: 18px; }
+  #adminSec h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+  .admRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-radius: 7px; margin-bottom: 6px; font-size: 14px; }
+  .admRow .nm { flex: 1; }
+  .admRow button { background: #1c2f45; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+  .admRow button.danger { background: #4a1f2a; color: #ffb3b3; border-color: #6b2a36; }
+  #adminRoomAdd { display: flex; gap: 8px; margin-top: 6px; }
+  #adminRoomAdd input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #27405a; background: #0d1725; color: var(--ink); }
+  #adminRoomAdd button { padding: 10px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #06121f; font-weight: 700; }
+  #pmTitle { color: var(--accent); font-weight: 700; }
+  #adminLoginBtn { margin-top: 12px; background: transparent; border: 1px solid var(--line); color: var(--dim); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  #adminLoginRow { display: none; margin-top: 10px; }
+  #adminLoginRow.show { display: block; }
+  #adminPass { width: 100%; padding: 11px; font-size: 16px; border: 1px solid #27405a; border-radius: 6px; background: #0d1725; color: var(--ink); margin-bottom: 8px; }
+
+  /* ---- ANDROID / PHONE LAYOUT -------------------------------------------
+     Same 3 columns as the server - rooms on the LEFT, the chat in the
+     MIDDLE and people on the RIGHT - but scaled down so it all fits on a
+     narrow phone screen instead of being cramped. The side panels shrink
+     with the screen, the chat keeps whatever room is left. */
+  @media (max-width: 760px) {
+    /* rooms | chat | people - the side panels take a % so they shrink
+       with the screen and the chat always keeps the middle */
+    #app { grid-template-columns: 22% minmax(0, 1fr) 26%;
+           grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
+    /* the side panels scroll - hide the scrollbar so it does not show as a white bar */
+    #left, #right, #chat, #adminBody { scrollbar-width: none; -ms-overflow-style: none; }
+    #left::-webkit-scrollbar, #right::-webkit-scrollbar, #chat::-webkit-scrollbar, #adminBody::-webkit-scrollbar { width: 0; height: 0; display: none; }
+    #left { grid-column: 1; grid-row: 1; border-right: 1px solid var(--line);
+            padding: 5px 4px; overflow-y: auto; overflow-x: hidden; }
+    #right { grid-column: 3; grid-row: 1; border-left: 1px solid var(--line);
+             padding: 5px 4px; overflow-y: auto; overflow-x: hidden; }
+    #center { grid-column: 2; grid-row: 1; min-height: 0; min-width: 0; }
+    /* the side panels get smaller text so names fit the narrow column */
+    #left .panelTitle, #right .panelTitle { font-size: 9px; margin: 1px 0 4px;
+      letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .roomItem, .person { padding: 5px 5px; border-radius: 5px; font-size: 12px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* the composer stays at the very bottom, full width */
+    #head { padding: 6px 8px; font-size: 12px; gap: 6px; }
+    #head .roomName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #head .right { font-size: 10px; flex-shrink: 0; }
+    #chat { padding: 7px; }
+    .msg { font-size: 14px; margin: 6px 0; }
+    #composer { grid-column: 1 / -1; grid-row: 2; padding: 7px; gap: 7px; }
+    #txt { padding: 11px; font-size: 16px; min-width: 0; }
+    #send { padding: 11px 15px; font-size: 14px; flex-shrink: 0; }
+    #upd { font-size: 12px; }
+    #adminBody { padding: 8px; }
+    .admRow { font-size: 13px; padding: 7px 8px; flex-wrap: wrap; }
+    .admRow .nm { min-width: 100%; }
+  }
+  /* very narrow phones - shrink the sides a bit more */
+  @media (max-width: 420px) {
+    #app { grid-template-columns: 24% minmax(0, 1fr) 28%; }
+    .roomItem, .person { font-size: 11px; padding: 4px 4px; }
+    #left .panelTitle, #right .panelTitle { font-size: 8.5px; }
+    #head { padding: 5px 6px; font-size: 11px; }
+    .msg { font-size: 13px; }
+    #txt { padding: 10px; font-size: 16px; }
+    #send { padding: 10px 12px; font-size: 13px; }
+  }
+  /* the admin buttons need room - stack them instead of squeezing */
+  @media (max-width: 760px) {
+    .admRow button { padding: 6px 10px; font-size: 12px; flex: 0 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<div id="join">
+  <h1>Chat</h1>
+  <label>Your name</label>
+  <input id="name" maxlength="24" placeholder="name">
+  <label>Passcode</label>
+  <input id="pass" type="password" placeholder="passcode">
+  <button id="go">Join</button>
+  <button id="adminLoginBtn">Admin login</button>
+  <div id="adminLoginRow">
+    <label>Admin code</label>
+    <input id="adminPass" type="password" placeholder="admin code">
+  </div>
+  <div id="err"></div>
+</div>
+
+<div id="app" style="display:none">
+  <div id="upd" style="display:none">New version available. <button id="updReload">Reload</button></div>
+  <div id="pmNotice" style="display:none">
+    <span id="pmNoticeText"></span>
+    <button id="pmNoticeOpen">Open</button>
+  </div>
+  <div id="left">
+    <div class="panelTitle">Rooms</div>
+    <div id="roomsList"></div>
+  </div>
+  <div id="center">
+    <button id="jumpBtn">&#8595; newest</button>
+    <div id="head">
+      <span class="roomName" id="roomLabel">-</span>
+      <div class="right">
+        <span id="status">not connected</span>
+        <span id="stats"></span>
+        <span id="myRole" style="display:none"></span>
+        <span style="display:flex;gap:6px">
+          <button id="pmBtn">PM</button>
+          <button id="adminBtn" style="display:none">ADMIN</button>
+          <button id="logoutBtn">Log out</button>
+        </span>
+      </div>
+    </div>
+    <div id="chat"></div>
+  </div>
+  <div id="right">
+    <div class="panelTitle">People</div>
+    <div id="peopleList"></div>
+  </div>
+  <div id="pmBox" style="display:none">
+    <div class="pmBoxHead">
+      <span>Private messages</span>
+      <span style="display:flex;gap:6px">
+        <button id="pmBoxClear" title="Delete all my private messages">Delete all</button>
+        <button id="pmBoxClose" title="Close">Close</button>
+      </span>
+    </div>
+    <div id="pmBoxList"></div>
+  </div>
+
+  <div id="composer">
+    <button id="picBtn" title="Send a picture">&#128247;</button>
+    <input id="picFile" type="file" accept="image/*">
+    <input id="txt" placeholder="Type a message..." maxlength="2000">
+    <button id="pmDelAll" style="display:none" title="Delete every private message with this person">Delete all</button>
+    <button id="send">Send</button>
+  </div>
+</div>
+
+<div id="picView">
+  <img id="picViewImg" alt="picture">
+  <button id="picViewX">Close</button>
+  <button id="picSave">Save</button>
+</div>
+
+<div id="adminPanel">
+  <div id="adminHead">
+    <span>Admin</span>
+    <button id="adminClose">Close</button>
+  </div>
+  <div id="adminBody"></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var roomNames = {};
+  var VERSION = "__CHAT_VERSION__";
+  var me = { id: localStorage.getItem("wr_id") || ("u" + Math.random().toString(36).slice(2, 8)), name: "", token: "", room: "general", pass: "", role: "user" };
+  var linkFails = 0, peopleCount = 0, msgCount = 0, seen = {};
+  var pmPeer = null;          /* id of the person we are talking to privately */
+  var pmPeerName = "";
+  var pmPeers = {};           /* id -> number of private messages with that person */
+  var pmUnread = {};          /* id -> how many of them are unread */
+  var pmTotalUnread = 0;      /* how many unread private messages, in total */
+  var pmNames = {};           /* id -> name, so the banner can say who sent it */
+  var pmSeen = {};            /* mid -> true, so we do not nag twice about the same one */
+  var adminOpen = false;
+  var lastOnline = null;
+
+  /* The chat can live inside the World Radio app as an iframe. The app
+     needs to know about private messages even when the chat page is not
+     on screen, so we talk to it with postMessage. */
+  function toHost(obj) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(obj, "*");
+      }
+    } catch (e) {}
+  }
+  function fromHost() {
+    try {
+      window.addEventListener("message", function (ev) {
+        var d = ev.data || {};
+        if (d.__wr === "openPm") { setPM(d.peer || "", d.peerName || ""); }
+      });
+    } catch (e) {}
+  }
+  fromHost();
+
+  function setPM(id, name) {
+    pmPeer = id; pmPeerName = name || "";
+    var delAll = $("pmDelAll");
+    if (delAll) delAll.style.display = pmPeer ? "" : "none";
+    var lbl = $("roomLabel");
+    if (pmPeer) {
+      lbl.innerHTML = '<span id="pmTitle">Private \u00b7 ' + esc(pmPeerName) + "</span>";
+      lbl.style.cursor = "pointer";
+    } else {
+      lbl.textContent = roomNames[me.room] || me.room;
+      lbl.style.cursor = "default";
+    }
+    $("txt").placeholder = pmPeer ? "Private message to " + pmPeerName + "..." : "Type a message...";
+    if (pmPeer) {
+      /* opening the conversation marks it read */
+      api("/api/pm/read", { token: me.token, to: pmPeer }).catch(function () {});
+    }
+    poll();
+  }
+  $("roomLabel").onclick = function () { if (pmPeer) setPM(null, ""); };
+
+  function setStatus(text, kind) {
+    var s = $("status");
+    s.textContent = text;
+    s.className = kind || "";
+  }
+  function setStats() {
+    $("stats").textContent = "people " + peopleCount + " \u00b7 msgs " + msgCount;
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var CHAT_HOME = "http://192.168.1.67:8099";
+  function api(path, body) {
+    var opt = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch(path, opt).then(function (r) { return r.json(); }).catch(function () {
+      return fetch(CHAT_HOME + path, opt).then(function (r) { return r.json(); });
+    });
+  }
+  function getJSON(path) {
+    return fetch(path).then(function (r) { return r.json(); }).catch(function () {
+      return fetch(CHAT_HOME + path).then(function (r) { return r.json(); });
+    });
+  }
+
+  /* ---------------- pictures ---------------- */
+  var picBusy = false;
+
+  /* scale the picture down so it is quick to send */
+  function shrinkImage(file, maxPx, quality) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error("cannot read the file")); };
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = function () { reject(new Error("not an image")); };
+        im.onload = function () {
+          var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+          var scale = 1;
+          if (w > maxPx || h > maxPx) {
+            scale = Math.min(maxPx / w, maxPx / h);
+          }
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement("canvas");
+          cv.width = cw; cv.height = ch;
+          var cx = cv.getContext("2d");
+          cx.fillStyle = "#0d1725";
+          cx.fillRect(0, 0, cw, ch);
+          cx.drawImage(im, 0, 0, cw, ch);
+          try {
+            var data = cv.toDataURL("image/jpeg", quality);
+            resolve({ data: data, w: cw, h: ch });
+          } catch (e) { reject(e); }
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function sendPicture(file) {
+    if (picBusy) return;
+    if (!file) return;
+    if (!/^image\//.test(file.type || "")) {
+      $("err").textContent = "That is not a picture.";
+      return;
+    }
+    picBusy = true;
+    $("picBtn").disabled = true;
+    $("picBtn").classList.add("busy");
+    $("picBtn").textContent = "\u2026";
+    shrinkImage(file, 1400, 0.85)
+      .then(function (r) {
+        return api("/api/upload", { token: me.token, data: r.data,
+                                    w: r.w, h: r.h, name: file.name || "" });
+      })
+      .then(function (r) {
+        if (!r || r.error) throw new Error((r && r.error) || "upload failed");
+        var img = { url: r.url, w: r.w, h: r.h, name: r.name || "" };
+        /* send it to the room, or to the person in a private chat */
+        if (pmPeer) {
+          return api("/api/pm", { token: me.token, to: pmPeer, text: "", img: img })
+            .then(function () { pollPM(); pollInbox(); });
+        }
+        return api("/api/msg", { token: me.token, room: me.room, text: "", img: img })
+          .then(function () { poll(); });
+      })
+      .catch(function (e) {
+        $("err").textContent = "Could not send the picture: " + (e && e.message || e);
+      })
+      .then(function () {
+        picBusy = false;
+        $("picBtn").disabled = false;
+        $("picBtn").classList.remove("busy");
+        $("picBtn").textContent = "\uD83D\uDCF7";
+        $("picFile").value = "";
+      });
+  }
+
+  $("picBtn").onclick = function () { $("picFile").click(); };
+  $("picFile").onchange = function () {
+    var f = $("picFile").files && $("picFile").files[0];
+    sendPicture(f);
+  };
+
+  /* the big picture view */
+  function openPic(url, name) {
+    $("picViewImg").src = url;
+    $("picViewImg").dataset.name = name || "";
+    $("picView").classList.add("open");
+  }
+  $("picViewX").onclick = function () { $("picView").classList.remove("open"); };
+  $("picView").onclick = function (e) {
+    if (e.target.id !== "picViewImg") $("picView").classList.remove("open");
+  };
+  $("picSave").onclick = function () {
+    var url = $("picViewImg").src;
+    var name = $("picViewImg").dataset.name || "picture.jpg";
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  function showJoin(msg) {
+    $("join").style.display = "block";
+    $("app").style.display = "none";
+    if (msg) $("err").textContent = msg;
+  }
+  /* an admin kicked us - say so instead of silently rejoining */
+  function wasKicked() {
+    me.token = "";
+    try { localStorage.removeItem("wr_token"); } catch (e) {}
+    showJoin("You were kicked by an administrator.");
+  }
+  function showApp() {
+    $("join").style.display = "none";
+    $("app").style.display = "grid";
+  }
+
+  function renderRooms(rooms) {
+    var box = $("roomsList");
+    box.innerHTML = "";
+    (rooms || []).forEach(function (r) {
+      var d = document.createElement("div");
+      d.className = "roomItem" + (r.id === me.room ? " active" : "");
+      d.textContent = r.name || r.id;
+      d.onclick = function () { switchRoom(r.id); };
+      box.appendChild(d);
+    });
+  }
+
+  function renderPeople(members) {
+    var seenIds = {};
+    var list = (members || []).filter(function (m) { if (seenIds[m.id]) return false; seenIds[m.id] = 1; return 1; });
+    var box = $("peopleList");
+    box.innerHTML = "";
+    list.sort(function (a, b) {
+      if (a.id === me.id) return -1;
+      if (b.id === me.id) return 1;
+      if (a.role === "admin" && b.role !== "admin") return -1;
+      if (b.role === "admin" && a.role !== "admin") return 1;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    list.forEach(function (m) {
+      var d = document.createElement("div");
+      d.className = "person" + (m.id === me.id ? " me" : "");
+      var who = document.createElement("span");
+      who.textContent = m.name + (m.role === "admin" ? " *" : m.role === "mod" ? " +" : "")
+        + (m.id === me.id ? " (you)" : "");
+      d.appendChild(who);
+      /* no badge here - a count next to a name would tell everybody
+         in the room that you have private messages with that person */
+      if (m.id !== me.id) {
+        d.title = "Tap for a private message";
+        d.onclick = function () { setPM(m.id, m.name); };
+      }
+      box.appendChild(d);
+    });
+    peopleCount = list.length;
+    setStats();
+  }
+
+  /* the last list we drew - if it is the same, do not touch the window */
+  var lastMsgSig = "";
+  /* how far from the bottom the reader has scrolled */
+  var anchorDist = 0;
+  var atBottom = true;
+
+  function msgSignature(list) {
+    var parts = [];
+    (list || []).forEach(function (m) {
+      parts.push(m.id + ":" + m.ts + ":" + (m.text || "") + ":" + (m.img ? m.img.url : ""));
+    });
+    return parts.join("|");
+  }
+
+  /* keep the reader where they were, even while pictures load */
+  function holdAnchor() {
+    var box = $("chat");
+    if (atBottom) { box.scrollTop = box.scrollHeight; return; }
+    box.scrollTop = Math.max(0, box.scrollHeight - anchorDist);
+  }
+
+  function renderMessages(list) {
+    var box = $("chat");
+
+    /* nothing new - leave the window exactly as the reader left it */
+    var sig = msgSignature(list);
+    if (sig === lastMsgSig) { setStats(); return; }
+    lastMsgSig = sig;
+
+    /* where are we now? */
+    var atBottomBefore = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+    var distBefore = box.scrollHeight - box.scrollTop;
+
+    box.innerHTML = "";
+    seen = {};
+    msgCount = 0;
+    (list || []).forEach(function (m) {
+      var k = m.id + ":" + m.ts + ":" + m.text + ":" + (m.img ? m.img.url : "");
+      if (seen[k]) return;
+      seen[k] = 1;
+      var d = document.createElement("div");
+      if (m.t === "sys") { d.className = "msg sys"; d.textContent = m.text; }
+      else if (m.t === "pm") {
+        d.className = "msg pm";
+        d.innerHTML = '<span class="pmtag">PRIVATE</span> <span class="who">' +
+          esc(m.from) + ":</span>" + (m.text ? " " + esc(m.text) : "");
+        if (m.img && m.img.url) {
+          var pic2 = document.createElement("img");
+          pic2.className = "pic";
+          pic2.alt = m.img.name || "picture";
+          pic2.loading = "lazy";
+          pic2.src = m.img.url;
+          pic2.onerror = function () {
+            var g = document.createElement("div");
+            g.className = "picGone";
+            g.textContent = "\uD83D\uDCF7 Picture (no longer on the server)";
+            pic2.replaceWith(g);
+          };
+          pic2.onclick = function () { openPic(m.img.url, m.img.name); };
+          pic2.onload = function () { holdAnchor(); };
+          d.appendChild(pic2);
+        }
+        if (pmPeer) {
+          var del = document.createElement("button");
+          del.className = "del";
+          del.textContent = "delete";
+          del.title = "Delete this private message";
+          del.onclick = function () {
+            api("/api/pm/delete", { token: me.token, to: pmPeer, mid: m.mid })
+              .then(function () { pollPM(); pollInbox(); });
+          };
+          d.appendChild(del);
+        }
+      }
+      else {
+        d.className = "msg";
+        var who2 = '<span class="who">' + esc(m.from) + ":</span> ";
+        if (m.text) d.innerHTML = who2 + esc(m.text);
+        else d.innerHTML = who2;
+        /* a picture sent with the message */
+        if (m.img && m.img.url) {
+          var pic = document.createElement("img");
+          pic.className = "pic";
+          pic.alt = m.img.name || "picture";
+          pic.loading = "lazy";
+          pic.src = m.img.url;
+          pic.onerror = function () {
+            /* the server deleted it after 24 hours - but the device
+               usually still has its own copy in the browser cache */
+            var g = document.createElement("div");
+            g.className = "picGone";
+            g.textContent = "\uD83D\uDCF7 Picture (no longer on the server)";
+            pic.replaceWith(g);
+          };
+          pic.onclick = function () { openPic(m.img.url, m.img.name); };
+          /* a picture changes the height when it loads - keep the
+             reader's place instead of letting the page jump */
+          pic.onload = function () { holdAnchor(); };
+          d.appendChild(pic);
+        }
+      }
+      box.appendChild(d);
+      msgCount++;
+    });
+
+    /* put the reader back where they were */
+    if (atBottomBefore) {
+      atBottom = true;
+      anchorDist = 0;
+      box.scrollTop = box.scrollHeight;
+    } else {
+      atBottom = false;
+      anchorDist = distBefore;
+      box.scrollTop = Math.max(0, box.scrollHeight - anchorDist);
+    }
+    setStats();
+    updateJumpBtn();
+  }
+
+  /* a small "jump to the newest" button that shows only when the
+     reader has scrolled up */
+  function updateJumpBtn() {
+    var b = $("jumpBtn");
+    if (!b) return;
+    var box = $("chat");
+    var near = (box.scrollHeight - box.scrollTop - box.clientHeight) < 40;
+    atBottom = near;
+    if (near) { anchorDist = 0; b.style.display = "none"; }
+    else {
+      anchorDist = box.scrollHeight - box.scrollTop;
+      b.style.display = "flex";
+    }
+  }
+  $("chat").addEventListener("scroll", updateJumpBtn);
+
+  function newer(serverV, mine) {
+    /* compare 20261212.3 style strings numerically */
+    var a = String(serverV).split(".").map(Number);
+    var b = String(mine).split(".").map(Number);
+    for (var i = 0; i < Math.max(a.length, b.length); i++) {
+      var x = a[i] || 0, y = b[i] || 0;
+      if (x !== y) return x > y;
+    }
+    return false;
+  }
+  function checkVersion() {
+    getJSON("/version.json?t=" + Date.now()).then(function (r) {
+      /* only nag when the server really is newer - a stale page used to
+         nag forever and "Reload" could never clear it */
+      if (r && r.v && newer(r.v, VERSION)) { $("upd").style.display = "block"; }
+    }).catch(function () {});
+  }
+  $("updReload").onclick = function () { location.reload(); };
+  $("jumpBtn").onclick = function () {
+    var box = $("chat");
+    atBottom = true;
+    anchorDist = 0;
+    box.scrollTop = box.scrollHeight;
+    updateJumpBtn();
+  };
+
+  function pollPM() {
+    if (!me.token || !pmPeer) return;
+    getJSON("/api/pms?token=" + encodeURIComponent(me.token) + "&peer=" + encodeURIComponent(pmPeer))
+      .then(function (r) {
+        if (r && r.error === "kicked") { wasKicked(); return; }
+        if (r && r.messages) renderMessages(r.messages);
+      })
+      .catch(function () {});
+  }
+  function pollInbox() {
+    if (!me.token) return;
+    getJSON("/api/inbox?token=" + encodeURIComponent(me.token))
+      .then(function (r) {
+        if (r && r.error === "kicked") { wasKicked(); return; }
+        if (!r || !r.peers) return;
+        pmPeers = r.counts || {};
+        pmUnread = r.unread || {};
+        pmTotalUnread = r.total_unread || 0;
+        /* remember the names so the banner can name the sender */
+        (lastOnline || []).forEach(function (m) { pmNames[m.id] = m.name; });
+
+        /* the private inbox button - only YOU can see your own count */
+        var pb = $("pmBtn");
+        pb.style.display = "";                 /* everybody has the button */
+        if (pmTotalUnread > 0) {
+          pb.textContent = "PM " + pmTotalUnread;
+          pb.classList.add("has");
+        } else {
+          pb.textContent = "PM";
+          pb.classList.remove("has");
+        }
+        /* tell the app how many unread private messages I have, so it
+           can put a badge on its CHAT button */
+        toHost({ __wr: "pmUnread", n: pmTotalUnread });
+
+        /* banner for a NEW private message */
+        var nt = r.notify;
+        if (nt && nt.ts && !pmSeen[nt.id + ":" + nt.ts]) {
+          pmSeen[nt.id + ":" + nt.ts] = true;
+          var who = pmNames[nt.id] || nt.from || "someone";
+          $("pmNoticeText").textContent = "\uD83D\uDD12 Private message from " + who;
+          $("pmNotice").style.display = "flex";
+          $("pmNotice").dataset.peer = nt.id;
+          $("pmNotice").dataset.peerName = who;
+          /* the app shows its own banner on every page */
+          toHost({ __wr: "newPm", from: who, peer: nt.id,
+                   text: nt.text || "", ts: nt.ts, mid: nt.mid || "" });
+        }
+      })
+      .catch(function () {});
+  }
+
+  /* the private inbox - list only you can see */
+  function renderPmBox() {
+    var box = $("pmBoxList");
+    box.innerHTML = "";
+    var ids = Object.keys(pmPeers);
+    if (!ids.length) {
+      var p = document.createElement("div");
+      p.className = "pmRow";
+      p.textContent = "No private messages";
+      box.appendChild(p);
+      return;
+    }
+    ids.sort(function (a, b) { return (pmUnread[b] || 0) - (pmUnread[a] || 0); });
+    ids.forEach(function (id) {
+      var row = document.createElement("div");
+      row.className = "pmRow";
+      var nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = pmNames[id] || id;
+      row.appendChild(nm);
+      var n = document.createElement("span");
+      n.className = "n";
+      n.textContent = (pmUnread[id] || 0) + " unread / " + pmPeers[id] + " total";
+      row.appendChild(n);
+      var open = document.createElement("button");
+      open.textContent = "Open";
+      open.onclick = function () {
+        $("pmBox").style.display = "none";
+        setPM(id, pmNames[id] || id);
+      };
+      row.appendChild(open);
+      var del = document.createElement("button");
+      del.className = "del";
+      del.textContent = "Delete all";
+      del.onclick = function () {
+        api("/api/pm/delete_all", { token: me.token, to: id }).then(function () {
+          pollInbox();
+          if (pmPeer === id) setPM(null, "");
+          renderPmBox();
+        });
+      };
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  function poll() {
+    if (!me.token) return;
+    if (pmPeer) { pollPM(); pollInbox(); return; }
+    pollInbox();
+    getJSON("/api/room?token=" + encodeURIComponent(me.token) + "&room=" + encodeURIComponent(me.room))
+      .then(function (r) {
+        if (r && r.error) {
+          if (r.error === "kicked") { wasKicked(); return; }
+          if (r.error === "no session") { silentRejoin(); }
+          else setStatus("reconnecting...", "bad");
+          return;
+        }
+        setStatus("connected", "ok");
+        /* if an admin promoted or demoted US, pick it up at once */
+        if (r.yourRole && r.yourRole !== me.role) {
+          me.role = r.yourRole;
+          var rl = $("myRole");
+          rl.style.display = "";
+          rl.textContent = me.role;
+          rl.className = (me.role === "admin" ? "admin" : "");
+          try { localStorage.setItem("wr_role", me.role); } catch (e) {}
+          $("adminBtn").style.display = (me.role === "admin" || me.role === "mod") ? "" : "none";
+          $("adminBtn").classList.toggle("on", me.role === "admin" || me.role === "mod");
+        }
+        /* the People panel shows EVERYONE connected, whatever room they are in */
+        lastOnline = r.online && r.online.length ? r.online : r.members;
+        renderPeople(lastOnline);
+        renderMessages(r.messages);
+        checkVersion();
+      })
+      .catch(function () { setStatus("reconnecting...", "bad"); });
+  }
+
+  function switchRoom(room) {
+    if (!room || room === me.room || !me.token) return;
+    me.room = room;
+    $("roomLabel").textContent = roomNames[room] || room;
+    renderRooms(JSON.parse(localStorage.getItem("wr_rooms") || "[]"));
+    poll();
+  }
+
+  /* keep the room names fresh so the header shows the NAME, not the id */
+  function refreshRooms() {
+    getJSON("/api/rooms").then(function (r) {
+      if (!r || !r.rooms) return;
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      renderRooms(r.rooms || []);
+      if (!pmPeer) $("roomLabel").textContent = roomNames[me.room] || me.room;
+    }).catch(function () {});
+  }
+
+  /* The session now lives until the user logs out by hand. If the
+     token ever goes stale (server restarted), rejoin quietly with the
+     stored passcode instead of throwing the user out. */
+  var rejoining = false;
+  function silentRejoin() {
+    if (rejoining || !me.token) return;
+    if (me.kicked) { wasKicked(); return; }
+    var pass = "";
+    try { pass = localStorage.getItem("wr_pass") || ""; } catch (e) {}
+    if (!pass) { showJoin("Session expired - join again with your passcode."); return; }
+    rejoining = true;
+    api("/api/join", { id: me.id, pass: pass, name: me.name, room: me.room })
+      .then(function (r) {
+        rejoining = false;
+        if (!r || r.error) { showJoin("Session expired - join again with your passcode."); return; }
+        me.token = r.token;
+        me.role = r.role || "user";
+        me.room = r.room || me.room;
+        try { localStorage.setItem("wr_token", me.token); } catch (e) {}
+        $("myRole").textContent = me.role;
+        $("myRole").className = (me.role === "admin" ? "admin" : "");
+        setStatus("connected", "ok");
+        poll();
+      })
+      .catch(function () { rejoining = false; showJoin("Session expired - join again with your passcode."); });
+  }
+
+  function join() {
+    var name = ($("name").value || "").trim() || me.name || "anon";
+    var pass = $("pass").value || me.pass || "";
+    me.name = name; me.pass = pass;
+    localStorage.setItem("wr_id", me.id);
+    localStorage.setItem("wr_name", name);
+    $("err").textContent = "";
+    var admin = ($("adminPass").value || "").trim();
+    api("/api/join", { id: me.id, pass: pass, name: name, room: me.room, admin: admin }).then(function (r) {
+      if (!r || r.error) { $("err").textContent = (r && r.error) || "Join failed"; return; }
+      me.token = r.token;
+      me.role = r.role || "user";
+      try {
+        localStorage.setItem("wr_token", me.token);
+        localStorage.setItem("wr_pass", pass);
+        localStorage.setItem("wr_name", name);
+      } catch (e) {}
+      /* let the app know we are in - it polls for private messages with
+         this token so it can show a banner on every page */
+      toHost({ __wr: "chatToken", token: me.token, id: me.id,
+               name: name, role: me.role });
+      if (me.role === "admin" || me.role === "mod") {
+        $("adminBtn").style.display = "";
+        $("adminBtn").classList.add("on");
+      } else {
+        $("adminBtn").style.display = "none";
+        $("adminBtn").classList.remove("on");
+      }
+      /* show the role we actually got - so a plain user can see they are NOT admin */
+      var rl = $("myRole");
+      rl.style.display = "";
+      rl.textContent = me.role;
+      rl.className = (me.role === "admin" ? "admin" : "");
+      localStorage.setItem("wr_role", me.role);
+      $("pmBtn").style.display = "";
+      /* the server resolves the room - do not guess */
+      me.room = r.room || (r.rooms && r.rooms[0] ? r.rooms[0].id : "general");
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      $("roomLabel").textContent = roomNames[me.room] || me.room;
+      renderRooms(r.rooms || []);
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      showApp();
+      poll();
+      refreshRooms();
+      setInterval(poll, 1500);
+      setInterval(refreshRooms, 20000);
+      setTimeout(function () { $("txt").focus(); }, 100);
+    }).catch(function () { $("err").textContent = "Server not reachable"; });
+  }
+
+  $("adminLoginBtn").onclick = function () {
+    var r = $("adminLoginRow");
+    r.style.display = (r.style.display === "block") ? "none" : "block";
+  };
+  $("go").onclick = join;
+  $("pass").addEventListener("keydown", function (e) { if (e.key === "Enter") join(); });
+  $("name").addEventListener("keydown", function (e) { if (e.key === "Enter") join(); });
+
+  $("send").onclick = function () {
+    var t = ($("txt").value || "").trim();
+    if (!t) return;
+    if (pmPeer) {
+      api("/api/pm", { token: me.token, to: pmPeer, text: t }).then(function (r) {
+        if (r && r.error) { $("err").textContent = r.error; return; }
+        $("txt").value = "";
+        pollPM();
+      }).catch(function () {});
+      return;
+    }
+    api("/api/msg", { token: me.token, room: me.room, text: t }).then(function (r) {
+      if (r && r.error) {
+        if (r.error === "no session") { silentRejoin(); return; }
+        $("err").textContent = r.error;
+        return;
+      }
+      $("txt").value = "";
+      poll();
+    }).catch(function () {});
+  };
+  $("txt").addEventListener("keydown", function (e) { if (e.key === "Enter") $("send").click(); });
+
+  /* ---------------- admin panel ---------------- */
+  function adminAction(action, target, extra) {
+    var body = { token: me.token, action: action, target: target || "" };
+    if (extra) for (var k in extra) body[k] = extra[k];
+    return api("/api/action", body).then(function (r) {
+      if (r && r.error) { $("err").textContent = r.error; return r; }
+      /* say what happened so it is obvious it worked */
+      var who = (extra && extra.target_name) || "that person";
+      var said = {
+        kick: "Kicked " + who + ".",
+        ban: "Banned " + who + ".",
+        mute: "Muted " + who + ".",
+        unmute: "Unmuted " + who + ".",
+        promote: who + " is now a moderator.",
+        makeadmin: who + " is now an administrator.",
+        demote: who + " is now a normal user (moderator removed).",
+        rmadmin: who + " is now a normal user (administrator removed)."
+      };
+      var msg = said[action];
+      if (msg) {
+        var b = $("adminBody");
+        var n = document.createElement("div");
+        n.className = "admRow";
+        n.style.color = "var(--ok)";
+        n.textContent = msg;
+        if (b) b.insertBefore(n, b.firstChild);
+      }
+      return r;
+    });
+  }
+
+  function renderAdmin() {
+    if (!me.token) return;
+    getJSON("/api/admin?token=" + encodeURIComponent(me.token))
+      .then(function (r) {
+        if (!r || r.error) { $("adminBody").innerHTML = "<p style='color:#ff8b8b'>" + esc(r && r.error || "no access") + "</p>"; return; }
+        var b = $("adminBody");
+        b.innerHTML = "";
+
+        /* people */
+        var s1 = document.createElement("div");
+        s1.id = "adminSec";
+        s1.innerHTML = "<h3>People online (" + (r.members || []).length + ")</h3>";
+        (r.members || []).forEach(function (m) {
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm";
+          nm.textContent = m.name + (m.role === "admin" ? " [admin]" : m.role === "mod" ? " [mod]" : "") + " · " + m.room;
+          row.appendChild(nm);
+          function mk(label, cls, act) {
+            var b2 = document.createElement("button");
+            b2.textContent = label; if (cls) b2.className = cls;
+            b2.onclick = function () {
+              b2.disabled = true;
+              adminAction(act, m.id, { target_name: m.name }).then(function (r) {
+                if (r && r.error) { $("err").textContent = r.error; b2.disabled = false; }
+                renderAdmin();
+              });
+            };
+            row.appendChild(b2);
+          }
+          mk("Kick", "", "kick");
+          mk("Ban", "danger", "ban");
+          mk(m.muted ? "Unmute" : "Mute", "", m.muted ? "unmute" : "mute");
+          if (me.role === "admin") {
+            if (m.role === "user") {
+              mk("Make mod", "", "promote");
+              mk("Make admin", "", "makeadmin");
+            } else if (m.role === "mod") {
+              mk("Remove mod", "", "demote");
+              mk("Make admin", "", "makeadmin");
+            } else if (m.role === "admin") {
+              mk("Remove admin", "danger", "rmadmin");
+            }
+          }
+          s1.appendChild(row);
+        });
+        b.appendChild(s1);
+
+        /* rooms */
+        var s2 = document.createElement("div");
+        s2.id = "adminSec";
+        s2.innerHTML = "<h3>Rooms</h3>";
+        (r.rooms || []).forEach(function (rm) {
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm"; nm.textContent = rm.name;
+          row.appendChild(nm);
+          if (me.role === "admin") {
+            var del = document.createElement("button");
+            del.className = "danger"; del.textContent = "Delete";
+            del.onclick = function () { adminAction("delroom", "", { room: rm.id }).then(renderAdmin); };
+            row.appendChild(del);
+          }
+          s2.appendChild(row);
+        });
+        var add = document.createElement("div");
+        add.id = "adminRoomAdd";
+        var inp = document.createElement("input");
+        inp.id = "adminRoomName"; inp.placeholder = "New room name";
+        var btn = document.createElement("button");
+        btn.textContent = "Create";
+        btn.onclick = function () {
+          var v = (inp.value || "").trim();
+          if (!v) return;
+          adminAction("room", "", { name: v }).then(function () { inp.value = ""; renderAdmin(); });
+        };
+        add.appendChild(inp); add.appendChild(btn);
+        s2.appendChild(add);
+        b.appendChild(s2);
+
+        /* banned */
+        var bans = Object.keys(r.bans || {});
+        if (bans.length) {
+          var s3 = document.createElement("div");
+          s3.id = "adminSec";
+          s3.innerHTML = "<h3>Banned</h3>";
+          bans.forEach(function (bid) {
+            var row = document.createElement("div");
+            row.className = "admRow";
+            var nm = document.createElement("span");
+            nm.className = "nm"; nm.textContent = bid;
+            row.appendChild(nm);
+            var un = document.createElement("button");
+            un.textContent = "Unban";
+            un.onclick = function () { adminAction("unban", bid).then(renderAdmin); };
+            row.appendChild(un);
+            s3.appendChild(row);
+          });
+          b.appendChild(s3);
+        }
+
+        /* note about how privileges work */
+        if (me.role === "admin") {
+          var note = document.createElement("div");
+          note.id = "adminSec";
+          note.innerHTML = '<h3>About privileges</h3><div class="admRow" style="font-size:12px;opacity:.85">' +
+            "Everybody is a normal user. An admin is anybody who logs in with the admin code - " +
+            "no name gives anybody extra rights. The buttons below hand a person admin or mod " +
+            "rights for as long as they are online; nothing is stored against their name." +
+            '</div>';
+          b.appendChild(note);
+        }
+
+        /* danger zone */
+        if (me.role === "admin") {
+          var s4 = document.createElement("div");
+          s4.id = "adminSec";
+          s4.innerHTML = "<h3>Server</h3>";
+          var row = document.createElement("div");
+          row.className = "admRow";
+          var nm = document.createElement("span");
+          nm.className = "nm"; nm.textContent = "Reset every passcode (new setup code is shown)";
+          row.appendChild(nm);
+          var rst = document.createElement("button");
+          rst.className = "danger"; rst.textContent = "Reset";
+          rst.onclick = function () {
+            adminAction("resetpw", "").then(function (r2) {
+              if (r2 && r2.setup) {
+                var p = document.createElement("div");
+                p.style.color = "#ffb3b3"; p.style.marginTop = "8px"; p.style.fontSize = "13px";
+                p.textContent = "New setup code: " + r2.setup;
+                row.appendChild(p);
+              }
+              renderAdmin();
+            });
+          };
+          row.appendChild(rst);
+          s4.appendChild(row);
+          b.appendChild(s4);
+        }
+      })
+      .catch(function () {});
+  }
+
+  $("pmDelAll").onclick = function () {
+    if (!pmPeer) return;
+    api("/api/pm/delete_all", { token: me.token, to: pmPeer }).then(function () {
+      pollPM();
+      pollInbox();
+    });
+  };
+  $("pmBtn").onclick = function () {
+    $("pmBox").style.display = "flex";
+    renderPmBox();
+  };
+  $("pmBoxClose").onclick = function () { $("pmBox").style.display = "none"; };
+  $("pmBoxClear").onclick = function () {
+    api("/api/pm/delete_all", { token: me.token }).then(function () {
+      pmPeers = {}; pmUnread = {}; pmTotalUnread = 0;
+      $("pmBox").style.display = "none";
+      setPM(null, "");
+      pollInbox();
+    });
+  };
+  $("pmNoticeOpen").onclick = function () {
+    var pid = $("pmNotice").dataset.peer || "";
+    var pname = $("pmNotice").dataset.peerName || "";
+    $("pmNotice").style.display = "none";
+    if (pid) setPM(pid, pname);
+  };
+
+  $("logoutBtn").onclick = function () {
+    var t = me.token;
+    if (t) {
+      api("/api/logout", { token: t }).catch(function () {});
+    }
+    me.token = "";
+    me.role = "user";
+    pmPeer = null;
+    pmPeers = {};
+    lastOnline = null;
+    try {
+      localStorage.removeItem("wr_token");
+      localStorage.removeItem("wr_role");
+      localStorage.removeItem("wr_id");
+    } catch (e) {}
+    $("adminBtn").style.display = "none";
+    $("adminBtn").classList.remove("on");
+    $("myRole").style.display = "none";
+    $("chat").innerHTML = "";
+    $("peopleList").innerHTML = "";
+    $("roomsList").innerHTML = "";
+    $("roomLabel").textContent = "-";
+    setStatus("logged out", "");
+    $("stats").textContent = "";
+    showJoin("You are logged out. Enter your name and passcode to join again.");
+  };
+
+  $("adminBtn").onclick = function () {
+    adminOpen = !adminOpen;
+    $("adminPanel").classList.toggle("open", adminOpen);
+    if (adminOpen) renderAdmin();
+  };
+  $("adminClose").onclick = function () {
+    adminOpen = false;
+    $("adminPanel").classList.remove("open");
+  };
+
+  $("name").value = me.name;
+  try {
+    var lastRole = localStorage.getItem("wr_role");
+    if (lastRole && lastRole !== "user") {
+      $("err").textContent = "You were signed in as " + lastRole + ". Tap Log out to switch to a normal user.";
+    }
+  } catch (e) {}
+
+  /* Resume a previous session so "Reload" keeps you in the chat */
+  function resume() {
+    var tok = "";
+    try { tok = localStorage.getItem("wr_token") || ""; } catch (e) {}
+    if (!tok) { showJoin(); return; }
+    api("/api/resume", { token: tok }).then(function (r) {
+      if (!r || r.error) {
+        try { localStorage.removeItem("wr_token"); } catch (e) {}
+        showJoin();
+        return;
+      }
+      me.token = r.token;
+      me.role = r.role || "user";
+      me.name = r.name || me.name;
+      me.room = r.room || me.room;
+      toHost({ __wr: "chatToken", token: me.token, id: me.id,
+               name: me.name, role: me.role });
+      localStorage.setItem("wr_rooms", JSON.stringify(r.rooms || []));
+      (r.rooms || []).forEach(function (x) { roomNames[x.id] = x.name; });
+      $("roomLabel").textContent = roomNames[me.room] || me.room;
+      renderRooms(r.rooms || []);
+      $("adminBtn").style.display = (me.role === "admin" || me.role === "mod") ? "" : "none";
+      if (me.role === "admin" || me.role === "mod") $("adminBtn").classList.add("on");
+      else $("adminBtn").classList.remove("on");
+      var rl = $("myRole");
+      rl.style.display = "";
+      rl.textContent = me.role;
+      rl.className = (me.role === "admin" ? "admin" : "");
+      localStorage.setItem("wr_role", me.role);
+      $("pmBtn").style.display = "";
+      showApp();
+      poll();
+      refreshRooms();
+      setInterval(poll, 1500);
+      setInterval(refreshRooms, 20000);
+    }).catch(function () { showJoin(); });
+  }
+  resume();
+})();
+</script>
+</body>
+</html>
