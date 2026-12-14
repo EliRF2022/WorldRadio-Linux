@@ -1060,6 +1060,14 @@
     [].slice.call(box.querySelectorAll(".sw-chip")).forEach(function (b) {
       b.onclick = function () { cat = this.getAttribute("data-c"); page = 0; chips(); syncStateRow(); render(); };
     });
+    var ib = document.getElementById("vuInfoBtn"), vn = document.getElementById("vuNote");
+    if (ib && vn && !ib.getAttribute("data-wired")) {
+      ib.setAttribute("data-wired", "1");
+      ib.onclick = function () {
+        var c = vn.classList.toggle("collapsed");
+        ib.innerHTML = c ? "&#9432; About this page" : "&#9432; Hide";
+      };
+    }
   }
   function tune(r) {
     var hz = Math.round(r[0] * 1e6);
