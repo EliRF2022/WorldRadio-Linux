@@ -486,7 +486,7 @@
     white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
   .mini.text{font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:0 12px;gap:5px}
   .mini:active{transform:scale(.96)}
-  .mini.wide{width:46px;font-size:13px;font-weight:800;letter-spacing:.04em}
+  .mini.wide{width:auto;min-width:46px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
   /* °C / °F as a two-position switch, not a cycling button: both options stay
      visible, so the control says what it does without a tooltip. */
   .useg{display:inline-flex;border:1px solid var(--line);border-radius:9px;
@@ -548,9 +548,9 @@
     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .ld-tag{margin:5px auto 0;max-width:26em;color:var(--dim);font-size:11.5px;line-height:1.4}
 
-  .ld-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 12px}
+  .ld-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 12px}
   .ld-stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:11px 6px;text-align:center}
+    padding:11px 6px;text-align:center;min-width:0;overflow:hidden}
   .ld-stat b{display:block;font-size:19px;font-weight:800;color:var(--cyan);
     font-variant-numeric:tabular-nums}
   .ld-stat span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.7px;
@@ -584,7 +584,7 @@
 
   @media (max-width:420px){
     .ld-title{font-size:20px}
-    .ld-stats{grid-template-columns:repeat(2,1fr)}
+    .ld-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
   .cats{display:flex;gap:6px;overflow-x:auto;padding:0 14px 9px;scrollbar-width:none}
   /* in the main header the genre row must line up with the chip row above it;
@@ -828,10 +828,37 @@
   .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
   body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
   body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
-  .wx-tint{display:inline-flex;gap:4px;align-items:center;margin-left:6px}
-  .wx-tint button{font:700 9.5px ui-monospace,monospace;padding:3px 6px;border-radius:6px;cursor:pointer;
-    background:rgba(12,22,32,.92);border:1px solid rgba(53,224,255,.22);color:#8fb3c6}
-  .wx-tint button.on{background:rgba(53,224,255,.18);border-color:rgba(53,224,255,.65);color:#eaf7ff}
+  /* the colour strength slider under the temperature legend */
+  .wx-tintrow{display:block;margin-top:10px;padding-top:10px;
+              border-top:1px solid rgba(43,95,127,.35)}
+  .wx-tint{display:flex;gap:10px;align-items:center;justify-content:center;
+           margin:0;flex-wrap:wrap}
+  .wx-tint .tlab{font-size:11px;color:#8fb3c6;letter-spacing:.04em;
+                 text-transform:uppercase;white-space:nowrap}
+  /* the slider - this is what really sets how strong the colours are */
+  .wx-tint-slider{flex:1 1 130px;min-width:110px;max-width:230px;
+                   height:22px;accent-color:#35e0ff;cursor:pointer;
+                   background:transparent}
+  .wx-tint-slider::-webkit-slider-runnable-track{
+    height:6px;border-radius:3px;background:linear-gradient(90deg,#2b5f7f,#35e0ff)}
+  .wx-tint-slider::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;
+    background:#eaf7ff;border:2px solid #35e0ff;margin-top:-6px;
+    box-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .wx-tint-slider::-moz-range-track{height:6px;border-radius:3px;background:#2b5f7f}
+  .wx-tint-slider::-moz-range-thumb{width:16px;height:16px;border-radius:50%;
+    background:#eaf7ff;border:2px solid #35e0ff}
+  .wx-tint-val{font:700 12px ui-monospace,monospace;color:#eaf7ff;
+               min-width:42px;text-align:right}
+  .wx-tint-btns{display:inline-flex;gap:6px}
+  .wx-tint button{font:600 12px system-ui,-apple-system,Segoe UI,sans-serif;
+                  padding:8px 13px;border-radius:9px;cursor:pointer;min-width:70px;
+                  background:#12293a;border:1px solid #2b5f7f;color:#bfe4ff;
+                  transition:background .15s,border-color .15s,color .15s}
+  .wx-tint button:hover{background:#1a3b52;border-color:#4a90c4;color:#eaf7ff}
+  .wx-tint button.on{background:rgba(53,224,255,.22);border-color:#35e0ff;
+                     color:#eaf7ff;font-weight:700}
+  .wx-tint button:active{transform:scale(.97)}
   .wx-hour{flex:0 0 auto;width:56px;min-height:82px;padding:6px 4px;border-radius:10px;text-align:center;
     background:rgba(12,22,32,.9);border:1px solid rgba(53,224,255,.16);
     display:flex;flex-direction:column;justify-content:center;gap:1px}
@@ -874,6 +901,38 @@
     text-align:center;pointer-events:none}
 
   .wxm-note{margin-top:5px;font:700 10px ui-monospace,monospace;color:#ffca6b;text-align:center;min-height:12px}
+  /* The OpenStreetMap tiles laid over the satellite as a label layer.
+     OSM's own names are dark text on a pale map; inverting them makes
+     the names light and the map drawing dark.  The screen blend has to
+     sit on the LAYER CONTAINER - when it is on the tile image the
+     blend has nothing underneath to work with, the layer paints an
+     opaque dark sheet over the satellite and the photograph is lost. */
+  /* The OpenStreetMap tiles laid over the satellite as a label layer.
+     OSM's own names are dark text on a pale map; inverting them makes
+     the names light and the map drawing dark.  The screen blend has to
+     sit on the LAYER CONTAINER - when it is on the tile image the
+     blend has nothing underneath to work with, the layer paints an
+     opaque dark sheet over the satellite and the photograph is lost. */
+  .map-label-layer{
+    mix-blend-mode: lighten;
+  }
+  .map-label-layer img.leaflet-tile{
+    filter: grayscale(1) invert(1) brightness(1.08) contrast(2.7);
+    opacity: 1;
+  }
+  /* The place names over the weather maps.
+     The OpenStreetMap tile is white where the map drawing is and dark
+     where the TEXT is.  With the pane set to multiply, a white pixel
+     leaves the map alone and a dark pixel darkens it - so the names
+     are painted straight onto the colours and the satellite, with
+     nothing of the OSM map drawing left over.  The high contrast
+     pushes everything except the text to pure white so only the
+     names survive the multiply. */
+  .leaflet-wxNames-pane{ mix-blend-mode: multiply; }
+  .wx-name-layer img.leaflet-tile{
+    filter: grayscale(1) brightness(1.1) contrast(3.4);
+    opacity: 1;
+  }
   .wxm-owm{display:flex;gap:6px;margin-top:6px}
   .wxm-owm input{flex:1 1 auto;min-width:0;background:#0d1a24;border:1px solid #21415a;border-radius:7px;
     color:#cfe6f5;font:600 10.5px ui-monospace,monospace;padding:5px 8px}
@@ -1024,9 +1083,9 @@
     <div class="ld-brand">
       <h1 class="ld-title"><span class="ld-gl">🌍</span>World<span>Radio</span></h1>
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
-      <div style="display:flex;align-items:center;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1526</span>
+        <span id="ldBuild" class="ld-ver">v2.1557</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1162,7 +1221,7 @@
   /* ================= SDR page - handset-style remote ================= */
   #sdrView{background:#0a0e14;overflow-y:auto;padding:0 10px 16px;}
   #sdrView .sdr-head{padding-bottom:8px;border-bottom:1px solid var(--line);}
-  #sdrView .sdr-top{display:flex;gap:8px;align-items:center;margin:10px 0 2px;}
+  #sdrView .sdr-top{display:flex;gap:8px;align-items:center;margin:18px 0 2px;}
   #sdrPick{flex:1;min-width:0;background:#131a26;color:#e8f1fa;border:1px solid #3a3f4a;
     border-radius:22px;padding:11px 14px;font-size:.92rem;outline:none;
     -webkit-appearance:none;appearance:none;}
@@ -1270,7 +1329,7 @@
     background:#04070c;border:1px solid #2a2f3a;border-bottom:0;}
   .sdr-water{width:100%;height:240px;display:block;border-radius:0 0 8px 8px;
     background:#04070c;border:1px solid #2a2f3a;border-top:0;}
-  .sdr-meter{display:flex;align-items:center;gap:10px;margin:10px 0 8px;
+  .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;
     background:#101722;border:1px solid #2a2f3a;border-radius:10px;padding:8px 12px;}
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
   .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
@@ -1307,6 +1366,7 @@
   .sdr-logrow .mini{font-size:11px;padding:3px 8px;}
   #logsView{background:#080c12;overflow-y:auto;padding:0 12px 16px;color:#c3ccd6}
   #logsView .panel-head{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.sdr-head{padding-top:calc(var(--safe-t,0px) + 80px)}
   .logs-count{font-size:.7rem;color:var(--dim);margin-left:auto}
   .logs-filters{display:flex;align-items:center;gap:6px;padding:10px 2px;flex-wrap:wrap}
   .logs-fil{padding:4px 10px;font-size:11px}
@@ -1364,11 +1424,32 @@
   .sdr-bands{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
   .sband{background:#1a2230;border:1px solid #2a2f3a;color:#cfe6ff;font-size:.72rem;
     padding:7px 10px;border-radius:8px;cursor:pointer;}
-  #sdrConnBtn.hdr{background:#00ff88;border:0;color:#04120a;font-weight:800;font-size:.68rem;padding:3px 9px;border-radius:7px;margin-left:6px;line-height:1.25;vertical-align:middle;}
-#sdrConnBtn.hdr.on{background:#ff4d4d;color:#180404;}
-#sdrConnBtn{background:#00ff88;border:0;color:#04120a;font-weight:800;font-size:.82rem;
+  #sdrConnBtn.hdr{background:#232a33;border:1px solid rgba(255,255,255,.12);color:#8b95a1;font-weight:800;font-size:.68rem;padding:3px 9px;border-radius:7px;margin-left:6px;line-height:1.25;vertical-align:middle;}
+#sdrConnBtn.hdr.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
+#sdrConnBtn{background:#232a33;border:1px solid rgba(255,255,255,.12);color:#8b95a1;font-weight:800;font-size:.82rem;
     padding:11px 16px;border-radius:10px;cursor:pointer;}
-  #sdrConnBtn.on{background:#ff4d4d;color:#180404;}
+  #sdrConnBtn.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
+#sdrDevStatus{display:inline-flex;align-items:center;gap:7px}
+.sdr-sig{display:inline-flex;align-items:flex-end;gap:1.5px;height:12px}
+.sdr-sig i{width:3px;border-radius:1px;background:#3d4a5a;display:block}
+.sdr-sig i:nth-child(1){height:3px}.sdr-sig i:nth-child(2){height:5px}.sdr-sig i:nth-child(3){height:7px}.sdr-sig i:nth-child(4){height:9px}.sdr-sig i:nth-child(5){height:11px}.sdr-sig i:nth-child(6){height:12px}
+.sdr-sig i.on{background:#35e0ff;box-shadow:0 0 4px rgba(53,224,255,.55)}
+.sdr-batt{display:inline-flex;align-items:center;gap:4px;color:#bfe8f5;font:700 11px/1 ui-monospace,Consolas,monospace}
+.sdr-batt-body{display:inline-block;width:23px;height:11px;border:1.5px solid #8fa6bd;border-radius:3px;position:relative;padding:1px;box-sizing:border-box}
+.sdr-batt-body::after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;border-radius:0 2px 2px 0;background:#8fa6bd}
+#sdrBattFill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
+.sdr-batt-fill{display:block;height:100%;width:0;border-radius:1px;background:#28e07a;transition:width .3s}
+.devclock{font-size:11px;color:var(--dim,#8a8f98);white-space:nowrap}
+.panel-head{flex-wrap:wrap}
+#ldAir{cursor:pointer}
+#sdrRcvName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
+#sdrDevStatus{flex:0 0 auto}
+.sdr-headclock{font-size:11px;color:var(--dim,#8a8f98);white-space:nowrap}
+.sdr-head{flex-wrap:wrap}
+.sdr-devrow{display:flex;justify-content:flex-end;align-items:center;padding:3px 14px 1px}
+.sdr-head .ph-title{flex:0 0 auto}
+#sdrMenuBtn{flex:0 0 auto}
+@media (max-width:520px){.sdr-head{gap:6px}}
   #sdrDot{width:9px;height:9px;border-radius:50%;background:#3a3f4a;display:inline-block;
     margin-right:6px;}
   #sdrDot.live{background:#00ff88;box-shadow:0 0 10px #00ff88;}
@@ -1582,15 +1663,16 @@
 
      <div id="sdrView" class="panel hide">
   <div class="panel-head sdr-head">
-    <span class="ph-title">📻 SDR Receiver</span>
-    <span id="sdrRcvName" class="ph-sub"></span>
-    <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin-left:4px;"></span>
-    <button id="sdrMenuBtn" class="mini" title="menu" style="margin-left:auto;">☰</button>
+    <span class="ph-title">📻 SDR Receiver</span><span id="sdrHeadClock" class="sdr-headclock">--:--</span>
+    <span id="sdrRcvName" class="ph-sub" style="margin-left:8px;"></span>
+    <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin:0 auto;"></span>
+    
+    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
   <div class="sdr-top">
       <select id="sdrPick"></select>
-      <span id="sdrClock" class="sdr-pill">--:--</span>
+      
       <span id="sdrDot" class="sdr-pill-dot"></span>
       <button id="sdrConnBtn" class="hdr">Power</button>
     </div>
@@ -1604,6 +1686,7 @@
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
 
+  <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
   <div id="sdrModes" class="sdr-modes"></div>
 
   <!-- quick access: programmable one-tap frequencies (right under the modes) -->
@@ -1828,7 +1911,7 @@
 <div id="wxView" class="panel hide">
   <div class="panel-head">
     <span class="ph-title">🌤️ Weather</span>
-    <button id="wxConfig" class="mini" title="settings" style="margin-left:auto;">⚙️</button>
+    <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><button id="wxConfig" class="mini" title="settings" style="margin-left:auto;">⚙️</button>
   </div>
   <div id="wxConfigRow" style="display:none;padding:0 14px 8px;gap:8px;align-items:center;">
     <div id="wxUnit" class="useg" role="group" aria-label="temperature units">
@@ -1939,7 +2022,7 @@
 <div id="atcView" class="panel hide">
   <div class="panel-head">
     <span class="ph-title">✈️ Airport Frequencies</span>
-    <span id="atcCount" class="ph-sub"></span>
+    <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><span id="atcCount" class="ph-sub"></span>
     <button id="atcBack" class="mini wide hide" title="back to the list">‹ Airports</button>
   </div>
   <div class="wx-loc">
@@ -1997,13 +2080,14 @@
 
 <!-- Pinned bottom bar for the desktop / web build. The Android app draws its own
      native bar (activity_main.xml), so this one hides itself there. -->
-<div id="chatOverlay"><div id="chatBar"><button id="chatBack">◀ BACK</button><b>CHAT</b></div><iframe id="chatFrame" title="chat"></iframe></div>
+<div id="chatOverlay"><div id="chatBar"><button id="chatBack">◀ BACK</button><b>CHAT</b></div><iframe id="chatFrame" title="chat" allow="microphone; camera"></iframe></div>
 <style>#chatOverlay{position:fixed;inset:0;z-index:10000;display:none;flex-direction:column;background:#0a0f18}
 #chatOverlay.on{display:flex}
 #chatBar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #2a3038}
 #chatBar b{font-size:16px;letter-spacing:.5px}
 #chatBack{background:transparent;border:1px solid #2a3038;color:#9aa3ad;border-radius:8px;padding:8px 14px;font-size:14px}
-#chatFrame{flex:1;width:100%;border:0;display:block;background:#0a0f18}</style>
+#chatFrame{flex:1;width:100%;border:0;display:block;background:#0a0f18}
+body.chatopen #bottomnav{z-index:10001}</style>
 <nav id="bottomnav" class="hide">
   <button class="bnav" data-nav="back"><span class="ic">◀</span>BACK</button>
   <button class="bnav" data-nav="home"><span class="ic">🏠</span>HOME</button>
@@ -2196,7 +2280,11 @@
             function (t) { window.onWeather(t); }, '{}');
     },
     fetchTemps: function () {
-      call('/api/temps', function (t) { window.onTemps(t); }, null);
+      /* The temperature grid is a big request that only the current
+         companion server (8771) has - the packaged .exe on 8770 has an
+         older build.  Read it from there first, like news and weather
+         already do. */
+      fresh('/api/temps', function (t) { window.onTemps(t); }, null);
     },
     geocode: function (n) {
       call('/api/geocode?q=' + encodeURIComponent(n),
@@ -2629,9 +2717,60 @@ const MAP_BASE = {
   'Dark':      L.tileLayer(MAP_ESRI + 'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19}),
   'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19})
 };
+/* The satellite, terrain and dark tiles are photographs with NO place
+   names on them.  OpenStreetMap's own tiles carry the names, so they
+   go on top as a label layer - the CSS knocks the map drawing out of
+   them and leaves only the text (see .map-labels in the stylesheet).
+   The OpenStreetMap and Streets bases already have names in them, so
+   nothing is added there. */
+const MAP_LABELS = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, className: 'map-label-layer', zIndex: 60 });
 const MAP_OVERLAY = {
-  'Labels': L.tileLayer(MAP_ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {maxZoom: 19})
+  'Labels': MAP_LABELS
 };
+/* The state and country borders.  The satellite photo carries no lines
+   of its own, so without these there is no way to tell which state or
+   country you are looking at.  They go in their own pane above the
+   photo and below the place names. */
+const MAP_BORDER_STATES = 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json';
+const MAP_BORDER_WORLD  = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson';
+let mapBorderLayer = null;
+function loadMapBorders(m){
+  if (!m || mapBorderLayer) return;
+  /* the borders go in their own pane ABOVE the tile pane (200) - a
+     pane below it is painted under the satellite photo and cannot be
+     seen at all */
+  if (!m.getPane('wrBorders')){
+    const bp = m.createPane('wrBorders');
+    bp.style.zIndex = 350;                    /* tile 200, overlay 400 */
+    bp.style.pointerEvents = 'none';
+  }
+  const grp = L.layerGroup();
+  mapBorderLayer = grp;
+  grp.addTo(m);
+  const style = { color:'#e9f2fa', weight:1.1, opacity:0.55, fill:false, interactive:false };
+  function add(j){
+    if (!j || !grp) return;
+    try{
+      L.geoJSON(j, { style: style, pane:'wrBorders' })
+        .eachLayer(function(l){ grp.addLayer(l); });
+    }catch(e){}
+  }
+  function cached(key, url, cb){
+    try{
+      const t = localStorage.getItem(key);
+      if (t){ cb(JSON.parse(t)); return; }
+    }catch(e){}
+    fetch(url, { cache:'force-cache' })
+      .then(r => r.json())
+      .then(j => { try{ localStorage.setItem(key, JSON.stringify(j)); }catch(e){} cb(j); })
+      .catch(() => cb(null));
+  }
+  cached('wr_geo_states_v1', MAP_BORDER_STATES, add);
+  cached('wr_geo_world_v1',  MAP_BORDER_WORLD,  add);
+}
+/* the bases that need the label layer on top */
+const MAP_NEEDS_LABELS = ['Satellite', 'Dark'];
 const MAP_ATTR = '<a href="https://www.esri.com/">Esri</a>, Maxar, Earthstar Geographics · ' +
                  '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>';
 const MAP_STYLE = {radio:['#35e0ff', 5.5], sdr:['#ffb020', 5.5], air:['#8b5cf6', 4.5], sat:['#ff5cf0', 5]};
@@ -2668,8 +2807,9 @@ function initMap(){
   if (mapReady) return;
   void $('mapView').offsetHeight;      // flush layout so L.map() sees a real box
   map = L.map('mapView', {worldCopyJump: true, minZoom: 2, maxZoom: 16});
-  MAP_BASE['Satellite'].addTo(map);
-  MAP_OVERLAY['Labels'].addTo(map);
+  /* OpenStreetMap is the base - its tiles carry the place names already,
+     so no separate label layer is drawn on top of it */
+  MAP_BASE['OpenStreetMap'].addTo(map);
   /* The map's own layers control (base map + labels). Kept - this is the
      one that switches the flat map's tiles. */
   L.control.layers(MAP_BASE, MAP_OVERLAY, {collapsed: true}).addTo(map);
@@ -2678,6 +2818,29 @@ function initMap(){
      second, redundant control that sat under the header and never
      reflected the app's own state. MAP_BASE/MAP_OVERLAY stay - the
      default layers above are added from them. */
+  /* the label layer follows the base map: photographs get names on
+     top, the bases that already carry names do not */
+  function mapHasLabels(baseName){
+    return MAP_NEEDS_LABELS.indexOf(baseName) >= 0;
+  }
+  map.on('baselayerchange', function (e){
+    try {
+      var name = '';
+      for (var k in MAP_BASE) { if (MAP_BASE[k] === e.layer) { name = k; break; } }
+      if (mapHasLabels(name)) {
+        if (!map.hasLayer(MAP_LABELS)) MAP_LABELS.addTo(map);
+        /* keep the label tiles on top of the base tiles - the screen
+           blend needs the photograph to be underneath them */
+        MAP_LABELS.setZIndex(60);
+        var tp = map.getPane('tilePane');
+        if (tp && MAP_LABELS._container) tp.appendChild(MAP_LABELS._container);
+      } else if (map.hasLayer(MAP_LABELS)) {
+        map.removeLayer(MAP_LABELS);
+      }
+    } catch (e) {}
+  });
+  /* the state and country lines over the photo */
+  try { loadMapBorders(map); } catch(e){}
   map.on('click', mapPick);
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution(MAP_ATTR);
@@ -4580,21 +4743,13 @@ function labelTexture(text){
   return { tex:t, aspect:c.width/c.height };
 }
 
+/* The place names come from the map tiles themselves - OpenStreetMap
+   carries them - so no extra set of country-name sprites is drawn on
+   top of the globe any more. */
 function buildLabels(list){
+  if (labelGroup){ try { scene.remove(labelGroup); } catch (e) {} }
   labelGroup = new THREE.Group();
-  for (const l of list){
-    const made = labelTexture(l.n);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:made.tex, transparent:true, depthWrite:false, depthTest:false
-    }));
-    s.position.copy(llToVec(l.la, l.lo, R*1.016));
-    s.userData.aspect = made.aspect;
-    s.userData.dir = s.position.clone().normalize();
-    s.visible = false;
-    labelGroup.add(s);
-    countryLabels.push(s);
-  }
-  labelGroup.renderOrder = 6;
+  countryLabels.length = 0;
   scene.add(labelGroup);
 }
 
@@ -5994,7 +6149,7 @@ function positionPanels(){
     const p = $(id);
     if (!p) return;
     const head = p.querySelector('.panel-head');
-    if (head) head.style.paddingTop = (h + 6) + 'px';
+    if (head) head.style.paddingTop = Math.max(h + 6, 84) + 'px';
   });
 }
 
@@ -7193,6 +7348,7 @@ $('ldMap').onclick    = () => setView('map');
 $('ldNews').onclick   = () => setView('news');
 $('ldWx').onclick     = () => setView('wx');
 $('ldAtc').onclick    = () => setView('atc');
+  $('ldAir').onclick = () => setView('atc');
 $('ldSdrPage').onclick = () => setView('sdr');
 $('ldLogs').onclick = () => setView('logs');
 $('ldRandom').onclick = () => { setView('map'); $('btnRandom').click(); };
@@ -7279,6 +7435,45 @@ document.querySelectorAll('.wx-tab').forEach(btn => {
     }
   });
 });
+
+/* ---- the OpenWeatherMap key box -------------------------------------
+   It was on screen with no JavaScript behind it, so a key could be
+   pasted and nothing happened.  Now it saves the key and the
+   temperature and cloud maps are rebuilt with the real tiles. */
+(function () {
+  function wireOwm() {
+    var box = document.getElementById('owmKey');
+    var btn = document.getElementById('owmSave');
+    if (!box) return;
+    /* show the key that is already saved */
+    try { box.value = (localStorage.getItem('wr_owm_key') || '').trim(); } catch (e) {}
+    if (btn && !btn.__wired) {
+      btn.__wired = true;
+      btn.addEventListener('click', function () {
+        var k = (box.value || '').trim();
+        try {
+          if (k) localStorage.setItem('wr_owm_key', k);
+          else localStorage.removeItem('wr_owm_key');
+        } catch (e) {}
+        var note = document.getElementById('wxTempNote');
+        if (note) note.textContent = k ? 'Using OpenWeatherMap tiles.' : 'Using the built-in temperature field.';
+        /* rebuild both maps with the new key */
+        try {
+          if (window.WXM && WXM.applyOwmKey) WXM.applyOwmKey(k);
+        } catch (e) {}
+      });
+    }
+    /* pressing Enter in the box does the same thing */
+    if (!box.__wired) {
+      box.__wired = true;
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && btn) { e.preventDefault(); btn.click(); }
+      });
+    }
+  }
+  if (document.readyState === 'complete') wireOwm();
+  else window.addEventListener('load', wireOwm);
+})();
 $('wxQ').addEventListener('input', e => {
   clearTimeout(wxGeoTimer);
   const v = e.target.value.trim();
@@ -7795,10 +7990,11 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
 <script src="skypath.js?v=2.1478"></script>
-<script src="wxplus.js?v=2.1478"></script>
-<script src="wxmap.js?v=2.1484"></script>
-<script src="update.js?v=2.1478"></script>
-<script src="sdr_page.js?v=2.1478"></script>
+<script src="wxplus.js?v=2.1532"></script>
+<script src="wxmap.js?v=2.1532"></script>
+<script src="wxwind.js?v=2.1532"></script>
+<script src="update.js?v=2.1532"></script>
+<script src="sdr_page.js?v=2.1556"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1478"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -8631,6 +8827,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }
   var orig = window.setView;
   window.setView = function (v) {
+    try { if (v !== "chat") { var _o = document.getElementById("chatOverlay"); if (_o) { _o.classList.remove("on"); _o.style.bottom = ""; } document.body.classList.remove("chatopen"); } } catch (e) {}
     if (!back && typeof viewMode !== 'undefined' && v !== viewMode) hist.push(viewMode);
     if (orig) orig.apply(window, arguments);
     sync(v);
@@ -8801,7 +8998,35 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 
 <script>
 (function(){
-  var CHAT_URL = "http://192.168.1.67:8099/";
+  var CHAT_LAN = "http://192.168.1.67:8099", CHAT_WAN = "http://75.182.152.23:8099";
+  var chatBase = CHAT_LAN;
+  try { if (localStorage.getItem("wr_app_chat_base") === CHAT_WAN) chatBase = CHAT_WAN; } catch(e){}
+  function setChatBase(b){ chatBase = b; try { localStorage.setItem("wr_app_chat_base", b); } catch(e){} }
+  function probeBase(base){
+    return Promise.race([
+      fetch(base + "/version.json", {cache:"no-store"}).then(function(r){ return r.ok; }).catch(function(){ return false; }),
+      new Promise(function(res){ setTimeout(function(){ res(false); }, 3000); })
+    ]);
+  }
+  function pickChatBase(){
+    return probeBase(chatBase).then(function(ok){
+      if (ok) return true;
+      var other = (chatBase === CHAT_LAN) ? CHAT_WAN : CHAT_LAN;
+      return probeBase(other).then(function(ok2){
+        if (!ok2) return false;
+        var wasWeb = (window.chrome && window.chrome.webview);
+        setChatBase(other);
+        if (!wasWeb) {
+          var f = document.getElementById("chatFrame");
+          if (f && f.getAttribute("src")) f.setAttribute("src", other + "/");
+        }
+        return true;
+      });
+    });
+  }
+  var CHAT_URL = (window.chrome && window.chrome.webview)
+    ? "http://127.0.0.1:8771/chat.html"
+    : chatBase + "/";
   var chatToken = "", chatId = "";
   var lastPmKey = "", pendingPeer = null;
 
@@ -8809,6 +9034,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
     var o = document.getElementById("chatOverlay");
     if (!o) return;
     o.classList.add("on");
+    document.body.classList.add("chatopen");
+    try { var bn = document.getElementById("bottomnav");
+      if (bn && getComputedStyle(bn).display !== "none") o.style.bottom = bn.offsetHeight + "px"; } catch (e) {}
     var f = document.getElementById("chatFrame");
     if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
     /* the chat page shows its own banner - no need for two of them */
@@ -8821,7 +9049,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   }, true);
   var back = document.getElementById("chatBack");
   if (back) back.addEventListener("click", function(){
-    var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on");
+    var o = document.getElementById("chatOverlay"); if (o) o.classList.remove("on"); if (o) o.style.bottom = ""; document.body.classList.remove("chatopen");
   });
 
   /* ---- the global private message banner ---- */
@@ -8884,30 +9112,77 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
       if (key !== lastPmKey) { lastPmKey = key; showBanner(d.peer, d.from); }
     } else if (d.__wr === "pmUnread") {
       showBadge(d.n || 0);
+    } else if (d.__wr === "savePicture") {
+      /* the chat wants a picture saved - use the real Save As dialog
+         so the user picks the folder and the name */
+      savePictureFile(d.url || "", d.name || "picture.jpg");
     }
   });
+
+  /* Save a chat picture.
+     PC   : the data server shows the real Windows "Save as" dialog.
+     Phone: the native document picker - the user chooses the folder. */
+  function savePictureFile(url, name) {
+    if (!url) return;
+    var nm = (name || "picture.jpg").replace(/[\\/:*?"<>|]/g, "_");
+    /* the phone app can save it natively */
+    try {
+      if (typeof window.Bridge === "object" && typeof window.Bridge.saveUrlFile === "function") {
+        window.Bridge.saveUrlFile(url, nm);
+        return;
+      }
+    } catch (e) {}
+    /* the PC data server does the same with a Windows dialog */
+    try {
+      fetch("http://127.0.0.1:8771/api/picsave", {
+        method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ url: url, name: nm })
+      }).then(function (r) { return r.json(); }).then(function (o) {
+        if (o && o.cancelled) { toast("Save cancelled"); return; }
+        if (o && o.ok) { toast("Picture saved"); return; }
+        toast("Could not save the picture");
+      }).catch(function () { toast("Could not save the picture"); });
+      return;
+    } catch (e) {}
+    /* last resort: a plain download */
+    try {
+      var a = document.createElement("a");
+      a.href = url; a.download = nm;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { a.remove(); }, 1500);
+      toast("Picture saved");
+    } catch (e) {}
+  }
+  window.__wrSavePicture = savePictureFile;
 
   /* The chat page runs inside the frame and keeps the session alive.
      We poll the server ourselves with the same token so a private
      message is noticed on EVERY page, even when the chat is closed. */
+  function gotInbox(r){
+    if (!r || !r.peers) return;
+    showBadge(r.total_unread || 0);
+    var nt = r.notify;
+    if (nt && nt.ts) {
+      var key = (nt.id || "") + ":" + nt.ts;
+      if (key !== lastPmKey) {
+        lastPmKey = key;
+        showBanner(nt.id, nt.from);
+      }
+    }
+  }
   function pollPm(){
     if (!chatToken) return;
     try {
-      fetch("http://192.168.1.67:8099/api/inbox?token=" + encodeURIComponent(chatToken))
+      fetch(chatBase + "/api/inbox?token=" + encodeURIComponent(chatToken))
         .then(function(r){ return r.json(); })
-        .then(function(r){
-          if (!r || !r.peers) return;
-          showBadge(r.total_unread || 0);
-          var nt = r.notify;
-          if (nt && nt.ts) {
-            var key = (nt.id || "") + ":" + nt.ts;
-            if (key !== lastPmKey) {
-              lastPmKey = key;
-              showBanner(nt.id, nt.from);
-            }
-          }
-        })
-        .catch(function(){});
+        .then(gotInbox)
+        .catch(function(){
+          var other = (chatBase === CHAT_LAN) ? CHAT_WAN : CHAT_LAN;
+          fetch(other + "/api/inbox?token=" + encodeURIComponent(chatToken))
+            .then(function(r){ return r.json(); })
+            .then(function(r){ setChatBase(other); gotInbox(r); })
+            .catch(function(){});
+        });
     } catch(e){}
   }
   setInterval(pollPm, 4000);
@@ -8923,8 +9198,57 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
     var f = document.getElementById("chatFrame");
     if (f && !f.getAttribute("src")) f.setAttribute("src", CHAT_URL);
   }
-  if (document.readyState === "complete") bootChat();
-  else window.addEventListener("load", bootChat);
+  /* chat frame src is set on first openChat() so it lays out at its real size */
+  pickChatBase();
+})();
+</script>
+<script>
+/* Header-under-tabbar guard: keep panel headers padded below the fixed #top bar.
+   On phones the bar can grow after first layout (safe-area settles, fonts swap),
+   and a one-time measure then leaves the header covered. Re-clear whenever the
+   bar's bottom moves: ResizeObserver when available, plus a short poll as a
+   fallback. Independent of sdr_page.js init. */
+(function () {
+  function heads() {
+    var out = [], views = ['sdrView', 'atcView', 'newsView', 'wxView'];
+    for (var i = 0; i < views.length; i++) {
+      var v = document.getElementById(views[i]);
+      if (!v) continue;
+      var h = v.querySelector('.panel-head');
+      if (h) out.push(h);
+    }
+    return out;
+  }
+  function clearHeads() {
+    var top = document.getElementById('top');
+    if (!top) return;
+    var pad = Math.max(Math.round(top.getBoundingClientRect().bottom) + 8, 84);
+    var hs = heads(), changed = false;
+    for (var i = 0; i < hs.length; i++) {
+      var cur = parseFloat(getComputedStyle(hs[i]).paddingTop) || 0;
+      if (Math.abs(cur - pad) > 2) {
+        hs[i].style.setProperty('padding-top', pad + 'px', 'important');
+        if (hs[i].classList.contains('sdr-head')) changed = true;
+      }
+    }
+    if (changed) {
+      var sv = document.getElementById('sdrView');
+      if (sv && sv.scrollTop > 0) sv.scrollTop = 0;
+    }
+  }
+  try { clearHeads(); } catch (e) {}
+  window.addEventListener('resize', function () { try { clearHeads(); } catch (e) {} });
+  try {
+    var topEl = document.getElementById('top');
+    if (topEl && window.ResizeObserver) {
+      new ResizeObserver(function () { try { clearHeads(); } catch (e) {} }).observe(topEl);
+    }
+  } catch (e) {}
+  var n = 0;
+  var iv = setInterval(function () {
+    try { clearHeads(); } catch (e) {}
+    if (++n >= 32) clearInterval(iv);
+  }, 500);
 })();
 </script>
 </body>
