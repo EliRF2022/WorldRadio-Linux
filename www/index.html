@@ -1060,8 +1060,19 @@
   .sn-online{display:flex;gap:8px;margin:2px 0 10px}
   .sn-online .mini{flex:1}
   /* jump-off to SkyListening's own directory, below the airport list */
-  .apt-browse{padding:2px 14px 20px;flex:0 0 auto}
-  .apt-browse .mini{width:100%;opacity:.85}
+    .apt-browse{padding:2px 14px 20px;flex:0 0 auto}
+    .apt-browse .mini{width:100%;opacity:.85}
+
+    /* ---- ATC search field: same surface as the airport cards ---- */
+    #atcView .wx-loc{position:relative;margin:0 14px 10px}
+    #atcView .wx-loc::before{content:"🔍";position:absolute;left:14px;top:50%;
+      transform:translateY(-50%);font-size:14px;opacity:.75;pointer-events:none}
+    #atcView .wx-loc input{width:100%;box-sizing:border-box;padding:11px 14px 11px 38px;
+      border-radius:12px;background:var(--panel);border:1px solid var(--line);
+      color:var(--txt);font-size:15px;outline:none;-webkit-appearance:none}
+    #atcView .wx-loc input::placeholder{color:var(--dim)}
+    #atcView .wx-loc input:focus{border-color:rgba(0,255,136,.55);
+      box-shadow:0 0 0 3px rgba(0,255,136,.12)}
 </style>
 </head>
 <body>
@@ -1090,7 +1101,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1558</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1559</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -8002,7 +8013,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="update.js?v=2.1532"></script>
 <script src="sdr_page.js?v=2.1556"></script>
 <script src="sw_page.js?v=2.1478"></script>
-<script src="vu_page.js?v=2.1558"></script>
+<script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
