@@ -324,7 +324,7 @@
     S.proto = "kiwi";
     S.userClosed = false;
     logW("info", "Connecting to KiwiSDR " + (r && (r.name || r.url) || host) + "…");
-    S.kiwiTs = S.kiwiTs || String(Math.floor(Math.random() * 4.6e18));
+    S.kiwiTs = String(Math.floor(Math.random() * 4.6e18));   /* fresh session id per connect */
     S.kiwi = { host: host, snd: null, wf: null, ready: false, dbMin: -100, dbMax: 0,
                smeterRaw: 0, frames: 0, wfLines: 0 };
     S.rateOf = { 2: 12000, 4: 12000, 6: 12000 };       /* kiwi audio is 12 kHz */
@@ -366,6 +366,8 @@
           kiwiTune(true);
           kiwiSay("SET agc=1 hang=0 thresh=-100 slope=6 decay=1000 manGain=50");
           kiwiSay("SET compression=0");
+          kiwiSay("SET ident_user=");
+          kiwiSay("SET require_id=0");
           status("Connected \u00b7 " + (r.name || host) + " (KiwiSDR)", "ok");
           logW("ok", "Connected to KiwiSDR " + (r.name || host) + ".");
           setModes(KIWI_LIST);
@@ -412,7 +414,7 @@
       kiwiSpectrum(u8, 16);                      /* 16-byte header, then 1024 values */
       });
     };
-    S.kiwiTimer = setInterval(function () { try { kiwiSay("SET keepalive"); } catch (e) {} }, 5000);
+    S.kiwiTimer = setInterval(function () { try { kiwiSay("SET keepalive"); kiwiWSay("SET keepalive"); } catch (e) {} }, 5000);
   }
   function kiwiSay(line) { try { if (S.kiwi && S.kiwi.snd && S.kiwi.snd.readyState === 1) S.kiwi.snd.send(line); } catch (e) {} }
   function kiwiWSay(line) { try { if (S.kiwi && S.kiwi.wf && S.kiwi.wf.readyState === 1) S.kiwi.wf.send(line); } catch (e) {} }
