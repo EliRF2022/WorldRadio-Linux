@@ -1064,7 +1064,13 @@
     .apt-browse .mini{width:100%;opacity:.85}
 
     /* ---- ATC search field: same surface as the airport cards ---- */
-    #atcView .wx-loc{position:relative;margin:0 14px 10px}
+    .hf-atc{margin:4px 14px 14px}
+.hf-atc .hf-head{font-weight:700;font-size:15px;margin:10px 2px 2px}
+.hf-atc .hf-sub{display:block;font-weight:400;font-size:12px;color:var(--dim);margin-top:1px}
+.hf-atc .hf-grp{font-weight:700;font-size:13px;margin:12px 2px 5px;color:var(--dim)}
+.hf-atc .hf-note{font-size:12px;color:var(--dim);line-height:1.45;margin:12px 2px 0}
+.hf-atc .fq-lab{color:var(--dim);font-size:12px}
+#atcView .wx-loc{position:relative;margin:0 14px 10px}
     #atcView .wx-loc::before{content:"🔍";position:absolute;left:14px;top:50%;
       transform:translateY(-50%);font-size:14px;opacity:.75;pointer-events:none}
     #atcView .wx-loc input{width:100%;box-sizing:border-box;padding:11px 14px 11px 38px;
@@ -1101,7 +1107,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1560</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1561</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -2048,6 +2054,11 @@
   <div class="cats" id="atcTypes" role="group" aria-label="frequency type"></div>
 
   <div id="atcList" class="atc-list"></div>
+  <div id="hfAtc" class="hf-atc">
+    <div class="hf-head">🌍 HF Oceanic ATC + VOLMET<span class="hf-sub">USB voice over the oceans — tap a frequency to listen on your receiver (needs an HF receiver)</span></div>
+    <div id="hfGroups"></div>
+    <div class="hf-note">Oceanic stations are shared in frequency families — which station you hear depends on propagation and time of day. Lower bands at night, higher bands by day. Busiest during morning/evening traffic banks. VOLMET is automated weather for flights, broadcast in short slots every half hour.</div>
+  </div>
 
   <div class="apt-browse">
     <button id="atcBrowse" class="mini wide">🌐 Browse all airports on SkyListening →</button>
@@ -6049,6 +6060,62 @@ function loadMetar(icao){
    This is the whole point of the airband rework: tapping Tower 125.1 should make
    the audio come out of your own SDR (the RSP1A hears 118-137 MHz AM), not send
    you off to a website per airport. */
+/* ---- HF oceanic ATC + VOLMET: tap a frequency -> your receiver on USB ----
+   Frequencies: ICAO NAT Doc 003 (North Atlantic families + New York/Caribbean/LDOC
+   per-station appendices), VOLMET sets per Hepburn/ICAO APAC. Shared families:
+   whichever station is guarding that family is who you hear. ---- */
+var HF_ATC_GROUPS = [
+  { g: "North Atlantic — Family A", s: "Gander · New York · Santa Maria · Shanwick", f: [3.016, 5.598, 8.906, 13.306, 17.946] },
+  { g: "North Atlantic — Family B", s: "Gander · Iceland · Shanwick", f: [2.899, 5.616, 8.864, 13.291, 17.946] },
+  { g: "North Atlantic — Family C", s: "Gander · Iceland · Shanwick", f: [2.872, 5.649, 8.879, 11.336, 13.306, 17.946] },
+  { g: "North Atlantic — Family D (northerly routes)", s: "Bodo · Gander · Iceland · Shanwick", f: [2.971, 4.675, 8.891, 11.279, 13.291, 17.946] },
+  { g: "North Atlantic — Family E (southerly routes)", s: "New York · Santa Maria · Canarias", f: [2.962, 6.628, 8.825, 11.309, 13.354, 17.946] },
+  { g: "North Atlantic — Family F", s: "Gander · Shanwick", f: [3.476, 6.622, 8.831, 13.291, 17.946] },
+  { g: "Santa Maria local — Family H", s: "Santa Maria, Azores FIR", f: [3.491, 6.667] },
+  { g: "New York Radio — Caribbean A", s: "New York Oceanic (Caribbean)", f: [2.887, 3.455, 5.550, 6.577, 8.846, 11.396, 13.291] },
+  { g: "New York Radio — Caribbean B", s: "New York Oceanic (Caribbean)", f: [5.520, 6.586, 8.918, 11.330, 13.297, 17.907, 21.985] },
+  { g: "New York Radio — LDOC", s: "Long Distance Operations Control", f: [3.494, 6.640, 8.933, 11.342, 13.348, 17.925, 21.964] },
+  { g: "New York Radio — extra day frequencies", s: "New York Oceanic", f: [11.396, 17.952, 21.925, 21.964] },
+  { g: "North Pacific — San Francisco / Tokyo", s: "Oakland (San Francisco) · Tokyo", f: [2.932, 5.628, 5.677, 6.655, 8.915, 10.048, 13.294, 13.339, 17.904, 17.946] },
+  { g: "South Pacific — Brisbane / Auckland / Nadi", s: "Brisbane · Auckland · Nadi · Easter Island", f: [3.467, 5.643, 8.867, 13.261, 17.904] },
+  { g: "VOLMET — Europe (Shanwick relay)", s: "Automated weather · H+00 / H+30 slots", f: [3.413, 5.505, 8.957, 13.264] },
+  { g: "VOLMET — Europe 2", s: "Automated weather broadcasts", f: [2.998, 6.580, 11.378] },
+  { g: "VOLMET — Pacific (Tokyo / Auckland)", s: "Tokyo H+10/40 · Auckland H+20/50", f: [2.863, 6.679, 8.828, 13.282] },
+  { g: "VOLMET — Brisbane", s: "Automated weather broadcasts", f: [6.676, 11.387] },
+  { g: "VOLMET — Africa / Indian Ocean", s: "Automated weather broadcasts", f: [3.404, 6.538, 8.852] },
+];
+function hfTune(mhz){
+  const hz = Math.round(mhz * 1000000);
+  if (typeof setView === 'function') setView('sdr');
+  else if (typeof navigateToView === 'function') navigateToView('sdr');
+  let tries = 0;
+  (function go(){
+    const api = window.sdrPage;
+    if (api && api.tune){
+      api.tune(hz, 'usb');
+      var live = api.isLive ? api.isLive() : true;
+      if (live) toast('HF ATC ' + mhz.toFixed(3) + ' MHz · USB');
+      else toast('HF ATC ' + mhz.toFixed(3) + ' MHz set · tap your receiver to connect');
+      return;
+    }
+    if (++tries > 40){ toast('Open SDR and pick your receiver first'); return; }
+    setTimeout(go, 100);
+  })();
+}
+(function renderHfAtc(){
+  var host = document.getElementById('hfGroups'); if (!host) return;
+  var out = '';
+  HF_ATC_GROUPS.forEach(function (gr) {
+    out += '<div class="hf-grp">' + gr.g + ' <span style="font-weight:400">· ' + gr.s + '</span></div><div class="fq-rows">';
+    gr.f.forEach(function (f) {
+      out += '<div class="fq-row" data-m="' + f + '"><span><b>' + f.toFixed(3) + ' MHz</b></span><span class="fq-lab">USB</span><span class="fq-go">▶ listen</span></div>';
+    });
+    out += '</div>';
+  });
+  host.innerHTML = out;
+  host.querySelectorAll('.fq-row').forEach(function (r) { r.onclick = function () { hfTune(parseFloat(r.dataset.m)); }; });
+})();
+
 function listenOwnSdr(mhz, kind){
   const hz = Math.round(mhz * 1000000);
   /* the view switcher is setView(); calling a non-existent name here used to
@@ -8011,7 +8078,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1560"></script>
+<script src="sdr_page.js?v=2.1561"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
