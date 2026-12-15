@@ -471,7 +471,7 @@
     S.gotData = true;
     var flags = u8[3];
     S.kiwi.smeterRaw = (u8[8] << 8) | u8[9];
-    S.smeterDb = -100 + (S.kiwi.smeterRaw / 255) * 80;      /* approximate, raw is device-tuned */
+    S.smeterDb = S.kiwi.smeterRaw / 10 - 127;   /* Kiwi client: dBm_biased = raw/10, dBm = biased - 127 */
     drawSmeter();
     var stereo = !!(flags & 0x08);
     var compressed = !!(flags & 0x10);
@@ -828,13 +828,64 @@
   }
   /* called when a receiver is chosen: restore its own calibration, or fall back to
      the automatic noise-floor zero for that receiver */
-  function calApplyForRx() {
+  /* Ask an OpenWebRX receiver for ITS OWN published S-meter calibration
+   (rig_skin offsets in its init.js). No manual cal -> use the radio's. */
+function rxFetchText(url, cb) {
+  var done = false;
+  function fin(t) { if (!done) { done = true; cb(t || ""); } }
+  try {
+    if (window.Bridge && Bridge.fetchUrlH) {
+      var cbn = "__rxcal_" + Math.floor(Math.random() * 1e9);
+      window[cbn] = fin;
+      Bridge.fetchUrlH(url, "", "", cbn);
+      setTimeout(function () { fin(""); }, 8000);
+      return;
+    }
+  } catch (e) {}
+  try {
+    var isPc = (window.chrome && window.chrome.webview) || location.port === "8770" || location.port === "8771";
+    if (isPc) {
+      fetch("http://127.0.0.1:8771/api/proxy?u=" + encodeURIComponent(url), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : ""; }).then(fin).catch(function () { fin(""); });
+      setTimeout(function () { fin(""); }, 8000);
+      return;
+    }
+  } catch (e) {}
+  fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(fin).catch(function () { fin(""); });
+  setTimeout(function () { fin(""); }, 8000);
+}
+function rxFetchCal(r) {
+  if (!r) return;
+  var u = r.url || r.host || "";
+  if (!u) return;
+  var m2 = String(u).split("#")[0].match(/^(https?:\/\/[^\/]+)/i);
+  if (!m2) return;
+  rxFetchText(m2[1] + "/static/plugins/receiver/init.js", function (txt) {
+    if (!txt) return;
+    var hf = txt.match(/offset_hf\s*:\s*(-?[\d.]+)/);
+    var vhf = txt.match(/offset_vhf\s*:\s*(-?[\d.]+)/);
+    if (!hf && !vhf) return;
+    var cal = {};
+    if (hf) cal.hf = parseFloat(hf[1]);
+    if (vhf) cal.vhf = parseFloat(vhf[1]);
+    S.smRxCal = cal;
+    try { drawSmeter(); calShow(); } catch (e) {}
+  });
+}
+function calApplyForRx() {
     var k = calRxKey();
     S.calKey = k;
     if (!k) return;
     var e = calGet(k);
     if (e && isFinite(e.off)) { S.smeterOffset = e.off; S.smCalManual = true; }
     else { S.smCalManual = false; S._nf = null; S.smeterFloor = null; }
+    /* receiver-native meter + waterfall (see rxFetchCal) */
+    var _r = (S.radios && S.radios[S.pick]) || null;
+    S.smNative = false; S.smRxCal = null; S.wfFromRx = false;
+    try { S.smNative = !!(_r && typeof protoOf === 'function' && protoOf(_r) === 'kiwi'); } catch (e) {}
+    var _lk2 = wfLockGet(k);
+    if (_lk2 && isFinite(_lk2.min) && isFinite(_lk2.max)) { S.wfMin = +_lk2.min; S.wfMax = +_lk2.max; S.wfUser = true; wfShowLevels(); } else { S.wfUser = false; }
+    if (!S.smNative && !S.smCalManual) rxFetchCal(_r);
     S.smDisp = null;
     var o = el("sdrOffset");
     if (o && isFinite(S.smeterOffset)) o.value = String(Math.max(-120, Math.min(0, Math.round(S.smeterOffset))));
@@ -851,7 +902,7 @@
     if (!r) return;
     var cur = S.smeterOffset;
     var sp = (cur <= -73) ? "S" + Math.max(0, Math.round((cur + 127) / 6)) : "S9+" + Math.round(cur + 73);
-    var mode = S.smCalManual ? "manual" : "auto \u00b7 noise floor";
+    var mode = S.smCalManual ? "manual" : (S.smNative ? "kiwi native dBm" : (S.smRxCal ? "receiver cal" : "auto \u00b7 noise floor"));
     r.textContent = "S9 = " + cur.toFixed(0) + " dBm (" + sp + ")  \u00b7  " + mode;
     var sc = el("sdrCalRx");
     if (sc) sc.textContent = "cal for " + (S.calKey || "this receiver");
@@ -1535,9 +1586,17 @@
     }
     if (c.waterfall_colors) buildLut(c.waterfall_colors);
     packLut();
-    if (c.waterfall_levels && !S.wfUser) {   /* if the owner locked the window, keep it on EVERY receiver - the safety auto-refit in queueFft() re-fits any band whose real levels fall entirely outside it, so one range never leaves another server looking dead */
-      if (c.waterfall_levels.min !== undefined) S.wfMin = +c.waterfall_levels.min;
-      if (c.waterfall_levels.max !== undefined) S.wfMax = +c.waterfall_levels.max;
+    if (c.waterfall_levels) {
+      if (c.waterfall_levels.min !== undefined) S.wfRxMin = +c.waterfall_levels.min;
+      if (c.waterfall_levels.max !== undefined) S.wfRxMax = +c.waterfall_levels.max;
+      var _lk = wfLockGet(calRxKey());
+      if (_lk && isFinite(_lk.min) && isFinite(_lk.max)) {
+        S.wfMin = +_lk.min; S.wfMax = +_lk.max; S.wfUser = true; S.wfFromRx = false;
+      } else {
+        if (S.wfRxMin !== undefined) S.wfMin = S.wfRxMin;
+        if (S.wfRxMax !== undefined) S.wfMax = S.wfRxMax;
+        S.wfUser = false; S.wfFromRx = true;
+      }
       wfShowLevels();
     }
     if (c.samp_rate) S.bw = +c.samp_rate;
@@ -3970,6 +4029,8 @@
     var rd = el("sdrWfVal");
     if (rd) rd.textContent = Math.round(S.wfMin) + " \u2192 " + Math.round(S.wfMax) + " dB";
   }
+  function wfLockGet(key) { try { var o = JSON.parse(localStorage.getItem("sdr_wfuser_rx") || "{}"); return (key && o[key]) ? o[key] : null; } catch (e) { return null; } }
+  function wfLockPut(key, on, min, max) { try { var o = JSON.parse(localStorage.getItem("sdr_wfuser_rx") || "{}") || {}; if (on) o[key] = { min: +min, max: +max }; else delete o[key]; localStorage.setItem("sdr_wfuser_rx", JSON.stringify(o)); } catch (e) {} }
   function wfSet(min, max, byUser) {
     if (min !== undefined && min !== null) S.wfMin = +min;
     if (max !== undefined && max !== null) S.wfMax = +max;
@@ -3979,16 +4040,9 @@
       S.wfAuto = false;             /* a hand-set window wins over the follower */
       try { var _ac = el("sdrWfAutoLvl"); if (_ac) _ac.checked = false; } catch (e) {}
       S.wfTouchAt = Date.now();      /* hands off the auto-refit while he is adjusting */
-      try { localStorage.setItem("sdr_wfuser", "1"); } catch (e) {}   /* persist the choice across servers/sessions */
+      try { wfLockPut(calRxKey(), true, S.wfMin, S.wfMax); } catch (e) {}   /* lock THIS receiver only */
     }
-    try {
-      localStorage.setItem("sdr_wfmin", String(S.wfMin));
-      localStorage.setItem("sdr_wfmax", String(S.wfMax));
-      /* the flag is stored separately (sdr_wfuser): once you set the range it should
-         apply on EVERY receiver, not just this server/session. The safety auto-refit
-         in queueFft() still re-fits a band whose real levels fall entirely outside
-         the window, so a locked range can never leave a band looking dead. */
-    } catch (e) {}
+    /* (global wfmin/wfmax persistence retired: windows are per-receiver now) */
     var a = el("sdrWfMin"), b = el("sdrWfMax");
     if (a) a.value = String(Math.round(S.wfMin));
     if (b) b.value = String(Math.round(S.wfMax));
@@ -4053,7 +4107,7 @@
        band was showing S6-S7 and a strong signal showed S9+48. The floor is measured
        here anyway, so use it as the reference. Pressing Set S0 or moving the cal
        slider sets smCalManual and this stops touching his setting. */
-    if (!S.smCalManual && !calGet(S.calKey || calRxKey())) {
+    if (!S.smNative && !S.smRxCal && !S.smCalManual && !calGet(S.calKey || calRxKey())) {
       var wantOff = Math.round(DB_S0 - S._nf);
       if (wantOff > -120 && wantOff < 0 && wantOff !== S.smeterOffset) {
         S.smeterOffset = wantOff;
@@ -4062,7 +4116,7 @@
     }
     var lo = Math.round(S._nf - 4), hi = lo + 60;
     /* only re-fit when the floor really moved, so the plot does not twitch */
-    if (Math.abs(lo - S.wfMin) > 3 || Math.abs(hi - S.wfMax) > 6) wfSet(lo, hi, false);
+    if (!S.wfFromRx && (Math.abs(lo - S.wfMin) > 3 || Math.abs(hi - S.wfMax) > 6)) wfSet(lo, hi, false);
   }
   function wfAuto() {
     var f = S.lastFft;
@@ -4121,13 +4175,13 @@
     }
     var rs = el("sdrWfRst"); if (rs) rs.onclick = function () { S.wfUser = false;
       try { localStorage.removeItem("sdr_wfuser"); } catch (e) {}
-      wfSet(-110, -32, false);
+      wfSet(S.wfRxMin !== undefined ? S.wfRxMin : -110, S.wfRxMax !== undefined ? S.wfRxMax : -32, false); if (S.wfRxMin !== undefined) S.wfFromRx = true; try { wfLockPut(calRxKey(), false); } catch (e) {}
       /* Reset also returns the S-meter calibration to the universal S9 = -73 dBm
          reference (the value that matches other hams' meters). The owner picked the
          waterfall floor -110 / top -32; -73 is used instead of -32 for the S-meter
          because -32 dBm would read S9 far too hot (S9+41) and move the meter away
          from the standard. Change to -32 here if a device-specific calibration is wanted. */
-      S.smeterOffset = -73; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+      S.smCalManual = false; try { calForget(S.calKey || calRxKey()); } catch (e) {}
       var off = el("sdrOffset"); if (off) off.value = String(S.smeterOffset);
       try { drawSmeter(); } catch (e) {}
       try { drawCalRule(); } catch (e) {}
@@ -6647,7 +6701,10 @@ var SM_TAU = { off:      { a: 0,    r: 0 },
                slow:     { a: 1.00, r: 2.50 },
                xslow:    { a: 2.60, r: 5.00 } };
 function smRaw() {
-  return (S.smeterDb === null || S.smeterDb === undefined) ? null : S.smeterDb + S.smeterOffset;
+  if (S.smeterDb === null || S.smeterDb === undefined) return null;
+  if (S.smNative) { var mo = calGet(S.calKey || calRxKey()); return S.smeterDb + (mo && isFinite(mo.off) ? mo.off : 0); }
+  if (!S.smCalManual && S.smRxCal) { var f2 = S.freq || 0; var o2 = (f2 >= 30000000 && isFinite(S.smRxCal.vhf)) ? S.smRxCal.vhf : S.smRxCal.hf; if (isFinite(o2)) return S.smeterDb + o2; }
+  return S.smeterDb + S.smeterOffset;
 }
 function smSmoothStep(dt) {
   var t = smRaw();
@@ -6828,14 +6885,13 @@ function drawSmeter() {
       if (st && +st > 0) S.step = +st;
       var zz = localStorage.getItem("sdr_zoom");
       if (zz && +zz >= 1) S.zoom = +zz;
-      var wmin = localStorage.getItem("sdr_wfmin"), wmax = localStorage.getItem("sdr_wfmax");
-      if (wmin !== null) S.wfMin = +wmin;
-      if (wmax !== null) S.wfMax = +wmax;
+      /* per-receiver levels default on */
       /* Once you set the waterfall window it is restored here AND applied on every
          receiver (see cfgApply). The safety auto-fit in queueFft() still re-fits any
          band whose real levels fall entirely outside the window, so a locked range
          never leaves a band looking dead. */
-  S.wfUser = localStorage.getItem("sdr_wfuser") === "1";
+  S.wfUser = false; S.wfFromRx = false; S.wfRxMin = undefined; S.wfRxMax = undefined;
+    try { localStorage.removeItem("sdr_wfuser"); localStorage.removeItem("sdr_wfmin"); localStorage.removeItem("sdr_wfmax"); } catch (e) {} /* legacy GLOBAL lock retired: locks are per-receiver now */
     } catch (e) {}
 
     /* sync the decoder window to the restored mode: voice modes hide it,
