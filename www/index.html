@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1565</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1566</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -2913,6 +2913,7 @@ function initMap(){
         lat: c.lat, lng: c.lng, z: map.getZoom()
       }));
     } catch (e) {}
+    try { onAirMapMoved(); } catch (e) {}
   });
   /* Panning somewhere new must refresh the aircraft. Rate-limited: adsb.lol
      allows 500 requests/day, so only refetch after a real move and not more
@@ -3322,7 +3323,7 @@ window.onAir = function (json, via){
 
   airLastCenter = mapReady && map ? map.getCenter() : airLastCenter;
   /* A reply means the feed is healthy again. */
-  airPollMs = 180000;
+  airPollMs = 15000;
   airFailAnnounced = false;
   if (!airAnnounced){
     airAnnounced = true;
@@ -3767,7 +3768,7 @@ function classifyNews(t){
   }
   return 'world';
 }
-function catName(k){ const c = NEWS_CATS.find(x => x.k === k); return c ? c.n : '🌍 World'; }
+function catName(k){ if (k === 'local') return '📍 Local'; const c = NEWS_CATS.find(x => x.k === k); return c ? c.n : '🌍 World'; }
 function countriesIn(t){
   const s = (t || '').toLowerCase();
   return NEWS_COUNTRIES.filter(c => c.a.some(a => s.indexOf(a) >= 0)).map(c => c.n);
@@ -3986,7 +3987,7 @@ window.onLocalNews = function(json){
   localItems = rows.filter(r => r.t && r.u).map(r => ({
     s: r.s || 'Local', t: r.t, u: r.u, d: r.d || 0,
     i: r.i || '', x: r.x || '',
-    cat: classifyNews(r.t), countries: countriesIn(r.t)
+    cat: 'local', countries: countriesIn(r.t)
   }));
   localItems.sort((a, b) => (b.d || 0) - (a.d || 0));
   renderNews();
@@ -6822,7 +6823,7 @@ setTimeout(function(){
    gliding smoothly between snapshots, so 3 minutes is plenty - and it backs
    off further if a request fails. */
 let airFailAnnounced = false;
-let airPollMs = 180000;          /* 3 min ~ 480/day, under the cap */
+let airPollMs = 15000;          /* 15 s: adsb.fi allows 1 req/s (3 min was for adsb.lol's 500/day cap) */
 const AIR_POLL_MAX = 900000;     /* never slower than 15 min */
 function airPollLoop(){
   if (showAir){ try { fetchAircraft(); } catch (e) {} }
@@ -6833,6 +6834,7 @@ function airPollLoop(){
 injectAirUi();
 /* glide the planes every frame, like the satellites */
 function airFrame(){ try { if (showAir) updateMapAircraft(); } catch (e) {} requestAnimationFrame(airFrame); }
+requestAnimationFrame(airFrame);   /* kick off the glide loop (was never started: planes froze between polls) */
 
 /* ------------------------------------------- FT8 (from a live HF receiver) ----
    PSK Reporter publishes the FT8 spots decoded by receivers running the FT8
@@ -8110,7 +8112,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1565"></script>
+<script src="sdr_page.js?v=2.1566"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
