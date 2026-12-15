@@ -1065,6 +1065,7 @@
 
     /* ---- ATC search field: same surface as the airport cards ---- */
     .hf-atc{margin:4px 14px 14px}
+.hf-scroll{flex:1;overflow-y:auto;padding:0 0 18px}
 .hf-atc .hf-head{font-weight:700;font-size:15px;margin:10px 2px 2px}
 .hf-atc .hf-sub{display:block;font-weight:400;font-size:12px;color:var(--dim);margin-top:1px}
 .hf-atc .hf-grp{font-weight:700;font-size:13px;margin:12px 2px 5px;color:var(--dim)}
@@ -1107,7 +1108,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1561</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1562</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1171,6 +1172,7 @@
 
 <button class="ld-card wide" id="ldSw"><span class="ld-ico">🌐</span><div><b>Shortwave Stations</b><i>The world's big broadcasters — tap one and the SDR tunes to it</i></div></button>
 <button class="ld-card wide" id="ldVu"><span class="ld-ico">📡</span><div><b>VHF / UHF Frequencies</b><i>Airports, public safety, military, marine — tap to tune</i></div></button>
+<button class="ld-card wide" id="ldHf"><span class="ld-ico">🌍</span><div><b>HF Oceanic ATC + VOLMET</b><i>Oceanic air-ground voice + weather broadcasts — tap a frequency to tune</i></div></button>
 <button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
 <button class="ld-card wide" id="ldLogs"><span class="ld-ico">📋</span><div><b>Logs</b><i>Everything the app did — tuning, modes, connections, and every error</i></div></button>
     
@@ -1618,6 +1620,20 @@
   .vu-add input[type=text]{flex:1;min-width:120px}
   .vu-addmsg{font-size:12px;color:var(--accent2,#6cf)}
 </style>
+<div id="hfView" class="panel hide">
+  <div class="panel-head">
+    <span class="ph-title">🌍 HF Oceanic ATC + VOLMET</span>
+    <button id="hfBack" class="mini wide" title="back to airports">‹ Airports</button>
+  </div>
+  <div id="hfScroll" class="hf-scroll">
+<div id="hfAtc" class="hf-atc">
+    <div class="hf-head">🌍 HF Oceanic ATC + VOLMET<span class="hf-sub">USB voice over the oceans — tap a frequency to listen on your receiver (needs an HF receiver)</span></div>
+    <div id="hfGroups"></div>
+    <div class="hf-note">Oceanic stations are shared in frequency families — which station you hear depends on propagation and time of day. Lower bands at night, higher bands by day. Busiest during morning/evening traffic banks. VOLMET is automated weather for flights, broadcast in short slots every half hour.</div>
+  </div>
+  </div>
+</div>
+
 <div id="vuView" class="panel hide">
   <div class="panel-head">
     <button class="mini" id="vuBack">&#8592;</button>
@@ -2046,6 +2062,7 @@
   <div class="panel-head">
     <span class="ph-title">✈️ Airport Frequencies</span>
     <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><span id="atcCount" class="ph-sub"></span>
+    <button id="atcHfBtn" class="mini" title="HF oceanic ATC + VOLMET">🌍 HF</button>
     <button id="atcBack" class="mini wide hide" title="back to the list">‹ Airports</button>
   </div>
   <div class="wx-loc">
@@ -2054,11 +2071,6 @@
   <div class="cats" id="atcTypes" role="group" aria-label="frequency type"></div>
 
   <div id="atcList" class="atc-list"></div>
-  <div id="hfAtc" class="hf-atc">
-    <div class="hf-head">🌍 HF Oceanic ATC + VOLMET<span class="hf-sub">USB voice over the oceans — tap a frequency to listen on your receiver (needs an HF receiver)</span></div>
-    <div id="hfGroups"></div>
-    <div class="hf-note">Oceanic stations are shared in frequency families — which station you hear depends on propagation and time of day. Lower bands at night, higher bands by day. Busiest during morning/evening traffic banks. VOLMET is automated weather for flights, broadcast in short slots every half hour.</div>
-  </div>
 
   <div class="apt-browse">
     <button id="atcBrowse" class="mini wide">🌐 Browse all airports on SkyListening →</button>
@@ -4557,6 +4569,7 @@ function setView(v){
 
   if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
   if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
+  if ($('hfView')) $('hfView').classList.toggle('hide', v !== 'hf');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
   $('top').classList.toggle('bare', bare);
@@ -6114,6 +6127,12 @@ function hfTune(mhz){
   });
   host.innerHTML = out;
   host.querySelectorAll('.fq-row').forEach(function (r) { r.onclick = function () { hfTune(parseFloat(r.dataset.m)); }; });
+})();
+function openHfView(){ if (typeof setView === 'function') setView('hf'); }
+(function wireHf(){
+  var b1 = document.getElementById('ldHf'); if (b1) b1.onclick = openHfView;
+  var b2 = document.getElementById('atcHfBtn'); if (b2) b2.onclick = openHfView;
+  var bk = document.getElementById('hfBack'); if (bk) bk.onclick = function () { if (typeof setView === 'function') setView('atc'); };
 })();
 
 function listenOwnSdr(mhz, kind){
@@ -8078,7 +8097,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1561"></script>
+<script src="sdr_page.js?v=2.1562"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
