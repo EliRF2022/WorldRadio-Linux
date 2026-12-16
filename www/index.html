@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1566</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1567</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -3202,9 +3202,16 @@ const AIR_MAX = 600;              /* a 2000 nm fetch returns thousands */
 let airTimer = null, airLinks = [];
 
 function airRadius(){
-  const z = (mapReady && map) ? map.getZoom() : 4;
-  if (z <= 3) return 2000;
-  if (z <= 5) return 1000;
+  try {
+    if (mapReady && map && map.getBounds){
+      var b = map.getBounds();
+      var ne = b.getNorthEast(), sw = b.getSouthWest();
+      var dx = (ne.lng - sw.lng) * Math.cos(((ne.lat + sw.lat) / 2) * Math.PI / 180);
+      var dy = ne.lat - sw.lat;
+      var diagNm = Math.sqrt(dx * dx + dy * dy) * 60;
+      return Math.max(50, Math.min(250, Math.ceil(diagNm / 2) + 10));
+    }
+  } catch (e) {}
   return 250;
 }
 
@@ -3216,8 +3223,12 @@ function airRadius(){
 var _nativeBridge = (typeof window !== 'undefined' && window.Bridge) ? window.Bridge : null;
 
 function fetchAircraft(){
+  if (airInFlight){ airPending = true; return; }   /* one fetch at a time: bursts get 429s */
+  airInFlight = true;
+  setTimeout(function () { airInFlight = false; }, 25000);
   const c = (mapReady && map) ? map.getCenter() : { lat: 34.35, lng: -80.08 };
   const la = (+c.lat).toFixed(3), lo = (+c.lng).toFixed(3), r = airRadius();
+  airFetchCenter = { lat: +la, lng: +lo };
   const q = '/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r;
   /* Android: native bridge (fetches adsb directly, no CORS involved). */
   if (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'){
@@ -3241,6 +3252,7 @@ function fetchAircraft(){
 
 /* ---- refetch aircraft when the user pans to a new area ---- */
 let airLastCenter = null;          /* centre of the last successful fetch */
+let airInFlight = false, airPending = false, airFetchCenter = null;
 let airLastMoveFetch = 0;
 let airMoveTimer = null;
 function airFetchNow(){
@@ -3281,7 +3293,20 @@ function onAirMapMoved(){
 }
 
 let airAnnounced = false;
+function airClearIfPannedAway(){
+  try {
+    if (!airFetchCenter || !map || !airItems.length) return;
+    var cc = map.getCenter();
+    if (Math.abs(cc.lat - airFetchCenter.lat) > 2.5 || Math.abs(cc.lng - airFetchCenter.lng) > 2.5){
+      airItems = [];
+      if (typeof applyChips === 'function') applyChips();
+      linkMapAircraft();
+      if ($('cAir')) $('cAir').textContent = '0';
+    }
+  } catch (e) {}
+}
 window.onAir = function (json, via){
+  airInFlight = false; if (airPending){ airPending = false; setTimeout(fetchAircraft, 300); }
   let d = null;
   try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
   if (!d || typeof d !== 'object'){
@@ -3298,6 +3323,7 @@ window.onAir = function (json, via){
   }
   if (d.err){
     toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
+    airClearIfPannedAway();
     return;
   }
   const ac = (d && d.ac) || [];
@@ -3336,7 +3362,7 @@ window.onAir = function (json, via){
   }
   /* An empty reply (timeout, rate limit, out-of-range view) must NOT erase
      the aircraft already on screen - that is what made the map go blank. */
-  if (!out.length && airItems.length) return;
+  if (!out.length && airItems.length){ airClearIfPannedAway(); return; }
   airItems = out;
   /* applyChips() can rebuild the map groups, so the markers must be linked
      AFTER it or airLinks ends up pointing at layers that no longer exist. */
@@ -6829,6 +6855,7 @@ function airPollLoop(){
   if (showAir){ try { fetchAircraft(); } catch (e) {} }
   setTimeout(airPollLoop, airPollMs);
 }
+airPollLoop();   /* start polling (was never kicked off: refresh only happened on toggle/pan) */
 /* Run the first poll now - passing airPollMs here delayed the very first
    fetch by three minutes, so the map opened empty. */
 injectAirUi();
@@ -8112,7 +8139,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1566"></script>
+<script src="sdr_page.js?v=2.1567"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
