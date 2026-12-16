@@ -6735,6 +6735,8 @@ function drawAnalogSmeter(dbm) {
     if (!cv) return;
     var tr = document.querySelector("#sdrView .sdr-track");
     if (tr) tr.style.display = ana ? "none" : "";
+    var lb = document.querySelector(".sdr-meter .sdr-lbl");
+    if (lb) lb.style.display = ana ? "none" : "";
     cv.style.display = ana ? "block" : "none";
     if (!ana) return;
     var w = cv.clientWidth || 460, h = 104;
@@ -6744,31 +6746,57 @@ function drawAnalogSmeter(dbm) {
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
-    var cx = w / 2, cy = h - 6, R = Math.min(w * 0.44, h - 14);
-    var sv = (dbm + 127) / 6; if (sv < 0) sv = 0; if (sv > 15) sv = 15;
-    function pt(v, rad) { var a = (-80 + v / 15 * 160) * Math.PI / 180; return [cx + rad * Math.sin(a), cy - rad * Math.cos(a)]; }
-    g.strokeStyle = "rgba(159,232,255,.25)"; g.lineWidth = 2;
+    var grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, "#1c1307"); grd.addColorStop(1, "#050403");
+    g.fillStyle = grd;
+    g.shadowColor = "rgba(255,160,60,.30)"; g.shadowBlur = 12;
     g.beginPath();
-    for (var v = 0; v <= 15; v += 0.25) { var p = pt(v, R); if (v === 0) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); }
-    g.stroke();
-    var ticks = [[0, "S"], [1, "1"], [3, "3"], [5, "5"], [7, "7"], [9, "9"], [11, "+20"], [13, "+40"], [15, "+60"]];
+    if (g.roundRect) g.roundRect(1, 1, w - 2, h - 2, 10); else g.rect(1, 1, w - 2, h - 2);
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,176,84,.35)"; g.lineWidth = 1.5; g.stroke();
+    var gls = g.createLinearGradient(0, 0, 0, h * 0.45);
+    gls.addColorStop(0, "rgba(255,220,170,.10)"); gls.addColorStop(1, "rgba(255,220,170,0)");
+    g.fillStyle = gls;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(1, 1, w - 2, h - 2, 10); else g.rect(1, 1, w - 2, h - 2);
+    g.fill();
+    var cx = w / 2, cy = h - 14, R = Math.min(w * 0.48, h - 20);
+    function posOf(su) { return su <= 9 ? su : 9 + Math.pow(su - 9, 1.5) * (6 / Math.pow(10, 1.5)); }
+    var su = (dbm + 127) / 6; if (su < 0) su = 0; if (su > 19) su = 19;
+    var pos = posOf(su);
+    function ang(p) { return (-88 + p / 15 * 176) * Math.PI / 180; }
+    function segCol(p, lit) {
+      var c = p <= 9 ? "57,255,110" : (p <= 11 ? "255,184,77" : (p <= 13 ? "255,138,61" : "255,82,82"));
+      return "rgba(" + c + "," + (lit ? "1" : "0.07") + ")";
+    }
+    g.lineCap = "butt";
+    for (var p = 0; p < 15; p += 0.3) {
+      var lit = p + 0.15 <= pos;
+      g.strokeStyle = segCol(p + 0.15, lit);
+      g.lineWidth = 8;
+      g.shadowColor = lit ? segCol(p + 0.15, true) : "transparent";
+      g.shadowBlur = lit ? 5 : 0;
+      g.beginPath();
+      g.arc(cx, cy, R, ang(p) - Math.PI / 2, ang(p + 0.18) - Math.PI / 2);
+      g.stroke();
+    }
+    g.shadowBlur = 0;
+    var ticks = [[0, "S"], [1, "1"], [3, "3"], [5, "5"], [7, "7"], [9, "9"], [14, "+30"], [19, "+60"]];
     g.font = "700 11px ui-monospace,Consolas,monospace"; g.textAlign = "center"; g.textBaseline = "middle";
     for (var i = 0; i < ticks.length; i++) {
-      var tp = pt(ticks[i][0], R), tp2 = pt(ticks[i][0], R - 8), lp = pt(ticks[i][0], R - 16);
+      var pp = posOf(ticks[i][0]);
+      var a = ang(pp);
+      var lx = cx + (R - 20) * Math.sin(a), ly = cy - (R - 20) * Math.cos(a);
+      if (lx < 10) lx = 10; if (lx > w - 10) lx = w - 10;
+      if (ly > h - 8) ly = h - 8;
       var hi = ticks[i][0] > 9;
-      g.strokeStyle = hi ? "rgba(255,107,107,.8)" : "rgba(207,216,227,.75)";
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(tp[0], tp[1]); g.lineTo(tp2[0], tp2[1]); g.stroke();
-      g.fillStyle = hi ? "#ff9a9a" : "#aeb9c6";
-      g.fillText(ticks[i][1], lp[0], lp[1]);
+      g.fillStyle = hi ? "#ffb84d" : "#d5ead9";
+      g.fillText(ticks[i][1], lx, ly);
     }
-    var np = pt(sv, R - 4);
-    g.strokeStyle = "#9fe8ff"; g.lineWidth = 3; g.lineCap = "round";
-    g.shadowColor = "rgba(0,229,255,.55)"; g.shadowBlur = 6;
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(np[0], np[1]); g.stroke();
-    g.shadowBlur = 0;
-    g.fillStyle = "#2a3648"; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
-    g.strokeStyle = "#9fe8ff"; g.lineWidth = 1.5; g.stroke();
+    g.font = "700 9px ui-monospace,Consolas,monospace"; g.textAlign = "center";
+    g.fillStyle = "rgba(255,190,110,.50)";
+    g.fillText("SIGNAL", cx, h - 6);
   }
   function applyMeterStyle() {
     var ana = false;
@@ -6782,6 +6810,8 @@ function drawAnalogSmeter(dbm) {
     try { drawSmeter(); } catch (e) {}
   }
   function drawSmeter() {
+    try { var _m = document.querySelector(".sdr-meter"), _md = el("sdrModes");
+    if (_m && _md && _md.parentNode && _m.previousElementSibling !== _md) _md.parentNode.insertBefore(_m, _md.nextSibling); } catch (e) {}
     var showed = (S.smDisp === null || !isFinite(S.smDisp)) ? smRaw() : S.smDisp;
     var dbm = (showed === null) ? DB_S0 : showed;
     var bar = el("sdrSmeterBar");
@@ -7627,11 +7657,57 @@ function drawAnalogSmeter(dbm) {
     /* the scanner row now exists: put the squelch + volume rows directly under it */
     try { sdrLiveAlways(); } catch (e) {}
     try { snapUnderScan(); } catch (e) {}
-  try { moveMeterUnderModes(); } catch (e) {}
-  try { applyMeterStyle(); } catch (e) {}
-  try { var _mb = el("sdrMeterBarBtn"); if (_mb) _mb.onclick = function () { try { localStorage.setItem("sdr_meter_style", "bar"); } catch (e) {} applyMeterStyle(); };
-  var _ma = el("sdrMeterAnaBtn"); if (_ma) _ma.onclick = function () { try { localStorage.setItem("sdr_meter_style", "analog"); } catch (e) {} applyMeterStyle(); }; } catch (e) {}
+  try { (function () {
+    var m = document.querySelector(".sdr-meter"), md = el("sdrModes");
+    if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
+    var sc = el("sdrScan");
+    if (sc && m && md && sc.parentNode === m.parentNode && sc.previousElementSibling !== m) m.parentNode.insertBefore(sc, m.nextSibling);
+  })(); } catch (e) {}
+  try { (function () {
+    function applyLocal() {
+      var ana = false;
+      try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+      var cv = el("sdrAnalog"), tr = document.querySelector("#sdrView .sdr-track"), lb = document.querySelector(".sdr-meter .sdr-lbl");
+      if (cv) cv.style.display = ana ? "block" : "none";
+      if (tr) tr.style.display = ana ? "none" : "";
+      if (lb) lb.style.display = ana ? "none" : "";
+      var bb = el("sdrMeterBarBtn"), ab = el("sdrMeterAnaBtn");
+      if (bb) bb.classList.toggle("on", !ana);
+      if (ab) ab.classList.toggle("on", ana);
+      try { drawSmeter(); } catch (e) {}
+    }
+    applyLocal();
+    var _mb = el("sdrMeterBarBtn"); if (_mb) _mb.onclick = function () { try { localStorage.setItem("sdr_meter_style", "bar"); } catch (e) {} applyLocal(); };
+    var _ma = el("sdrMeterAnaBtn"); if (_ma) _ma.onclick = function () { try { localStorage.setItem("sdr_meter_style", "analog"); } catch (e) {} applyLocal(); };
+  })(); } catch (e) {}
   }
+function meterStyleInit() {
+    try { (function () {
+      var m = document.querySelector(".sdr-meter"), md = document.getElementById("sdrModes");
+      if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
+      var sc = document.getElementById("sdrScan");
+      if (sc && m && md && sc.parentNode === m.parentNode && sc.previousElementSibling !== m) m.parentNode.insertBefore(sc, m.nextSibling);
+    })(); } catch (e) {}
+    try { (function () {
+      function applyLocal3() {
+        var ana = false;
+        try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+        var cv = document.getElementById("sdrAnalog"), tr = document.querySelector("#sdrView .sdr-track"), lb = document.querySelector(".sdr-meter .sdr-lbl");
+        if (cv) cv.style.display = ana ? "block" : "none";
+        if (tr) tr.style.display = ana ? "none" : "";
+        if (lb) lb.style.display = ana ? "none" : "";
+        var bb = document.getElementById("sdrMeterBarBtn"), ab = document.getElementById("sdrMeterAnaBtn");
+        if (bb) bb.classList.toggle("on", !ana);
+        if (ab) ab.classList.toggle("on", ana);
+        try { drawSmeter(); } catch (e) {}
+      }
+      applyLocal3();
+      var _mb3 = document.getElementById("sdrMeterBarBtn"); if (_mb3) _mb3.onclick = function () { try { localStorage.setItem("sdr_meter_style", "bar"); } catch (e) {} applyLocal3(); };
+      var _ma3 = document.getElementById("sdrMeterAnaBtn"); if (_ma3) _ma3.onclick = function () { try { localStorage.setItem("sdr_meter_style", "analog"); } catch (e) {} applyLocal3(); };
+    })(); } catch (e) {}
+  }
+  try { meterStyleInit(); } catch (e) {}
+  try { if (document.readyState !== "complete") window.addEventListener("load", function () { try { meterStyleInit(); } catch (e) {} }); } catch (e) {}
   /* ================= readable receiver picker =================
      The native <select> clipped its text on the phone (OS text scaling) and is unusable with
      hundreds of receivers. This draws our own button in the same row plus a full-screen list with
