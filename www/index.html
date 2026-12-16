@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1571</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1572</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1775,6 +1775,7 @@
 
   <div class="sdr-meter">
     <span class="sdr-lbl">S</span>
+    <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
     <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
     <span id="sdrSmeterVal" class="sdr-sval">S0</span>
     <span id="sdrDbm" class="sdr-dbm">— dBm</span>
@@ -1907,6 +1908,7 @@
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
     <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-8"><button type="button" class="mini text" id="sdrCalDefault" title="back to the factory calibration">Default</button></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
+    <div class="sdr-row"><label>S-meter style</label><button type="button" id="sdrMeterBarBtn" class="mini">Bar</button><button type="button" id="sdrMeterAnaBtn" class="mini">Analog</button></div>
     <div class="sdr-row" style="gap:6px;flex-wrap:wrap">
       <button id="sdrCalZero" class="sdr-btn" type="button" title="with no antenna (or on an empty channel) press this once: whatever the receiver hears right now becomes S0">Set S0 from noise</button>
       <button id="sdrCalAuto" class="sdr-btn" type="button" title="forget the hand setting for THIS receiver and let the meter zero itself on that receiver's own noise floor">↺ Auto</button>
@@ -8159,7 +8161,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1571"></script>
+<script src="sdr_page.js?v=2.1572"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
