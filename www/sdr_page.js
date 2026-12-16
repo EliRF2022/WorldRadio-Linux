@@ -4937,6 +4937,7 @@ function calApplyForRx() {
       "#sdrScanBtn{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;border:1px solid #2a3648;" +
       "background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanBtn.on{background:#0f2a1a;border-color:#1f6b3f;color:#5ef2a0}" +
+      "#sdrFavOpenScan{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;border:1px solid #2a3648;background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanInfo{flex:1 1 auto;min-width:0;font:11.5px/1.25 ui-monospace,Consolas,monospace;color:#8a94a6;" +
       "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#sdrScanInfo.hot{color:#ffcc55}" +
