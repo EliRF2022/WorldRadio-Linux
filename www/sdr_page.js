@@ -4938,6 +4938,7 @@ function calApplyForRx() {
       "background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanBtn.on{background:#0f2a1a;border-color:#1f6b3f;color:#5ef2a0}" +
       "#sdrMeterBarBtn.on,#sdrMeterAnaBtn.on{background:#0f2a1a;border-color:#1f6b3f;color:#5ef2a0}" +
+      "#sdrView .sdr-meter.analog-on #sdrLeds,#sdrView .sdr-meter.analog-on .sdr-track,#sdrView .sdr-meter.analog-on .sdr-lbl,#sdrView .sdr-meter.analog-on i,#sdrView .sdr-meter.analog-on b,#sdrView .sdr-meter.analog-on #sdrSScaleMark{display:none!important}" +
       "#sdrFavOpenScan{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;border:1px solid #2a3648;background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanInfo{flex:1 1 auto;min-width:0;font:11.5px/1.25 ui-monospace,Consolas,monospace;color:#8a94a6;" +
       "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -6737,6 +6738,12 @@ function drawAnalogSmeter(dbm) {
     if (tr) tr.style.display = ana ? "none" : "";
     var lb = document.querySelector(".sdr-meter .sdr-lbl");
     if (lb) lb.style.display = ana ? "none" : "";
+    var _le = el("sdrLeds");
+    if (_le) _le.style.display = ana ? "none" : "";
+    var _mc = document.querySelector(".sdr-meter");
+    if (_mc) _mc.classList.toggle("analog-on", ana);
+    var _segs = document.querySelectorAll(".sdr-meter i");
+    for (var _si = 0; _si < _segs.length; _si++) _segs[_si].style.display = ana ? "none" : "";
     cv.style.display = ana ? "block" : "none";
     if (!ana) return;
     var w = cv.clientWidth || 460, h = 104;
@@ -6746,57 +6753,79 @@ function drawAnalogSmeter(dbm) {
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
+    /* warm backlit faceplate */
     var grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, "#1c1307"); grd.addColorStop(1, "#050403");
+    grd.addColorStop(0, "#171208"); grd.addColorStop(1, "#050403");
     g.fillStyle = grd;
-    g.shadowColor = "rgba(255,160,60,.30)"; g.shadowBlur = 12;
+    g.shadowColor = "rgba(255,160,60,.28)"; g.shadowBlur = 4;
     g.beginPath();
-    if (g.roundRect) g.roundRect(1, 1, w - 2, h - 2, 10); else g.rect(1, 1, w - 2, h - 2);
+    if (g.roundRect) g.roundRect(7, 7, w - 14, h - 14, 10); else g.rect(7, 7, w - 14, h - 14);
     g.fill();
     g.shadowBlur = 0;
-    g.strokeStyle = "rgba(255,176,84,.35)"; g.lineWidth = 1.5; g.stroke();
+    g.strokeStyle = "rgba(255,176,84,.32)"; g.lineWidth = 1.5; g.stroke();
     var gls = g.createLinearGradient(0, 0, 0, h * 0.45);
-    gls.addColorStop(0, "rgba(255,220,170,.10)"); gls.addColorStop(1, "rgba(255,220,170,0)");
+    gls.addColorStop(0, "rgba(255,220,170,.09)"); gls.addColorStop(1, "rgba(255,220,170,0)");
     g.fillStyle = gls;
     g.beginPath();
-    if (g.roundRect) g.roundRect(1, 1, w - 2, h - 2, 10); else g.rect(1, 1, w - 2, h - 2);
+    if (g.roundRect) g.roundRect(7, 7, w - 14, h - 14, 10); else g.rect(7, 7, w - 14, h - 14);
     g.fill();
-    var cx = w / 2, cy = h - 14, R = Math.min(w * 0.48, h - 20);
+    var cx = w / 2, cy = h - 16, R = Math.min(w * 0.47, h - 22);
     function posOf(su) { return su <= 9 ? su : 9 + Math.pow(su - 9, 1.5) * (6 / Math.pow(10, 1.5)); }
     var su = (dbm + 127) / 6; if (su < 0) su = 0; if (su > 19) su = 19;
     var pos = posOf(su);
     function ang(p) { return (-88 + p / 15 * 176) * Math.PI / 180; }
-    function segCol(p, lit) {
-      var c = p <= 9 ? "57,255,110" : (p <= 11 ? "255,184,77" : (p <= 13 ? "255,138,61" : "255,82,82"));
-      return "rgba(" + c + "," + (lit ? "1" : "0.07") + ")";
-    }
-    g.lineCap = "butt";
-    for (var p = 0; p < 15; p += 0.3) {
-      var lit = p + 0.15 <= pos;
-      g.strokeStyle = segCol(p + 0.15, lit);
-      g.lineWidth = 8;
-      g.shadowColor = lit ? segCol(p + 0.15, true) : "transparent";
-      g.shadowBlur = lit ? 5 : 0;
+    function pt(p, rad) { var a = ang(p); return [cx + rad * Math.sin(a), cy - rad * Math.cos(a)]; }
+    function arcPath(p1, p2, rad) {
       g.beginPath();
-      g.arc(cx, cy, R, ang(p) - Math.PI / 2, ang(p + 0.18) - Math.PI / 2);
+      for (var p = p1; p <= p2 + 0.001; p += 0.2) {
+        var q = pt(Math.min(p, p2), rad);
+        if (p === p1) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]);
+      }
       g.stroke();
     }
-    g.shadowBlur = 0;
-    var ticks = [[0, "S"], [1, "1"], [3, "3"], [5, "5"], [7, "7"], [9, "9"], [14, "+30"], [19, "+60"]];
+    /* scale arc: cream to S9, red beyond */
+    g.lineWidth = 2; g.lineCap = "round";
+    g.strokeStyle = "rgba(226,232,238,.60)";
+    arcPath(0, 9, R);
+    g.strokeStyle = "rgba(229,72,77,.90)";
+    arcPath(9, 15, R);
+    /* tick marks every S unit */
+    for (var s = 0; s <= 19; s++) {
+      var p1 = pt(posOf(s), R), p2 = pt(posOf(s), R - (s % 3 === 0 || s === 9 || s === 19 ? 7 : 4));
+      g.strokeStyle = s > 9 ? "rgba(229,72,77,.55)" : "rgba(226,232,238,.45)";
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+    }
+    /* numbers inside the arc */
+    var ticks = [[0, "S"], [1, "1"], [3, "3"], [5, "5"], [7, "7"], [9, "9"], [9 + 20 / 6, "+20"], [9 + 40 / 6, "+40"], [19, "+60"]];
     g.font = "700 11px ui-monospace,Consolas,monospace"; g.textAlign = "center"; g.textBaseline = "middle";
     for (var i = 0; i < ticks.length; i++) {
       var pp = posOf(ticks[i][0]);
       var a = ang(pp);
-      var lx = cx + (R - 20) * Math.sin(a), ly = cy - (R - 20) * Math.cos(a);
+      var lx = cx + (R - 16) * Math.sin(a), ly = cy - (R - 16) * Math.cos(a);
       if (lx < 10) lx = 10; if (lx > w - 10) lx = w - 10;
       if (ly > h - 8) ly = h - 8;
       var hi = ticks[i][0] > 9;
-      g.fillStyle = hi ? "#ffb84d" : "#d5ead9";
+      g.fillStyle = hi ? "#ffb84d" : "#e8e2d2";
       g.fillText(ticks[i][1], lx, ly);
     }
-    g.font = "700 9px ui-monospace,Consolas,monospace"; g.textAlign = "center";
-    g.fillStyle = "rgba(255,190,110,.50)";
-    g.fillText("SIGNAL", cx, h - 6);
+    /* needle with counterweight tail */
+    var na = ang(pos);
+    var np = pt(pos, R - 2);
+    var tp = [cx - 9 * Math.sin(na), cy + 9 * Math.cos(na)];
+    g.strokeStyle = "#f5efdd"; g.lineCap = "round";
+    g.shadowColor = "rgba(255,244,200,.45)"; g.shadowBlur = 5;
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(tp[0], tp[1]); g.lineTo(cx, cy); g.stroke();
+    g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(np[0], np[1]); g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = "#14161a";
+    g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+    g.strokeStyle = "#d8cfb8"; g.lineWidth = 1.5; g.stroke();
+    g.font = "700 9px ui-monospace,Consolas,monospace"; g.textAlign = "left";
+    g.fillStyle = "rgba(255,200,130,.55)";
+    g.fillText("SIGNAL", 10, h - 6);
   }
   function applyMeterStyle() {
     var ana = false;
@@ -7696,6 +7725,12 @@ function meterStyleInit() {
         if (cv) cv.style.display = ana ? "block" : "none";
         if (tr) tr.style.display = ana ? "none" : "";
         if (lb) lb.style.display = ana ? "none" : "";
+        var _le3 = document.getElementById("sdrLeds");
+        if (_le3) _le3.style.display = ana ? "none" : "";
+        var _mc3 = document.querySelector(".sdr-meter");
+        if (_mc3) _mc3.classList.toggle("analog-on", ana);
+        var _segs3 = document.querySelectorAll(".sdr-meter i");
+        for (var _sj = 0; _sj < _segs3.length; _sj++) _segs3[_sj].style.display = ana ? "none" : "";
         var bb = document.getElementById("sdrMeterBarBtn"), ab = document.getElementById("sdrMeterAnaBtn");
         if (bb) bb.classList.toggle("on", !ana);
         if (ab) ab.classList.toggle("on", ana);
