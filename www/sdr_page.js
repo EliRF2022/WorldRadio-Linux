@@ -7669,9 +7669,8 @@ function drawAnalogSmeter(dbm) {
                     '<b id="sdrScanMode"></b>';
     /* put the scan/favourites bar right under the S meter so it sits closer to
        the top, not anchored at the very bottom of the view */
-    var meterHost = el("sdrSmeterBar");
-    var ref = null;
-    if (meterHost) { ref = meterHost.closest ? meterHost.closest(".sdr-meter") : null; }
+    var ref = el("sdrWater"); while (ref && ref.parentNode && ref.parentNode.id !== "sdrView") ref = ref.parentNode;
+    if (!ref) { var meterHost = el("sdrSmeterBar"); if (meterHost) { ref = meterHost.closest ? meterHost.closest(".sdr-meter") : null; } }
     if (!ref) ref = el("sdrStatus");
     if (ref && ref.parentNode && ref.parentNode === host) {
       ref.parentNode.insertBefore(box, ref.nextSibling);
@@ -7689,8 +7688,27 @@ function drawAnalogSmeter(dbm) {
   try { (function () {
     var m = document.querySelector(".sdr-meter"), md = el("sdrModes");
     if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
-    var sc = el("sdrScan");
-    if (sc && m && md && sc.parentNode === m.parentNode && sc.previousElementSibling !== m) m.parentNode.insertBefore(sc, m.nextSibling);
+    var sc = el("sdrScan"), sp = el("sdrWater"); while (sp && sp.parentNode && sp.parentNode.id !== "sdrView") sp = sp.parentNode;
+    if (sc && sp && sp.parentNode && sc.previousElementSibling !== sp) sp.parentNode.insertBefore(sc, sp.nextSibling);
+    try { (function () {
+      function rowOfW2(node) { var n = node, g = 0; while (n && g++ < 6) { if (n.classList && n.classList.contains("sdr-row")) return n; n = n.parentNode; } return null; }
+      var host2 = el("sdrView");
+      if (!host2 || !sc || sc.parentNode !== host2) return;
+      var wf = el("sdrWfRow");
+      var sq = rowOfW2(el("sdrSquelch"));
+      var vl = rowOfW2(el("sdrVol"));
+      if (sq) sq.id = sq.id || "sdrSqRow";
+      if (vl) vl.id = vl.id || "sdrVolRow";
+      if (wf && wf.parentNode !== host2) host2.insertBefore(wf, sc.nextSibling);
+      if (wf && wf !== sc.nextElementSibling) host2.insertBefore(wf, sc.nextSibling);
+      var ref2 = (wf && wf.parentNode === host2) ? wf : sc;
+      if (sq && sq.parentNode !== host2) host2.insertBefore(sq, ref2.nextSibling);
+      if (sq && sq.previousElementSibling !== ref2) host2.insertBefore(sq, ref2.nextSibling);
+      if (vl && vl.parentNode !== host2) host2.insertBefore(vl, sq ? sq.nextSibling : ref2.nextSibling);
+      if (vl && sq && vl.previousElementSibling !== sq) host2.insertBefore(vl, sq.nextSibling);
+      var rc = el("sdrRecCard");
+      if (rc && vl && rc.parentNode === host2 && rc.previousElementSibling !== vl) host2.insertBefore(rc, vl.nextSibling);
+    })(); } catch (e) {}
   })(); } catch (e) {}
   try { (function () {
     function applyLocal() {
@@ -7714,8 +7732,27 @@ function meterStyleInit() {
     try { (function () {
       var m = document.querySelector(".sdr-meter"), md = document.getElementById("sdrModes");
       if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
-      var sc = document.getElementById("sdrScan");
-      if (sc && m && md && sc.parentNode === m.parentNode && sc.previousElementSibling !== m) m.parentNode.insertBefore(sc, m.nextSibling);
+      var sc = document.getElementById("sdrScan"), sp = document.getElementById("sdrWater"); while (sp && sp.parentNode && sp.parentNode.id !== "sdrView") sp = sp.parentNode;
+      if (sc && sp && sp.parentNode && sc.previousElementSibling !== sp) sp.parentNode.insertBefore(sc, sp.nextSibling);
+      try { (function () {
+        function rowOfW(node) { var n = node, g = 0; while (n && g++ < 6) { if (n.classList && n.classList.contains("sdr-row")) return n; n = n.parentNode; } return null; }
+        var host2 = document.getElementById("sdrView");
+        if (!host2 || !sc || sc.parentNode !== host2) return;
+        var wf = document.getElementById("sdrWfRow");
+        var sq = rowOfW(document.getElementById("sdrSquelch"));
+        var vl = rowOfW(document.getElementById("sdrVol"));
+        if (sq) sq.id = sq.id || "sdrSqRow";
+        if (vl) vl.id = vl.id || "sdrVolRow";
+        if (wf && wf.parentNode !== host2) host2.insertBefore(wf, sc.nextSibling);
+        if (wf && wf !== sc.nextElementSibling) host2.insertBefore(wf, sc.nextSibling);
+        var ref2 = (wf && wf.parentNode === host2) ? wf : sc;
+        if (sq && sq.parentNode !== host2) host2.insertBefore(sq, ref2.nextSibling);
+        if (sq && sq.previousElementSibling !== ref2) host2.insertBefore(sq, ref2.nextSibling);
+        if (vl && vl.parentNode !== host2) host2.insertBefore(vl, sq ? sq.nextSibling : ref2.nextSibling);
+        if (vl && sq && vl.previousElementSibling !== sq) host2.insertBefore(vl, sq.nextSibling);
+        var rc = document.getElementById("sdrRecCard");
+        if (rc && vl && rc.parentNode === host2 && rc.previousElementSibling !== vl) host2.insertBefore(rc, vl.nextSibling);
+      })(); } catch (e) {}
     })(); } catch (e) {}
     try { (function () {
       function applyLocal3() {
@@ -8286,7 +8323,7 @@ function meterStyleInit() {
     /* the waterfall block (floor/top sliders) sits between the scan bar and the
        squelch row, so anchor squelch beneath the waterfall block when present */
     var wfRow = el("sdrWfRow");
-    var ref = (wfRow && wfRow.parentNode === scan.parentNode) ? wfRow : scan;
+    var ref = el("sdrVolRow") || el("sdrSqRow") || ((wfRow && wfRow.parentNode === scan.parentNode) ? wfRow : scan);
     if (live.previousElementSibling === ref) return;
     ref.parentNode.insertBefore(live, ref.nextSibling);
   }
