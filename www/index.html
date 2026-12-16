@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1568</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1569</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -3256,6 +3256,7 @@ function fetchAircraft(){
 let airLastCenter = null;          /* centre of the last successful fetch */
 let airInFlight = false, airPending = false, airFetchCenter = null;
 let airToastCenter = null;
+let airDirectTried = false;
 let airLastMoveFetch = 0;
 let airMoveTimer = null;
 function airFetchNow(){
@@ -3327,6 +3328,15 @@ window.onAir = function (json, via){
   }
   if (d.err){
     toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
+    if (!airDirectTried && airFetchCenter){
+      airDirectTried = true;
+      try {
+        fetch('https://opendata.adsb.fi/api/v3/lat/' + airFetchCenter.lat + '/lon/' + airFetchCenter.lng + '/dist/250', { cache: 'no-store' })
+          .then(function (r) { return r.text(); })
+          .then(function (t) { window.onAir(t, 'direct'); })
+          .catch(function () {});
+      } catch (e) {}
+    }
     airClearIfPannedAway();
     return;
   }
@@ -3354,6 +3364,7 @@ window.onAir = function (json, via){
   airLastCenter = mapReady && map ? map.getCenter() : airLastCenter;
   /* A reply means the feed is healthy again. */
   airPollMs = 15000;
+  airDirectTried = false;
   airFailAnnounced = false;
   if (!airAnnounced || (airFetchCenter && (!airToastCenter || Math.abs(airFetchCenter.lat - airToastCenter.lat) > 2.5 || Math.abs(airFetchCenter.lng - airToastCenter.lng) > 2.5))){
     airAnnounced = true;
@@ -8144,7 +8155,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1568"></script>
+<script src="sdr_page.js?v=2.1569"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
