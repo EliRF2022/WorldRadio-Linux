@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1569</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1570</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -2241,7 +2241,7 @@ body.chatopen #bottomnav{z-index:10001}</style>
      injected by addJavascriptInterface(). Assigning a fresh object wiped
      its methods (fetchSdr / fetchAir / fetchPsk), which is why aircraft
      never loaded on the phone while the PC was fine. */
-  try { if (window.Bridge && typeof window.Bridge.fetchAir === 'function') window.__natFetchAir = window.Bridge.fetchAir.bind(window.Bridge); } catch (e) {}
+  try { if (window.Bridge && typeof window.Bridge.fetchAir === 'function') { window.__natFetchAirFn = window.Bridge.fetchAir; window.__natBridgeObj = window.Bridge; } } catch (e) {}
   const _nativeBridge = window.Bridge;   /* save native proxy BEFORE Object.assign wipes it */
   window.Bridge = Object.assign(window.Bridge || {}, {
     /* Instant, from the bundled snapshot - the app never opens with 0 stations. */
@@ -2268,11 +2268,7 @@ body.chatopen #bottomnav{z-index:10001}</style>
        it, so a top-level function can never reach it - which is why the PC
        showed 0 aircraft while Android (which has a native fetchAir) worked. */
     fetchAir: function (lat, lon, radius) {
-      const _nativeAir = window.__natFetchAir
-                         || ((_nativeBridge && typeof _nativeBridge.fetchAir === 'function') ? _nativeBridge.fetchAir : null);
-      if (_nativeAir) {
-        return _nativeAir(lat, lon, radius);
-      }
+      if (typeof natFetchAir === 'function' && natFetchAir(lat, lon, radius)) return;
       call('/api/aircraft?lat=' + encodeURIComponent(lat) +
            '&lon=' + encodeURIComponent(lon) +
            '&radius=' + encodeURIComponent(radius),
@@ -3223,6 +3219,17 @@ function airRadius(){
    binding, resolved lazily, fixes all of them at once. */
 var _nativeBridge = (typeof window !== 'undefined' && window.Bridge) ? window.Bridge : null;
 
+function natFetchAir(la, lo, r){
+  if (window.__natInCall) return false;
+  var fn = window.__natFetchAirFn, obj = window.__natBridgeObj;
+  window.__natInCall = true;
+  try {
+    if (fn && obj){ fn.call(obj, la, lo, r); return true; }
+    var o2 = _nativeBridge;
+    if (o2 && typeof o2.fetchAir === 'function' && o2.fetchAir !== fn){ o2.fetchAir(la, lo, r); return true; }
+  } finally { window.__natInCall = false; }
+  return false;
+}
 function fetchAircraft(){
   if (airInFlight){ airPending = true; return; }   /* one fetch at a time: bursts get 429s */
   airInFlight = true;
@@ -3232,11 +3239,8 @@ function fetchAircraft(){
   airFetchCenter = { lat: +la, lng: +lo };
   const q = '/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r;
   /* Android: native bridge (fetches adsb directly, no CORS involved). */
-  var _natAir = window.__natFetchAir || ((_nativeBridge && typeof _nativeBridge.fetchAir === 'function') ? _nativeBridge.fetchAir : null);
-  if (_natAir){
-    try { _natAir(la, lo, r); return; }
-    catch (e) { toast('Aircraft bridge error: ' + (e && e.message ? e.message : e)); }
-  }
+  try { if (natFetchAir(la, lo, r)) return; }
+  catch (e) { toast('Aircraft bridge error: ' + (e && e.message ? e.message : e)); }
   /* call() is private to the Bridge wrapper below, so a top-level function could
      never reach it - the PC silently fetched NOTHING for this layer, which is why
      switching it on showed no planes at all. Fetch the page's own endpoint: the
@@ -3371,7 +3375,7 @@ window.onAir = function (json, via){
     airToastCenter = airFetchCenter ? { lat: airFetchCenter.lat, lng: airFetchCenter.lng } : airToastCenter;
     /* Say WHICH path ran: a native bridge method, or the local server. Without
        this there is no way to tell a broken bridge from an empty sky. */
-    const path = (window.__natFetchAir || (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'))
+    const path = (window.__natFetchAirFn || (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'))
                ? 'native' : 'server';
     toast(out.length ? (out.length + ' aircraft \u00b7 ' + path + (airFetchCenter ? ' \u00b7 ' + airFetchCenter.lat.toFixed(1) + ',' + airFetchCenter.lng.toFixed(1) : ''))
                      : ('No aircraft \u00b7 ' + path + ' path'));
@@ -8155,7 +8159,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1569"></script>
+<script src="sdr_page.js?v=2.1570"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
