@@ -561,7 +561,7 @@
   .ld-stat span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.7px;
     text-transform:uppercase;color:var(--dim);font-weight:700}
 
-  .ld-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .ld-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;grid-auto-flow:dense}
   .ld-card{display:flex;flex-direction:column;gap:3px;text-align:left;cursor:pointer;
     background:linear-gradient(180deg,rgba(20,34,56,.9) 0%,rgba(10,16,28,.9) 100%);
     border:1px solid var(--line);border-radius:14px;padding:14px 14px 15px;
@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1594</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1595</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1134,13 +1134,55 @@
       <div class="ld-stat"><b id="ldAir">—</b><span>Airports</span></div>
     </div>
 
-    <div class="ld-grid">
+            <div class="ld-grid">
       <button class="ld-card wide ld-mine" id="ldMySdr">
         <span class="ld-ico">📻</span>
         <div><b>KA3KDL · My SDR Receiver</b>
         <i>Hartsville, SC — my own receiver. Listen right here in the app.</i></div>
       </button>
       <button class="ld-card" id="ldMap">
+        <span class="ld-ico">🗺️</span><b>Map</b>
+        <i>Every station, receiver and satellite on a flat world map</i>
+      </button>
+      <button class="ld-card" id="ldNews">
+        <span class="ld-ico">📰</span><b>News</b>
+        <i>Headlines by category, from around the world</i>
+      </button>
+      <button class="ld-card wide" id="ldSdrPage">
+        <span class="ld-ico">📻</span>
+        <div><b>SDR Receiver page</b>
+        <i>Tune any SDR station from one handset-style page</i></div>
+      </button>
+      <button class="ld-card" id="ldChat">
+        <span class="ld-ico">💬</span><b>Chat</b>
+        <i>Chat room with the other operators</i>
+      </button>
+      <button class="ld-card" id="ldWx">
+        <span class="ld-ico">🌤️</span><b>Weather</b>
+        <i>Live conditions and a 7-day forecast anywhere</i>
+      </button>
+      <button class="ld-card wide" id="ldRandom">
+        <span class="ld-ico">🎲</span>
+        <div><b>Surprise me</b>
+        <i>Jump to a random station somewhere in the world</i></div>
+      </button>
+      <button class="ld-card wide" id="ldAtc">
+        <span class="ld-ico">✈️</span><b>Airport Frequencies</b>
+        <i>5,219 airports · tower, ground, approach and ATIS</i>
+      </button>
+    </div>
+      </button>
+      <button class="ld-card wide" id="ldSdrPage">
+        <span class="ld-ico">📻</span>
+        <div><b>SDR Receiver page</b>
+        <i>Tune any SDR station from one handset-style page</i></div>
+      </button>
+      <button class="ld-card wide" id="ldRandom">
+        <span class="ld-ico">🎲</span>
+        <div><b>Surprise me</b>
+        <i>Jump to a random station somewhere in the world</i></div>
+      </button>
+<button class="ld-card" id="ldMap">
         <span class="ld-ico">🗺️</span><b>Map</b>
         <i>Every station, receiver and satellite on a flat world map</i>
       </button>
@@ -1156,27 +1198,17 @@
         <span class="ld-ico">🌤️</span><b>Weather</b>
         <i>Live conditions and a 7-day forecast anywhere</i>
       </button>
-      <button class="ld-card" id="ldAtc">
+      <button class="ld-card wide" id="ldAtc">
         <span class="ld-ico">✈️</span><b>Airport Frequencies</b>
         <i>5,219 airports · tower, ground, approach and ATIS</i>
       </button>
-            <button class="ld-card wide" id="ldSdrPage">
-        <span class="ld-ico">📻</span>
-        <div><b>SDR Receiver page</b>
-        <i>Tune any SDR station from one handset-style page</i></div>
-      </button>
-<button class="ld-card wide" id="ldRandom">
-        <span class="ld-ico">🎲</span>
-        <div><b>Surprise me</b>
-        <i>Jump to a random station somewhere in the world</i></div>
-      </button>
     </div>
 
-<button class="ld-card wide" id="ldSw"><span class="ld-ico">🌐</span><div><b>Shortwave Stations</b><i>The world's big broadcasters — tap one and the SDR tunes to it</i></div></button>
-<button class="ld-card wide" id="ldVu"><span class="ld-ico">📡</span><div><b>VHF / UHF Frequencies</b><i>Airports, public safety, military, marine — tap to tune</i></div></button>
-<button class="ld-card wide" id="ldHf"><span class="ld-ico">🌍</span><div><b>HF Oceanic ATC + VOLMET</b><i>Oceanic air-ground voice + weather broadcasts — tap a frequency to tune</i></div></button>
-<button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
-<button class="ld-card wide" id="ldLogs"><span class="ld-ico">📋</span><div><b>Logs</b><i>Everything the app did — tuning, modes, connections, and every error</i></div></button>
+
+
+
+
+
     
     <p class="ld-foot">Tap a card to begin · map, weather and radio lists work offline</p>
     <p class="ld-credit">Created by <b>Eric · KA3KDL</b> <span>(EliRF2022)</span></p>
@@ -8161,7 +8193,7 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1594"></script>
+<script src="sdr_page.js?v=2.1595"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
