@@ -2882,7 +2882,7 @@ function calApplyForRx() {
 
   /* -------------------------------------------------------- tune / mode */
   function setFreq(hz, fromUser) {
-    if (!isFinite(hz) || hz < 1000 || hz > 6000000000) return;
+    if (!isFinite(hz) || hz < 1000 || hz > 20000000000) return;
     var _oldF = S.freq;
     S.freq = Math.round(hz);
     /* activity: log genuine tune events (throttled so a drag doesn't spam) */
@@ -3818,7 +3818,7 @@ function calApplyForRx() {
       /* dragginng right RAISES the dial so the needle moves right with the finger
          (fixed-picture model: the picture stays put, the needle follows the finger) */
       var hz = tuneDrag.f0 + (dx / (tuneDrag.w || 1)) * span;
-      if (!isFinite(hz) || hz < 1000 || hz > 6000000000) return;   /* never tune to garbage */
+      if (!isFinite(hz) || hz < 1000 || hz > 20000000000) return;   /* never tune to garbage */
       if (S.step) hz = Math.round(hz / S.step) * S.step;
       S.tuneAt = 0.5;
       /* Update the display on EVERY move so the spectrum tracks the finger; only
