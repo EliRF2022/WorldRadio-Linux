@@ -7554,6 +7554,9 @@ function drawAnalogSmeter(dbm) {
     r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini">\u2606 Save this frequency</button>';
     sheet.appendChild(r4);
     el("sdrFavSaveMenu").onclick = function (ev) { ev.stopPropagation(); sheetToggle(false); favSaveRow(true); };
+    /* Logs button inside the SDR settings sheet - opens the app-wide log view */
+    var lb = el("sdrLogsBtn");
+    if (lb) lb.onclick = function () { sheetToggle(false); try { setView("logs"); } catch (e) {} };
     scanModeLabel();
   }
   function scanSignalPct() {
@@ -8609,7 +8612,7 @@ function meterStyleInit() {
     btn.style.flex = "0 0 auto";
 
     if (clock && clock.parentNode === row) row.insertBefore(btn, clock.nextSibling);
-    else row.insertBefore(btn, pick);
+    else pick.parentNode.insertBefore(btn, pick);
 
     return true;
   }
