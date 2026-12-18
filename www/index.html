@@ -1110,7 +1110,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1599</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1599.1</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1555,6 +1555,10 @@
     Frees downloaded lists, offline-receiver flags and cached headlines, then reloads.
     <b>Your favourites, saved receivers and settings are kept</b> — this is not the Reset button.
   </div>
+  <div class="fs-lbl">App</div>
+  <div class="cats" style="gap:8px">
+    <button id="fsLogs" class="fs-reset" style="flex:1">📋 App Log</button>
+  </div>
 </div>
 
 <!-- ------------------------------------------------------------- ft8 view -->
@@ -1982,7 +1986,6 @@
       <button type="button" data-p="hpa">hPa</button><button type="button" data-p="inhg">inHg</button>
     </div>
     <button id="wxRefresh" class="mini" title="refresh">↻ Refresh</button>
-    <button id="wxLogsBtn" class="mini" title="app log">📋 Logs</button>
   </div>
   <div class="wx-tabs" id="wxTabs" style="background:#0a0f18;padding:8px 0;position:relative;z-index:20;">
     <button class="wx-tab on" data-tab="current">Current</button>
@@ -7587,7 +7590,6 @@ $('wxConfig').onclick = () => {
   row.style.display = row.style.display === 'none' ? 'flex' : 'none';
 };
 $('wxRefresh').onclick   = () => { wxLoaded = false; loadWeather(); };
-$('wxLogsBtn').onclick   = () => { setView('logs'); };
 $('wxUnit').onclick      = (e) => {
   const b = e.target.closest('button');
   if (b) setUnits(b.getAttribute('data-u'));
@@ -8165,6 +8167,7 @@ function clearCache(){
   setTimeout(() => location.reload(), 800);
 }
 if ($('clearCache')) $('clearCache').onclick = clearCache;
+if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
