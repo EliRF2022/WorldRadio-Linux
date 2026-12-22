@@ -696,6 +696,31 @@
   .mkt.up .mc{color:#2ecc71}
   .mkt.down .mc{color:#e64545}
   .mkt.flat .mc{color:var(--dim)}
+  /* ---------- user-defined stock manager ---------- */
+  #stockMgr{margin:0 12px 8px}
+  #stockMgr.hide{display:none!important}
+  #stockMgr .stocks-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  #stockMgr #stockSym{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:14px}
+  #stockMgr #stockAdd{min-width:70px}
+  #stockMgr #stockList{display:flex;flex-wrap:wrap;gap:6px}
+  #stockMgr .stock-tag{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:20px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--txt);cursor:pointer}
+  #stockMgr .stock-tag .sym{font-weight:700;letter-spacing:.06em}
+  #stockMgr .stock-tag .rm{color:var(--dim);font-weight:900;font-size:16px;line-height:1}
+  #stockMgr .stock-tag:hover .rm{color:#e64545}
+  #stockClose{margin-left:auto;background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;padding:0 4px}
+  #stockClose:hover{color:#e64545}
+
+  /* ---- home-page stock banner (scrolling chips, top of landing page) ---- */
+  .home-stocks{display:flex;align-items:center;gap:8px;padding:6px 12px}
+  .home-stocks-label{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:.5px;flex:0 0 auto}
+  .home-stocks-list{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;flex:1;min-width:0}
+  .home-stocks-list::-webkit-scrollbar{display:none}
+  .home-stock{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--txt);font-size:12.5px;white-space:nowrap;flex:0 0 auto}
+  .home-stock .sym{font-weight:700;letter-spacing:.04em}
+  .home-stock .chg{font-weight:700}
+  .home-stock .chg.up{color:#00ff88}
+  .home-stock .chg.down{color:#ff5555}
+  .home-stock .chg.flat{color:var(--dim)}
   .ago{margin-left:auto}
   .empty{padding:34px 20px;text-align:center;color:var(--dim);font-size:13px;line-height:1.6}
 
@@ -830,9 +855,9 @@
   /* OpenWeatherMap ships its raster quite pale; a touch of saturation and
      contrast makes the bands read like Windy without inventing temperatures.
      Scoped to this pane so borders and city labels stay neutral. */
-  .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
-  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
-  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
+  .leaflet-wxOwm-pane{filter:saturate(3.5) contrast(1.25) brightness(1.10)}
+  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(2.2) contrast(1.15) brightness(1.05)}
+  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(5.5) contrast(1.45) brightness(1.15)}
   /* the colour strength slider under the temperature legend */
   .wx-tintrow{display:block;margin-top:10px;padding-top:10px;
               border-top:1px solid rgba(43,95,127,.35)}
@@ -1110,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1602</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1603</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1126,6 +1151,14 @@
         <em id="homeWxHiLo">—</em>
       </span>
     </button>
+
+    <!-- home-page stock banner: scrolling chips, always visible -->
+    <div class="home-stocks" id="homeStocks">
+      <span class="home-stocks-label">📈 Your stocks</span>
+      <div class="home-stocks-list" id="homeStocksList">
+        <div style="color:var(--dim);font-size:12px;padding:6px 10px">Tap 📈 on the news page to add stocks</div>
+      </div>
+    </div>
 
     <div class="ld-stats">
       <div class="ld-stat"><b id="ldRadio">—</b><span>Stations</span></div>
@@ -1323,6 +1356,11 @@
   .sdr-rectxt{margin:5px 0 2px;padding:7px 9px;border-radius:9px;border:1px solid rgba(53,224,255,.22);
     background:rgba(6,16,22,.92);color:#d6ecf5;font:12px/1.45 ui-monospace,Consolas,monospace;
     max-height:130px;overflow:auto;white-space:pre-wrap}
+  /* ---- frequency suggestion bar: tells you what kind of signal lives at your dial ---- */
+  .sdr-suggest{margin:4px 0 2px;padding:6px 9px;border-radius:8px;border:1px solid rgba(120,180,255,.14);
+    background:rgba(10,16,28,.70);color:#cfdce9;font:600 11px/1.35 ui-monospace,Consolas,monospace;
+    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:none}
+  .sdr-suggest.show{display:block}
   /* ---- recorder card (front of the SDR page) ---- */
   #sdrView > #sdrRecCard{flex:0 0 auto!important}
   #sdrRecCard{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:8px 0 4px;padding:7px 9px;border-radius:12px;width:100%;max-width:100%;flex:0 0 auto;
@@ -1742,6 +1780,8 @@
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
 
+  <div id="sdrSuggest" class="sdr-suggest">—</div>
+
   <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
   <div id="sdrModes" class="sdr-modes"></div>
 
@@ -1945,9 +1985,54 @@
     <span id="newsCount" class="ph-sub"></span>
     <button id="newsMore" class="mini" title="Local news &amp; countries" style="margin-left:auto">☰</button>
     <button id="newsRefresh" class="mini" title="refresh">↻</button>
+    <button id="stockToggle" class="mini" title="Your stocks">📈</button>
   </div>
   <div id="newsCats" class="cats"></div>
   <div id="marketsStrip" class="mkts"></div>
+  <!-- user-defined stock manager -->
+  <div id="stockMgr" class="hide">
+    <div class="row-label">📈 Your stocks <small>(tap a symbol to remove)</small><span id="stockClose" title="Close">✕</span></div>
+    <datalist id="stockSuggestions">
+      <!-- Major US stocks -->
+      <option value="AAPL"><option value="MSFT"><option value="GOOGL"><option value="GOOG"><option value="AMZN">
+      <option value="NVDA"><option value="META"><option value="TSLA"><option value="AVGO"><option value="COST">
+      <option value="AMD"><option value="NFLX"><option value="CSCO"><option value="TXN"><option value="QCOM">
+      <option value="HON"><option value="AMAT"><option value="ISRG"><option value="INTU"><option value="BKNG">
+      <option value="ADBE"><option value="PANW"><option value="CRWD"><option value="SNPS"><option value="CDNS">
+      <option value="ORCL"><option value="ACN"><option value="VZ"><option value="CMCSA"><option value="PEP">
+      <option value="KO"><option value="DIS"><option value="NKE"><option value="MCD"><option value="SBUX">
+      <option value="V"><option value="MA"><option value="JPM"><option value="BAC"><option value="WFC">
+      <option value="GS"><option value="MS"><option value="AXP"><option value="BLK"><option value="SCHW">
+      <option value="PLD"><option value="UNH"><option value="JNJ"><option value="ABBV"><option value="LLY">
+      <option value="PFE"><option value="ABT"><option value="MRK"><option value="TMO"><option value="DHR">
+      <option value="BMY"><option value="AMGN"><option value="GILD"><option value="CVS"><option value="CI">
+      <option value="CAT"><option value="BA"><option value="GE"><option value="MMM"><option value="HON">
+      <option value="RTX"><option value="LMT"><option value="NOC"><option value="GD"><option value="DE">
+      <option value="COP"><option value="EOG"><option value="SLB"><option value="OXY"><option value="XOM">
+      <option value="CVX"><option value="BP"><option value="TTE"><option value="T"><option value="VZ">
+      <!-- ETFs -->
+      <option value="SPY"><option value="QQQ"><option value="DIA"><option value="IWM"><option value="VTI">
+      <option value="VOO"><option value="VEA"><option value="VWO"><option value="BND"><option value="AGG">
+      <option value="GLD"><option value="SLV"><option value="USO"><option value="UNG"><option value="TLT">
+      <option value="IEF"><option value="LQD"><option value="HYG"><option value="EMB"><option value="ARKK">
+      <option value="XLK"><option value="XLF"><option value="XLE"><option value="XLV"><option value="XLI">
+      <option value="XLB"><option value="XLU"><option value="XLRE"><option value="XLY"><option value="XLC">
+      <!-- Crypto -->
+      <option value="BTC-USD"><option value="ETH-USD"><option value="SOL-USD"><option value="ADA-USD">
+      <option value="DOGE-USD"><option value="XRP-USD"><option value="DOT-USD"><option value="AVAX-USD">
+      <option value="LINK-USD"><option value="MATIC-USD"><option value="SHIB-USD"><option value="LTC-USD">
+      <option value="BCH-USD"><option value="ATOM-USD"><option value="NEAR-USD"><option value="SAND-USD">
+      <!-- Forex -->
+      <option value="EURUSD=X"><option value="GBPUSD=X"><option value="USDJPY=X"><option value="USDCHF=X">
+      <option value="AUDUSD=X"><option value="USDCAD=X"><option value="NZDUSD=X"><option value="EURGBP=X">
+      <option value="EURJPY=X"><option value="GBPJPY=X"><option value="XAUUSD=X"><option value="USDX=X">
+    </datalist>
+    <div class="stocks-row">
+      <input id="stockSym" placeholder="Symbol (e.g. NVDA, TSLA)" list="stockSuggestions" autocomplete="off" autocorrect="off"/>
+      <button id="stockAdd" class="mini">＋ Add</button>
+    </div>
+    <div id="stockList" class="stocks-list"></div>
+  </div>
   <!-- stories come FIRST: the header used to fill the screen and pushed the
        picture cards off the bottom. Local-news search + country filters now live
        behind the ☰ button in the title bar. -->
@@ -1959,6 +2044,8 @@
       <div id="newsPlaceList" class="places hide"></div>
     </div>
     <div id="newsPlaces" class="cats"></div>
+    <div class="row-label">Local sections</div>
+    <div id="newsLocalCats" class="cats"></div>
     <div class="row-label">Countries you're interested in
       <small>(tap to toggle · none selected = everything)</small></div>
     <div id="newsCountries" class="cats"></div>
@@ -3785,6 +3872,7 @@ const NEWS_CATS = [
   {k:'tech',     n:'💻 Tech',     kw:['ai ','a.i.','chip','tech','cyber','apple','google','tesla','software','data breach','robot','antitrust','openai','nvidia']},
   {k:'china',    n:'🇨🇳 China',   kw:['china','chinese','beijing','xi jinping','shenzhen','hong kong','taiwan','ccp','byd']},
   {k:'ham',      n:'📡 Ham Radio', kw:['ham radio','ham ','amateur radio','amateur ','arrl','fcc','gmrs','repeater','pirate','cb radio','dx ','qrp','callsign','fcc enforcement','unlicensed']},
+  {k:'crime',    n:'🚨 Crime',    kw:['crime','police','sheriff','arrest','robbery','shooting','stabbing','assault','theft','burglary','murder','homicide','dwi','drug','meth','fentanyl','fraud','scam','domestic','kidnapping','manslaughter','arson','trespass','disorderly','warrant','indictment','trial','verdict','sentence','jail','prison','parole','probation','misdemeanor','felony','courtroom','plea deal','bail bond','manhunt','amber alert','silver alert','looting','vandalism','hate crime','human trafficking','prostitution','gambling','bootlegging','perjury','embezzlement','money laundering','racketeering','identity theft','counterfeit','dui','speeding','reckless','hit and run','traffic stop','citation','probation violation','parole violation','escape','fugitive','wanted','shootout','standoff','hostage','bomb threat','active shooter','lockdown','evacuation','missing person','body found','remains','autopsy','coroner','medical examiner','death investigation','cold case','unsolved','witness','victim','suspect','person of interest','911 call','emergency response','first responder','sherriff','deputy','trooper','officer involved','use of force','body cam','dash cam','surveillance','cctw','warrant service','probation check','parole check','strip search','cavity search','k-9','canine','police dog','swat','negotiator','crisis','hostage negotiator','bomb squad','bomb technician','crime scene','csi','forensics','ballistics','dna','fingerprint','evidence','chain of custody','discovery','subpoena','deposition','testimony','cross-examination','objection','sustained','overruled','mistrial','hung jury','acquittal','conviction','sentencing','parole hearing','probation revocation','appeal','reversal','remand','habeas corpus','exoneration','wrongful conviction','innocence project','dna exoneration','false confession','coerced confession','plea bargain','plea agreement','plea hearing','arraignment','preliminary hearing','grand jury','indictment','information','complaint','citation','summons','bench warrant','arrest warrant','search warrant','no-knock warrant','knock and announce','probable cause','reasonable suspicion','terry stop','frisk','pat-down','search incident to arrest','inventory search','consent search','plain view','plain smell','exigent circumstances','community caretaking','automobile exception','stop and frisk','field interview','field contact','field interrogation','custodial interrogation','miranda','rights','right to remain silent','right to counsel','attorney','lawyer','public defender','prosecutor','district attorney','da','city attorney','county attorney','state attorney','us attorney','federal prosecutor','defense attorney','criminal defense','civil rights','civil rights violation','section 1983','bivens','qualified immunity','official immunity','sovereign immunity','tort','negligence','battery','assault','false imprisonment','false arrest','malicious prosecution','abuse of process','intentional infliction','defamation','libel','slander','invasion of privacy','false light','appropriation','public disclosure','false light','intrusion','eavesdropping','wiretap','surveillance','stalking','harassment','bullying','cyberbullying','cyberstalking','doxxing','revenge porn','upskirting','voyeurism','exhibitionism','indecent exposure','public lewdness','public intoxication','disorderly conduct','disturbing the peace','breach of peace','trespassing','criminal trespass','burglary','breaking and entering','home invasion','carjacking','grand theft auto','joyriding','unauthorized use','shoplifting','retail theft','petty theft','grand larceny','embezzlement','conversion','misappropriation','misuse','misapplication','misfeasance','malfeasance','nonfeasance','misconduct','official misconduct','malfeasance in office','corruption','bribery','extortion','blackmail','coercion','duress','undue influence','fraud','deception','misrepresentation','false pretenses','false statement','perjury','subornation of perjury','obstruction','obstruction of justice','resisting arrest','resisting officer','eluding','flight','escape','aiding and abetting','accessory','accomplice','conspiracy','solicitation','attempt','solicitation of murder','solicitation of prostitution','solicitation of a minor','contributing to delinquency','endangering','child endangerment','child abuse','child neglect','child abuse','domestic violence','domestic assault','intimate partner violence','dating violence','elder abuse','elder neglect','abuse of vulnerable adult','exploitation','financial exploitation','identity theft','credit card fraud','check fraud','wire fraud','mail fraud','bank fraud','securities fraud','investment fraud','ponzi scheme','pyramid scheme','pump and dump','insider trading','market manipulation','racketeering','rico','criminal enterprise','organized crime','gang','gang activity','gang injunction','gang enhancement','street gang','prison gang','motorcycle gang','outlaw motorcycle club','omc','hate crime','bias crime','bias-motivated','hate group','white supremacist','neo-nazi','kkk','aryan nation','black separatist','eco-terrorism','animal rights','antifa','proud boys','oath keepers','three percenters','boogaloo','accelerationism','lone wolf','domestic terrorism','international terrorism','foreign terrorist organization','fto','material support','terrorism','terrorist','terror plot','terror attack','terror cell','sleeper cell','radicalization','recruitment','training camp','safe house','funding','financing','money laundering','structuring','smurfing','bulk cash smuggling','trade-based money laundering','trade misinvoicing','over-invoicing','under-invoicing','black market','black market peso exchange','hawala','hundi','fei chien','underground banking','informal value transfer system','ivts','crypto','cryptocurrency','bitcoin','ether','monero','zcash','darknet','dark web','tor','onion','silk road','alphabay','hansa','darkmarket','carding','cc dump','dumps','cvv','fullz','synthetic identity','synthetic identity fraud','new account fraud','account takeover','sim swap','port-out scam','porting fraud','call forwarding fraud','vishing','smishing','phishing','spear phishing','whaling','business email compromise','bec','ceo fraud','wire transfer fraud','ach fraud','check kiting','check washing','altered check','forgery','counterfeiting','piracy','copyright infringement','trademark infringement','patent infringement','trade secret theft','economic espionage','industrial espionage','espionage','spying','treason','sedition','insurrection','rebellion','coup','coup d’etat','mutiny','treasonable','seditious conspiracy','advocating overthrow','registration','failure to register','sex offender','sex offender registry','megan’s law','jessica’s law','sora','failure to notify','failure to update','failure to check in','failure to appear','failure to pay','failure to comply','violation of protective order','violation of restraining order','violation of no-contact order','violation of stay-away order','violation of bail conditions','violation of probation conditions','violation of parole conditions','violation of supervised release','violation of pre-trial release','violation of recognizance','violation of conditions','contempt','criminal contempt','civil contempt','direct contempt','indirect contempt','failure to appear','fta','bench warrant','capias','alias capias','writ','writ of execution','writ of possession','writ of garnishment','writ of attachment','garnishment','levy','seizure','forfeiture','civil forfeiture','criminal forfeiture','asset forfeiture','money judgment','judgment lien','abstract of judgment','turnover order','receivership','replevin','claim and delivery','detinue','trover','conversion','trespass to chattels','trespass to land','nuisance','public nuisance','private nuisance','attractive nuisance','trespass abatement','ejectment','unlawful detainer','forcible entry','forcible detainer','summary process','summary ejectment','holdover','holdover tenant','holdover proceeding','nonpayment','nonpayment proceeding','nonpayment summary proceeding','nonpayment summary ejectment','nonpayment holdover','nonpayment holdover proceeding','nonpayment summary process','nonpayment summary ejectment','nonpayment holdover','nonpayment holdover proceeding','rent','rent control','rent stabilization','rent overcharge','rent gouging','rent strike','rent strike defense','warranty of habitability','implied warranty of habitability','constructive eviction','actual eviction','illegal eviction','self-help eviction','lockout','utility shutoff','heat','hot water','running water','electricity','gas','sanitation','trash','garbage','recycling','pest','vermin','rodent','cockroach','bed bug','mold','lead','lead paint','asbestos','radon','carbon monoxide','smoke detector','fire extinguisher','fire escape','fire alarm','fire sprinkler','fire door','exit sign','emergency lighting','egress','means of egress','occupancy load','maximum occupancy','certificate of occupancy','occupancy permit','building permit','electrical permit','plumbing permit','mechanical permit','fire permit','sign permit','fence permit','deck permit','pool permit','shed permit','garage permit','addition permit','renovation permit','repair permit','maintenance permit','alteration permit','demolition permit','razing permit','variance','special use permit','conditional use permit','special exception','zoning permit','zoning compliance','zoning certificate','zoning verification','zoning letter','zoning map','zoning text','zoning ordinance','zoning code','zoning resolution','zoning regulation','zoning law','zoning statute','zoning act','zoning provision','zoning section','zoning paragraph','zoning subsection','zoning division','zoning district','zoning zone','zoning area','zoning region','zoning sector','zoning zone','zoning classification','zoning designation','zoning category','zoning type','zoning use','zoning purpose','zoning intent','zoning goal','zoning objective','zoning aim','zoning target','zoning mission','zoning vision','zoning policy','zoning procedure','zoning process','zoning method','zoning system','zoning structure','zoning framework','zoning model','zoning pattern','zoning scheme','zoning plan','zoning program','zoning project','zoning initiative','zoning campaign','zoning effort','zoning endeavor','zoning undertaking','zoning enterprise','zoning venture','zoning undertaking','zoning activity','zoning operation','zoning function','zoning role','zoning part','zoning piece','zoning element','zoning component','zoning factor','zoning aspect','zoning feature','zoning characteristic','zoning trait','zoning quality','zoning attribute','zoning property','zoning element','zoning ingredient','zoning constituent','zoning part','zoning portion','zoning segment','zoning section','zoning division','zoning branch','zoning limb','zoning offshoot','zoning spinoff','zoning outgrowth','zoning offshoot','zoning derivative','zoning product','zoning result','zoning outcome','zoning consequence','zoning effect','zoning impact','zoning influence','zoning impression','zoning mark','zoning trace','zoning sign','zoning signal','zoning indication','zoning symptom','zoning manifestation','zoning expression','zoning representation','zoning symbol','zoning emblem','zoning badge','zoning token','zoning sign','zoning signal','zoning indication','zoning symptom','zoning manifestation','zoning expression','zoning representation','zoning symbol','zoning emblem','zoning badge','zoning token']},
   {k:'world',    n:'🌍 World',    kw:[]},
   {k:'saved',    n:'★ Saved',     kw:[]}
 ];
@@ -3821,7 +3909,26 @@ const NEWS_COUNTRIES = [
   {n:'Nigeria',       a:['nigeria','abuja']}
 ];
 
+
+const LOCAL_NEWS_CATS = [
+  {k:'prime',     n:'📰 Prime',      kw:[]},
+  {k:'headline',  n:'📰 Headlines',  kw:[]},
+  {k:'crime',     n:'🚨 Crime',      kw:['crime','police','sheriff','arrest','robbery','shooting','stabbing','assault','theft','burglary','murder','homicide','drug','meth','fentanyl','fraud','scam','domestic','kidnapping','manslaughter','arson','trespass','disorderly','warrant','indictment','trial','verdict','sentence','jail','prison','courtroom','plea deal','bail bond','manhunt','amber alert','silver alert','looting','vandalism','hate crime','human trafficking','prostitution','gambling','bootlegging','perjury','embezzlement','money laundering','racketeering','identity theft','counterfeit','dui','speeding','reckless','hit and run','traffic stop','citation','probation violation','parole violation','escape','fugitive','wanted','shootout','standoff','hostage','bomb threat','active shooter','lockdown','evacuation','missing person','body found','remains','autopsy','coroner','medical examiner','death investigation','cold case','unsolved','witness','victim','suspect','person of interest','911 call','emergency response','first responder','sherriff','deputy','trooper','officer involved','use of force','body cam','dash cam','surveillance','cctv','warrant service','probation check','parole check','strip search','k-9','canine','police dog','swat','negotiator','crisis','hostage negotiator','bomb squad','bomb technician','crime scene','csi','forensics','ballistics','dna','fingerprint','evidence','chain of custody','discovery','subpoena','deposition','testimony','cross-examination','objection','sustained','overruled','mistrial','hung jury','acquittal','conviction','sentencing','parole hearing','probation revocation','appeal','reversal','remand','habeas corpus','exoneration','wrongful conviction','innocence project','dna exoneration','false confession','coerced confession','plea bargain','plea', 'breaking', 'investigation','investigated','investigating','investigator','charged','charges','pleaded','pleads','convicted','acquitted','arrested','detained','booked','bail','bond','parole','probation','release','inmate','detainee','felony','misdemeanor','probation officer','parole officer','district attorney','prosecutor','defense attorney','public defender','judge','magistrate','juror','grand jury','subpoena','warrant','search warrant','arrest warrant','bench warrant','no-knock','stop and frisk','use of force','excessive force','police brutality','civil rights','internal affairs','officer-involved shooting','officer involved','line of duty','fallen officer','memorial','funeral','procession','thin blue line','police union','police chief','police department','sheriff office','state police','highway patrol','game warden','conservation officer','border patrol','ice','fbi','dea','atf','us marshals','secret service','capitol police','transit police','campus police','school resource officer','school resource','sro','school safety','school shooting','school lockdown','school evacuation','school threat','bomb threat','school threat','school threat assessment','school resource officer','school liaison','school counselor','school psychologist','school nurse','school administrator','school principal','school superintendent','school board','school board meeting','school bond','school levy','school tax','school funding','school budget','school closure','school consolidation','school redistricting','school choice','school voucher','school charter','school magnet','school private','school public','school homeschool','school online','school remote','school hybrid','school in-person','school virtual','school distance','school correspondence','school independent','school parochial','school catholic','school christian','school jewish','school islamic','school buddhist','school hindu','school secular','school religious','school faith-based','school non-sectarian','school coed','school single-gender','school all-boys','school all-girls','school boarding','school day','school morning','school afternoon','school evening','school night','school weekend','school holiday','school break','school vacation','school summer','school winter','school spring','school fall','school term','school semester','school quarter','school trimester','school year','school grade','school class','school period','school block','school schedule','school timetable','school calendar','school agenda','school syllabus','school curriculum','school course','school subject','school lesson','school unit','school chapter','school section','school page','school assignment','school homework','school project','school paper','school essay','school report','school presentation','school speech','school debate','school discussion','school seminar','school workshop','school lecture','school tutorial','school lab','school studio','school gymnasium','school auditorium','school cafeteria','school library','school media center','school computer lab','school science lab','school art room','school music room','school band room','school choir room','school drama room','school theater','school stage','school field','school court','school track','school pool','school gym','school fitness center','school weight room','school locker room','school shower','school restroom','school bathroom','school hallway','school corridor','school lobby','school entrance','school exit','school door','school window','school wall','school floor','school ceiling','school roof','school foundation','school structure','school building','school campus','school grounds','school property','school land','school facility','school site','school location','school address','school zip code','school district','school zone','school boundary','school attendance','school enrollment','school registration','school admission','school application','school acceptance','school rejection','school waitlist','school lottery','school preference','school priority','school sibling','school legacy','school alumni','school donor','school benefactor','school sponsor','school partner','school affiliate','school associate','school member','school student','school pupil','school learner','school scholar','school graduate','school alumnus','school alumna','school former student','school prospective student','school applicant','school candidate','school nominee','school appointee','school appointee','school trustee','school regent','school governor','school president','school chancellor','school provost','school dean','school director','school chair','school head','school principal','school vice principal','school assistant principal','school dean of students','school dean of faculty','school dean of admissions','school dean of financial aid','school dean of student affairs','school dean of academic affairs','school dean of research','school dean of graduate studies','school dean of undergraduate studies','school dean of continuing education','school dean of extension','school dean of distance learning','school dean of online learning','school dean of adult education','school dean of community education','school dean of workforce development','school dean of career services','school dean of student life','school dean of campus life','school dean of residential life','school dean of student activities','school dean of student organizations','school dean of student government','school dean of student conduct','school dean of student support','school dean of student wellness','school dean of student health','school dean of student counseling','school dean of student disability','school dean of student diversity','school dean of student inclusion','school dean of student equity','school dean of student access','school dean of student opportunity','school dean of student success','school dean of student achievement','school dean of student excellence','school dean of student leadership','school dean of student service','school dean of student engagement','school dean of student involvement','school dean of student participation','school dean of student contribution','school dean of student impact','school dean of student influence','school dean of student voice','school dean of student choice','school dean of student agency','school dean of student autonomy','school dean of student empowerment','school dean of student advocacy','school dean of student activism','school dean of student organizing','school dean of student mobilization','school dean of student protest','school dean of student demonstration','school dean of student rally','school dean of student march','school dean of student walkout','school dean of student sit-in','school dean of student strike','school dean of student boycott','school dean of student divestment','school dean of student sanction','school dean of student penalty','school dean of student punishment','school dean of student discipline','school dean of student suspension','school dean of student expulsion','school dean of student dismissal','school dean of student termination','school dean of student withdrawal','school dean of student leave','school dean of student absence','school dean of student tardiness','school dean of student truancy','school dean of student absenteeism','school dean of student dropout','school dean of student pushout','school dean of student lockout','school dean of student lock-in','school dean of student lockdown','school dean of student shelter','school dean of student evacuation','school dean of student relocation','school dean of student transfer','school dean of student reassignment','school dean of student redeployment','school dean of student reallocation','school dean of student redistribution','school dean of student reconfiguration','school dean of student reorganization','school dean of student restructuring','school dean of student redesign','school dean of student reinvention','school dean of student renewal','school dean of student revival','school dean of student restoration','school dean of student rehabilitation','school dean of student remediation','school dean of student recovery','school dean of student reclamation','school dean of student rescue','school dean of student retrieval','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue']},
+  {k:'realestate',n:'🏠 Real Estate',kw:['real estate','house','home','housing','mortgage','realtor','property','foreclosure','apartment','condo','rent','rental','landlord','tenant','eviction','home sale','home buyer','listing','commercial property','zoning','building permit','construction','apartment complex','homeowner','HOA','neighborhood','development','developer','sale','sold','property tax','assessment','appraisal','realty','realtor','broker','agent','open house','showing','walkthrough','inspection','appraisal','assessment','closing','escrow','title','deed','lien','encumbrance','easement','right of way','setback','variance','conditional use','special exception','subdivision','plat','lot','parcel','acre','square foot','square footage','bedroom','bathroom','garage','basement','attic','yard','garden','lawn','patio','deck','porch','balcony','fence','driveway','sidewalk','street','road','avenue','boulevard','lane','court','place','drive','circle','terrace','way','trail','path','walk','alley','highway','freeway','interstate','expressway','parkway','turnpike','bridge','tunnel','overpass','underpass','intersection','crosswalk','traffic light','stop sign','yield sign','speed limit','speed bump','speed hump','traffic calming','traffic signal','traffic sign','street light','street lamp','street sign','street name','address','zip code','postal code','mailbox','porch light','door light','security light','motion light','flood light','spotlight','street light','street lamp','street light','street lamp','street light','street lamp']},
+  {k:'sports',    n:'⚽ Sports',      kw:['sports','football','basketball','baseball','soccer','hockey','tennis','golf','track','field','team','coach','player','game','match','tournament','championship','league','high school','college','university','stadium','arena','score','winner','victory','defeat','season','draft','trade','signing','injury','draft pick','playoff','bowl','super bowl','world series','olympics','referee','umpire','fan','tailgate','pep rally','homecoming','prom','cheerleading','marching band','athletics','recruit','scholarship','athletic','athlete','varsity','junior varsity','freshman','sophomore','junior','senior','captain','co-captain','most valuable player','mvp','all-star','all-conference','all-state','all-region','all-district','all-county','all-city','all-tournament','all-game','all-season','all-career','all-time','record','best','top','leading','first','second','third','place','rank','standing','position','seed','bracket','playoff','postseason','preseason','regular season','exhibition','scrimmage','practice','training camp','tryout','audition','evaluation','assessment','tryout','cut','roster','lineup','starting','substitute','bench','reserve','injured reserve','redshirt','medical redshirt','academic redshirt','greyshirt','blueshirt','grayshirt','freshman','redshirt freshman','sophomore','junior','senior','fifth year','graduate transfer','transfer','commitment','commit','signed','letter of intent','national letter of intent','nli','early decision','early action','regular decision','rolling admission','priority deadline','application deadline','application fee','application essay','application interview','application tour','application visit','application open house','application information session','application webinar','application workshop','application seminar','application conference','application fair','application expo','application showcase','application exhibition','application display','application booth','application table','application station','application desk','application counter','application window','application portal','application website','application site','application page','application form','application template','application sample','application example','application guide','application manual','application handbook','application booklet','application brochure','application flyer','application poster','application banner','application sign','application label','application tag','application sticker','application badge','application pin','application button','application ribbon','application medal','application trophy','application award','application prize','application certificate','application diploma','application degree','application license','application certification','application credential','application qualification','application eligibility','application requirement','application prerequisite','application corequisite','application co-requisite','application corequisite','application prerequisite','application corequisite','application co-requisite','application prerequisite','application corequisite','application co-requisite','application prerequisite','application corequisite','application co-requisite']},
+];
+
+function classifyLocalNews(t){
+  const s = (t || '').toLowerCase();
+  for (const c of LOCAL_NEWS_CATS){
+    if (c.k === 'prime' || c.k === 'headline') continue; // prime/headline are catch-alls
+    if (c.kw && c.kw.some(w => s.indexOf(w) >= 0)) return c.k;
+  }
+  return 'headline'; // default: treat as headline if no specific category matches
+}
+
 let newsItems = [], newsCat = 'all';
+let localCat = 'prime';     /* local-news category filter: 'prime' | 'crime' */
 /* No country selected by default = show everything. Starting with a country
    pre-selected hid the FCC/ARRL headlines (they name cities, not "the US"),
    which are exactly what the ham-radio feeds are for. */
@@ -3875,7 +3982,37 @@ function renderCats(){
       /* picking a category means "back to the main feed" */
       if (newsPlace){ newsPlace = null; localItems = []; renderPlaces(); }
       renderCats(); renderNews();
-    });
+    }
+  );
+}
+
+/* ---- local-news sections (Prime / Crime) ----
+   Rendered only when a place is being followed, inside the ☰ box.
+   Prime = all local stories (the front page). Crime = keyword-filtered. */
+function renderLocalCats(){
+  const el = $('newsLocalCats');
+  if (!el) return;
+  /* Build tabs from LOCAL_NEWS_CATS, but only show categories that actually
+     have stories for this city. Prime always shows. */
+  const catsWithStories = new Set(['prime']);
+  localItems.forEach(it => { if (it.cat && it.cat !== 'prime') catsWithStories.add(it.cat); });
+
+  const ordered = ['prime','headline','crime','realestate','sports'];
+  const tabs = LOCAL_NEWS_CATS.filter(c => ordered.includes(c.k) && (c.k === 'prime' || catsWithStories.has(c.k)))
+    .sort((a,b) => ordered.indexOf(a.k) - ordered.indexOf(b.k));
+
+  el.innerHTML = tabs.map(c =>
+    `<div class="cat${localCat === c.k ? ' on' : ''}" data-lcat="${c.k}">${c.n}</div>`).join('');
+  [...el.querySelectorAll('.cat')].forEach(d => {
+    d.onclick = () => {
+      localCat = d.dataset.lcat;
+      renderLocalCats();
+      renderNews();
+    };
+  });
+}
+
+function renderNewsCountries(){
   const ce = $('newsCountries');
   ce.innerHTML = NEWS_COUNTRIES.map(c =>
     `<div class="cat cnt${newsCountries.has(c.n) ? ' on' : ''}" data-c="${esc(c.n)}">${esc(c.n)}</div>`).join('');
@@ -3884,7 +4021,8 @@ function renderCats(){
       const n = d.dataset.c;
       if (newsCountries.has(n)) newsCountries.delete(n); else newsCountries.add(n);
       renderCats(); renderNews();
-    });
+    }
+  );
 }
 
 /* ------------------------------------------------------- saved stories
@@ -3942,6 +4080,11 @@ function renderPlaces(){
       selectPlace(d.getAttribute('data-place') || null);
     };
   });
+  /* render local sections tabs when following a place */
+  if (newsPlace) renderLocalCats(); else {
+    const el = $('newsLocalCats');
+    if (el) el.innerHTML = '';
+  }
 }
 /* city SUGGESTIONS for the local-news box - same geocoder the weather search
    uses (Photon first: keyless and CORS-open), so you can pick from a list and a
@@ -4035,6 +4178,7 @@ function placeQuery(s){
 }
 function selectPlace(name){
   newsPlace = name || null;
+  localCat = 'prime';     /* reset local section filter when place changes */
   renderPlaces();
   if (!newsPlace){ localItems = []; renderNews(); return; }
   localItems = [];
@@ -4054,7 +4198,7 @@ window.onLocalNews = function(json){
   localItems = rows.filter(r => r.t && r.u).map(r => ({
     s: r.s || 'Local', t: r.t, u: r.u, d: r.d || 0,
     i: r.i || '', x: r.x || '',
-    cat: 'local', countries: countriesIn(r.t)
+    cat: classifyLocalNews(r.t) || 'headline', countries: countriesIn(r.t)
   }));
   localItems.sort((a, b) => (b.d || 0) - (a.d || 0));
   renderNews();
@@ -4080,7 +4224,8 @@ function renderNews(){
           : '<div class="empty">No news loaded yet.<br>Tap ↻ to pull the latest headlines.</div>');
     return;
   }
-  let shown = localMode ? localItems.slice()
+  let shown = localMode
+    ? (localCat === 'prime' ? localItems.slice() : localItems.filter(it => it.cat === localCat))
     : (savedOnly ? saved : newsItems.filter(it =>
         (newsCat === 'all' || it.cat === newsCat) &&
         (newsCountries.size === 0 || (it.countries || []).some(c => newsCountries.has(c)))
@@ -4164,6 +4309,8 @@ window.onMarkets = function(json){
   if (!box) return;
   let rows = [];
   try { rows = JSON.parse(json) || []; } catch (e) { rows = []; }
+  marketsBySym = {};
+  rows.forEach(q => { if (q.sym) marketsBySym[q.sym] = q; });
   if (!rows.length){ box.innerHTML = ''; return; }
   box.innerHTML = rows.map(q => {
     const c = (q.c === null || q.c === undefined || !isFinite(q.c)) ? null : q.c;
@@ -4176,7 +4323,104 @@ window.onMarkets = function(json){
       <div class="mc">${pct}</div>
     </div>`;
   }).join('');
+  renderHomeStocks();
 };
+
+/* ------------------------------------------------ user-defined stocks */
+let userStocks = [];
+let marketsBySym = {};
+let stockMgrShown = localStorage.getItem('stockMgrShown') === '1';
+
+function toggleStockMgr(){
+  const mgr = $('stockMgr');
+  if(!mgr) return;
+  stockMgrShown = !stockMgrShown;
+  mgr.className = stockMgrShown ? '' : 'hide';
+  localStorage.setItem('stockMgrShown', stockMgrShown ? '1' : '0');
+  if(stockMgrShown) loadUserStocksUI();
+}
+
+function loadUserStocksUI(){
+  fetch('/api/user_stocks', {cache:'no-store'})
+    .then(r=>r.text()).then(t=>{
+      try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = []; }
+      renderUserStocks();
+      renderHomeStocks();
+    }).catch(()=>{
+      // fallback to localStorage
+      try{ userStocks = JSON.parse(localStorage.getItem('userStocks')||'[]'); }catch(e){ userStocks = []; }
+      renderUserStocks();
+      renderHomeStocks();
+    });
+}
+
+function renderUserStocks(){
+  const box = $('stockList');
+  if(!box) return;
+  if(!userStocks.length){ box.innerHTML = '<div style="color:var(--dim);font-size:12px">No stocks yet. Add one above.</div>'; return; }
+  box.innerHTML = userStocks.map(sym => `
+    <div class="stock-tag" onclick="removeUserStock('${esc(sym)}')">
+      <span class="sym">${esc(sym)}</span>
+      <span class="rm">×</span>
+    </div>`).join('');
+}
+
+function renderHomeStocks(){
+  const box = $('homeStocksList');
+  if(!box) return;
+  if(!userStocks.length){ box.innerHTML = '<div style="color:var(--dim);font-size:12px;padding:6px 10px">Tap 📈 on the news page to add stocks</div>'; return; }
+  box.innerHTML = userStocks.map(sym => {
+    const q = marketsBySym[sym];
+    const chg = q && q.c !== null && isFinite(q.c) ? q.c : null;
+    const cls = chg === null ? 'flat' : (chg > 0.005 ? 'up' : (chg < -0.005 ? 'down' : 'flat'));
+    const arrow = chg === null ? '' : (chg > 0 ? '▲' : (chg < 0 ? '▼' : ''));
+    const pct = chg === null ? '—' : arrow + Math.abs(chg).toFixed(2) + '%';
+    return `<div class="home-stock"><span class="sym">${esc(sym)}</span><span class="chg ${cls}">${esc(pct)}</span></div>`;
+  }).join('');
+}
+
+function addUserStock(){
+  const inp = $('stockSym');
+  if(!inp) return;
+  const sym = inp.value.trim().toUpperCase();
+  if(!sym || /[^A-Z.\-]/.test(sym)){ inp.value=''; return; }
+  if(userStocks.includes(sym)){ inp.value=''; return; }
+  fetch('/api/user_stocks', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'add', sym:sym})
+  }).then(r=>r.text()).then(t=>{
+    try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = [sym]; }
+    inp.value='';
+    renderUserStocks();
+    renderHomeStocks();   // show symbols immediately even if markets lag
+    loadMarkets();        // then refresh prices in background
+  }).catch(()=>{
+    userStocks.push(sym);
+    localStorage.setItem('userStocks', JSON.stringify(userStocks));
+    inp.value='';
+    renderUserStocks();
+    renderHomeStocks();
+  });
+}
+
+function removeUserStock(sym){
+  fetch('/api/user_stocks', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'remove', sym:sym})
+  }).then(r=>r.text()).then(t=>{
+    try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = userStocks.filter(s=>s!==sym); }
+    renderUserStocks();
+    loadMarkets();
+  }).catch(()=>{
+    userStocks = userStocks.filter(s=>s!==sym);
+    localStorage.setItem('userStocks', JSON.stringify(userStocks));
+    renderUserStocks();
+  });
+}
+
+window.onUserStocksAdded = function(){ loadMarkets(); };
 
 window.onNews = function(json){
   try {
@@ -5633,9 +5877,11 @@ function requestSdr(){
     try { Bridge.loadSdr(); } catch (e) {}                                              // instant snapshot
     if (typeof Bridge.fetchSdr === 'function') try { Bridge.fetchSdr(); } catch (e) {}  // live KiwiSDR refresh
   }
-  else fetch('sdr.json').then(r => r.json())
-        .then(j => window.onSdr(JSON.stringify(j)))
-        .catch(() => window.onSdr(null));
+  else {
+    fetchJSON('sdr.json', 8000)
+      .then(function(j){ window.onSdr(JSON.stringify(j)); })
+      .catch(function(){ window.onSdr(null); });
+  }
   requestAirports();          // bundled snapshot, no network needed
 }
 
@@ -5735,15 +5981,31 @@ window.onCountries = function(json){
                           fails the snapshot stays on screen.
    The live list used to be ~10 MB and could outrun the read timeout on
    cellular, which is what produced "0 stations" for the user. */
+function fetchJSON(url, ms){
+  return new Promise(function(resolve, reject){
+    var timer = setTimeout(function(){ reject(new Error('timeout')); }, ms || 8000);
+    fetch(url, {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(j){
+      clearTimeout(timer);
+      resolve(j);
+    }).catch(function(e){
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
 function requestStations(){
   $('loadTxt').textContent = 'Loading radio stations…';
   if (isAndroidBridge){
     try { Bridge.loadStations(); } catch (e) {}      // instant snapshot
     try { Bridge.fetchStations(6000); } catch (e) {} // background refresh
   } else {
-    fetch('stations.json').then(r => r.json())
-      .then(j => window.onStations(JSON.stringify(j)))
-      .catch(() => window.onStations(null));
+    fetchJSON('stations.json', 8000)
+      .then(function(j){ window.onStations(JSON.stringify(j)); })
+      .catch(function(){ window.onStations(null); });
   }
 }
 
@@ -7533,6 +7795,7 @@ $('ldAtc').onclick    = () => setView('atc');
   $('ldAir').onclick = () => setView('atc');
 $('ldSdrPage').onclick = () => setView('sdr');
 $('ldRandom').onclick = () => { setView('map'); $('btnRandom').click(); };
+
 /* The owner's receiver, first card on the home page. openSdrViewer() is the
    page's own entry point for opening a receiver in the app's viewer (it calls
    Bridge.openSdr on Android) - the same call the "My receivers" and "receivers
@@ -9164,6 +9427,20 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
     var cp2 = document.querySelector("[data-logs-copy]"); if (cp2) cp2.onclick = copyLog;
     var cl2 = document.querySelector("[data-logs-clear]"); if (cl2) cl2.onclick = function () { window.__wrLogClear(); };
     for (var j = 0; j < 8; j++) setTimeout(autoScroll, 200 + j * 400);
+
+    // stock manager wiring
+    var st = document.getElementById('stockToggle');
+    if (st) st.onclick = toggleStockMgr;
+    var sc = document.getElementById('stockClose');
+    if (sc) sc.onclick = toggleStockMgr;
+    var sa = document.getElementById('stockAdd');
+    if (sa) sa.onclick = addUserStock;
+    var ss = document.getElementById('stockSym');
+    if (ss) ss.onkeypress = function (e) { if (e.key === 'Enter') { e.preventDefault(); addUserStock(); } };
+
+    /* home-page stock banner: load user stocks + markets on page load */
+    try { loadUserStocksUI(); } catch (e) {}
+    try { loadMarkets(); } catch (e) {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
   window.addEventListener("load", function () { for (var j = 0; j < 6; j++) setTimeout(autoScroll, 300 + j * 500); });

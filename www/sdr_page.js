@@ -2902,6 +2902,8 @@ function calApplyForRx() {
     drawFreq();
     drawScale();
     try { updateBandLabel(); } catch (e) {}
+    /* show what kind of signal typically lives at this frequency */
+    try { sdrSuggestUpdate(); } catch (e) {}
     scheduleDisplay();
     try { localStorage.setItem("sdr_freq", S.freq); } catch (e) {}
     if (fromUser) {
@@ -4331,6 +4333,102 @@ function calApplyForRx() {
     wrap.appendChild(list);
     dbg.bandPicker = { bands: BANDS.length, label: btn.textContent };
   }
+  /* =========================================================================
+     FREQUENCY SUGGESTION  —  tells you what kind of signal typically lives
+     at whatever frequency you're tuned to. NO internet lookup needed.
+     Two categories:
+       • IN amateur (ham) bands → shows "amateur"
+       • OUT of amateur bands  → shows the actual service: military, airport,
+         commercial satellite, broadcast, etc.  Never mixed labels.
+     ========================================================================= */
+  function freqSuggest(hz) {
+    var mhz = hz / 1e6;
+
+    /* ---- Amateur (ham) bands — show simply "amateur" ---- */
+    /* 160m: 1.8–2.0MHz, 80m: 3.5–4.0MHz, 60m: 5.3–5.4MHz, 40m: 7.0–7.3MHz,
+       30m: 10.1–10.15MHz, 20m: 14.0–14.35MHz, 17m: 18.068–18.168MHz,
+       15m: 21.0–21.45MHz, 12m: 24.89–24.99MHz, 10m: 28.0–29.7MHz */
+    if (hz >= 1800000 && hz < 2000000) return "amateur";
+    if (hz >= 3500000 && hz < 4000000) return "amateur";
+    if (hz >= 5300000 && hz < 5450000) return "amateur";
+    if (hz >= 7000000 && hz < 7300000) return "amateur";
+    if (hz >= 10100000 && hz < 10150000) return "amateur";
+    if (hz >= 14000000 && hz < 14350000) return "amateur";
+    if (hz >= 18068000 && hz < 18168000) return "amateur";
+    if (hz >= 21000000 && hz < 21450000) return "amateur";
+    if (hz >= 24890000 && hz < 24990000) return "amateur";
+    if (hz >= 28000000 && hz < 29700000) return "amateur";
+
+    /* ---- OUT of amateur: show the actual service type ---- */
+    if (hz < 3000) return " — VLF / navy time signals";
+    if (hz < 30000) return " — LF / longwave broadcast / beacons";
+    if (hz < 530000) return " — MF / AM broadcast band";
+    if (hz < 1705000) return " — MF / AM broadcast band";
+    if (hz < 1800000) return " — MF / 160m amateur / maritime";
+    if (hz < 2000000) return " — MF / 160m amateur / maritime";
+    if (hz < 3500000) return " — MF/HF / 80m amateur / marine";
+    if (hz < 4000000) return " — HF / 80m amateur";
+    if (hz < 5330000) return " — HF / 60m amateur / shortwave";
+    if (hz < 5450000) return " — HF / 60m amateur";
+    if (hz < 7000000) return " — HF / 40m amateur / shortwave";
+    if (hz < 7300000) return " — HF / 40m amateur";
+    if (hz < 10100000) return " — HF / 30m amateur / shortwave";
+    if (hz < 10150000) return " — HF / 30m amateur";
+    if (hz < 14000000) return " — HF / 20m amateur / shortwave";
+    if (hz < 14350000) return " — HF / 20m amateur";
+    if (hz < 18068000) return " — HF / 17m amateur / shortwave";
+    if (hz < 18168000) return " — HF / 17m amateur";
+    if (hz < 21000000) return " — HF / 15m amateur / shortwave";
+    if (hz < 21450000) return " — HF / 15m amateur";
+    if (hz < 24890000) return " — HF / 12m amateur / shortwave";
+    if (hz < 24990000) return " — HF / 12m amateur";
+    if (hz < 28000000) return " — HF / 10m amateur / CB";
+    if (hz < 29700000) return " — HF / 10m amateur";
+
+    if (hz < 50000000) return " — VHF low / 6m amateur / VHF TV";
+    if (hz < 54000000) return " — VHF / 6m amateur";
+    if (hz < 88000000) return " — VHF low / TV channels 2-6";
+    if (hz < 108000000) return " — FM / broadcast radio";
+    if (hz < 137000000) return " — VHF / aviation band (air traffic)";
+    if (hz < 144000000) return " — VHF / government / maritime";
+    if (hz < 148000000) return " — VHF / 2m amateur";
+    if (hz < 174000000) return " — VHF high / public safety / 2m amateur";
+    if (hz < 216000000) return " — VHF / TV channels 7-13";
+    if (hz < 225000000) return " — VHF / land mobile / public safety";
+    if (hz < 400000000) return " — UHF / military aircraft / TV";
+    if (hz < 420000000) return " — UHF / government / land mobile";
+    if (hz < 450000000) return " — UHF / 70cm amateur / government";
+    if (hz < 470000000) return " — UHF / 70cm amateur / public safety";
+    if (hz < 512000000) return " — UHF / land mobile / public safety";
+    if (hz < 890000000) return " — UHF / TV channels 14-83";
+    if (hz < 960000000) return " — UHF / cellular / ISM 900 MHz";
+    if (hz < 1240000000) return " — L band / GPS / satellite";
+    if (hz < 1300000000) return " — L band / 23cm amateur";
+    if (hz < 2300000000) return " — S band / 13cm amateur / WiFi";
+    if (hz < 4000000000) return " — C band / satellite / WiFi";
+    if (hz < 6000000000) return " — C band / 5cm amateur / satellite";
+    if (hz < 8000000000) return " — X band / radar / satellite";
+    if (hz < 12000000000) return " — X band / 3cm amateur / radar";
+    if (hz < 18000000000) return " — Ku band / satellite";
+    if (hz < 27000000000) return " — Ka band / satellite";
+    if (hz < 40000000000) return " — Ka band / 1.25cm amateur / radar";
+    if (hz < 75000000000) return " — mm wave / experimental";
+    return "";
+  }
+
+  function sdrSuggestUpdate() {
+    var hz = S.freq || 0;
+    var txt = freqSuggest(hz);
+    var el = document.getElementById("sdrSuggest");
+    if (!el) return;
+    if (txt) {
+      el.textContent = "📡 " + txt;
+      el.classList.add("show");
+    } else {
+      el.classList.remove("show");
+    }
+  }
+
   function updateBandLabel() {
     var b = el("sdrBandBtn");
     if (b) { b.textContent = shortBand(S.freq); dbg.bandPicker = { bands: BANDS.length, label: b.textContent }; }

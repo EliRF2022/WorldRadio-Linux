@@ -324,7 +324,7 @@
     S.proto = "kiwi";
     S.userClosed = false;
     logW("info", "Connecting to KiwiSDR " + (r && (r.name || r.url) || host) + "…");
-    S.kiwiTs = S.kiwiTs || String(Math.floor(Math.random() * 4.6e18));
+    S.kiwiTs = String(Math.floor(Math.random() * 4.6e18));   /* fresh session id per connect */
     S.kiwi = { host: host, snd: null, wf: null, ready: false, dbMin: -100, dbMax: 0,
                smeterRaw: 0, frames: 0, wfLines: 0 };
     S.rateOf = { 2: 12000, 4: 12000, 6: 12000 };       /* kiwi audio is 12 kHz */
@@ -366,6 +366,8 @@
           kiwiTune(true);
           kiwiSay("SET agc=1 hang=0 thresh=-100 slope=6 decay=1000 manGain=50");
           kiwiSay("SET compression=0");
+          kiwiSay("SET ident_user=");
+          kiwiSay("SET require_id=0");
           status("Connected \u00b7 " + (r.name || host) + " (KiwiSDR)", "ok");
           logW("ok", "Connected to KiwiSDR " + (r.name || host) + ".");
           setModes(KIWI_LIST);
@@ -412,7 +414,7 @@
       kiwiSpectrum(u8, 16);                      /* 16-byte header, then 1024 values */
       });
     };
-    S.kiwiTimer = setInterval(function () { try { kiwiSay("SET keepalive"); } catch (e) {} }, 5000);
+    S.kiwiTimer = setInterval(function () { try { kiwiSay("SET keepalive"); kiwiWSay("SET keepalive"); } catch (e) {} }, 5000);
   }
   function kiwiSay(line) { try { if (S.kiwi && S.kiwi.snd && S.kiwi.snd.readyState === 1) S.kiwi.snd.send(line); } catch (e) {} }
   function kiwiWSay(line) { try { if (S.kiwi && S.kiwi.wf && S.kiwi.wf.readyState === 1) S.kiwi.wf.send(line); } catch (e) {} }
@@ -471,7 +473,7 @@
     S.gotData = true;
     var flags = u8[3];
     S.kiwi.smeterRaw = (u8[8] << 8) | u8[9];
-    S.smeterDb = -100 + (S.kiwi.smeterRaw / 255) * 80;      /* approximate, raw is device-tuned */
+    S.smeterDb = S.kiwi.smeterRaw / 10 - 127;   /* Kiwi client: dBm_biased = raw/10, dBm = biased - 127 */
     drawSmeter();
     var stereo = !!(flags & 0x08);
     var compressed = !!(flags & 0x10);
@@ -601,7 +603,7 @@
      Six slots for the frequencies he actually uses. Tap = tune (+ its mode).
      Pencil = edit: tap a slot and it stores whatever he is listening to now.
      Long-press a slot = clear it. Kept in localStorage so it survives updates. */
-  var QK_MAX = 6, qkEdit = false;
+  var QK_MAX = 12, qkEdit = false;
   function qkLoad() { try { var a = JSON.parse(localStorage.getItem("sdr_quick") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function qkSave(a) { try { localStorage.setItem("sdr_quick", JSON.stringify(a.slice(0, QK_MAX))); } catch (e) {} }
   function qkFmt(hz) { return (hz / 1e6).toFixed(3); }
@@ -609,6 +611,130 @@
     m = String(m || "").toLowerCase();
     return m === "nfm" ? "FM" : m === "wfm" ? "WFM" : m.toUpperCase();
   }
+  /* ---- device status in the SDR header: network-signal bars + battery ----
+     Battery: web Battery API (live events) first; the Android bridge
+     (Bridge.battery) as fallback; otherwise shown as full/plugged (PC).
+     Signal: navigator.connection (effectiveType/downlink) mapped to 0-6
+     bars; the Android bridge (Bridge.netSignal: WiFi RSSI / cell type)
+     as fallback.  This is the DEVICE's internet signal, not the radio. */
+  function sdrSigSet(n, label) {
+    n = Math.max(0, Math.min(6, n | 0));
+    var w = el("sdrSig");
+    if (!w) return;
+    var bars = w.children;
+    for (var i = 0; i < bars.length; i++) bars[i].classList.toggle("on", i < n);
+    if (label) w.title = label;
+    var sigs = document.querySelectorAll(".devsig");
+    for (var k = 0; k < sigs.length; k++) {
+      var bb = sigs[k].children;
+      for (var m = 0; m < bb.length; m++) bb[m].classList.toggle("on", m < n);
+      if (label) sigs[k].title = label;
+    }
+  }
+  function sdrBattSet(level, charging) {
+    level = (typeof level === "number" && isFinite(level)) ? level : 1;
+    var pct = Math.max(0, Math.min(100, Math.round(level * 100)));
+    var f = el("sdrBattFill"), t = el("sdrBattPct"), w = el("sdrBatt");
+    if (f) {
+      f.style.width = pct + "%";
+      f.style.background = pct < 20 ? "#ff4d4d" : (pct <= 50 ? "#ffb020" : "#28e07a");
+    }
+    if (t) t.textContent = pct + "%" + (charging ? " \u26a1" : "");
+    if (w) w.title = "battery " + pct + "%" + (charging ? " (charging)" : "");
+    var fills = document.querySelectorAll(".devfill");
+    for (var i = 0; i < fills.length; i++) {
+      fills[i].style.width = pct + "%";
+      fills[i].style.background = pct < 20 ? "#ff4d4d" : (pct <= 50 ? "#ffb020" : "#28e07a");
+    }
+    var pcts = document.querySelectorAll(".devpct");
+    for (var j = 0; j < pcts.length; j++) pcts[j].textContent = pct + "%" + (charging ? " \u26a1" : "");
+  }
+  function sdrNetBars(c) {
+    if (!navigator.onLine) return 0;
+    var t = c.effectiveType || "", dl = c.downlink || 0;
+    if (t === "slow-2g") return 1;
+    if (t === "2g") return 2;
+    if (t === "3g") return dl >= 1 ? 4 : 3;
+    if (dl >= 20) return 6;
+    if (dl >= 8) return 5;
+    if (dl >= 3) return 4;
+    if (dl >= 1) return 3;
+    return 2;
+  }
+  function sdrDevStatusInit() {
+    if (!el("sdrDevStatus")) return;
+    if (window.__sdrDevInitDone) return;
+    window.__sdrDevInitDone = true;
+    var battMode = "none";
+    function battFromBridge() {
+      try {
+        if (window.Bridge && typeof window.Bridge.battery === "function") {
+          var d = JSON.parse(window.Bridge.battery());
+          if (d && typeof d.level === "number") { sdrBattSet(d.level / 100, !!d.charging); battMode = "bridge"; return true; }
+        }
+      } catch (e) {}
+      return false;
+    }
+    function battApi() {
+      if (!navigator.getBattery) return false;
+      var settled = false;
+      try {
+        navigator.getBattery().then(function (b) {
+          if (settled) return; settled = true; battMode = "api";
+          sdrBattSet(b.level, b.charging);
+          if (b.addEventListener) {
+            b.addEventListener("levelchange", function () { sdrBattSet(b.level, b.charging); });
+            b.addEventListener("chargingchange", function () { sdrBattSet(b.level, b.charging); });
+          }
+        }).catch(function () {
+          if (!settled) { settled = true; if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } }
+        });
+      } catch (e) { return false; }
+      setTimeout(function () {
+        if (!settled) { settled = true; if (!battFromBridge()) { battMode = "full"; sdrBattSet(1, true); } }
+      }, 2000);
+      return true;
+    }
+    /* Native bridge first: on Android WebView the browser battery API can
+       hang or report stub values, while Bridge.battery() reads the real
+       BatteryManager. On PC (no bridge battery) the browser API is used. */
+    if (!battFromBridge()) battApi();
+    setInterval(function () { if (battMode === "bridge" || battMode === "none") battFromBridge(); }, 30000);
+    var netMode = "none";
+    function netFromBridge() {
+      try {
+        if (window.Bridge && typeof window.Bridge.netSignal === "function") {
+          var d = JSON.parse(window.Bridge.netSignal());
+          if (d && typeof d.bars === "number") { sdrSigSet(d.bars, "network " + (d.type || "") + " " + d.bars + "/6"); netMode = "bridge"; return true; }
+        }
+      } catch (e) {}
+      return false;
+    }
+    var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    function netUpd() {
+      if (netFromBridge()) return;
+      if (conn) {
+        var dl = conn.downlink || 0;
+        sdrSigSet(sdrNetBars(conn), "network " + (conn.effectiveType || "?") + (dl ? " ~" + dl + " Mb/s" : ""));
+        netMode = "api";
+      } else {
+        sdrSigSet(navigator.onLine ? 4 : 0, navigator.onLine ? "network connected" : "offline");
+        netMode = "assume";
+      }
+    }
+    netUpd();
+    if (conn && conn.addEventListener) conn.addEventListener("change", netUpd);
+    window.addEventListener("online", netUpd);
+    window.addEventListener("offline", function () { sdrSigSet(0, "offline"); });
+    setInterval(netUpd, 15000);
+  }
+    /* battery/signal clusters must start at app launch too (Home/Weather/
+     Airport headers), not only when the SDR page wires up */
+  function devStart() { try { sdrDevStatusInit(); } catch (e) {} }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", devStart);
+  else devStart();
+  setTimeout(devStart, 300);
+  setTimeout(devStart, 1500);
   function qkBuild() {
     var host = el("sdrQuick");
     if (!host) return;
@@ -704,13 +830,64 @@
   }
   /* called when a receiver is chosen: restore its own calibration, or fall back to
      the automatic noise-floor zero for that receiver */
-  function calApplyForRx() {
+  /* Ask an OpenWebRX receiver for ITS OWN published S-meter calibration
+   (rig_skin offsets in its init.js). No manual cal -> use the radio's. */
+function rxFetchText(url, cb) {
+  var done = false;
+  function fin(t) { if (!done) { done = true; cb(t || ""); } }
+  try {
+    if (window.Bridge && Bridge.fetchUrlH) {
+      var cbn = "__rxcal_" + Math.floor(Math.random() * 1e9);
+      window[cbn] = fin;
+      Bridge.fetchUrlH(url, "", "", cbn);
+      setTimeout(function () { fin(""); }, 8000);
+      return;
+    }
+  } catch (e) {}
+  try {
+    var isPc = (window.chrome && window.chrome.webview) || location.port === "8770" || location.port === "8771";
+    if (isPc) {
+      fetch("http://127.0.0.1:8771/api/proxy?u=" + encodeURIComponent(url), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : ""; }).then(fin).catch(function () { fin(""); });
+      setTimeout(function () { fin(""); }, 8000);
+      return;
+    }
+  } catch (e) {}
+  fetch(url, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(fin).catch(function () { fin(""); });
+  setTimeout(function () { fin(""); }, 8000);
+}
+function rxFetchCal(r) {
+  if (!r) return;
+  var u = r.url || r.host || "";
+  if (!u) return;
+  var m2 = String(u).split("#")[0].match(/^(https?:\/\/[^\/]+)/i);
+  if (!m2) return;
+  rxFetchText(m2[1] + "/static/plugins/receiver/init.js", function (txt) {
+    if (!txt) return;
+    var hf = txt.match(/offset_hf\s*:\s*(-?[\d.]+)/);
+    var vhf = txt.match(/offset_vhf\s*:\s*(-?[\d.]+)/);
+    if (!hf && !vhf) return;
+    var cal = {};
+    if (hf) cal.hf = parseFloat(hf[1]);
+    if (vhf) cal.vhf = parseFloat(vhf[1]);
+    S.smRxCal = cal;
+    try { drawSmeter(); calShow(); } catch (e) {}
+  });
+}
+function calApplyForRx() {
     var k = calRxKey();
     S.calKey = k;
     if (!k) return;
     var e = calGet(k);
     if (e && isFinite(e.off)) { S.smeterOffset = e.off; S.smCalManual = true; }
     else { S.smCalManual = false; S._nf = null; S.smeterFloor = null; }
+    /* receiver-native meter + waterfall (see rxFetchCal) */
+    var _r = (S.radios && S.radios[S.pick]) || null;
+    S.smNative = false; S.smRxCal = null; S.wfFromRx = false;
+    try { S.smNative = !!(_r && typeof protoOf === 'function' && protoOf(_r) === 'kiwi'); } catch (e) {}
+    var _lk2 = wfLockGet(k);
+    if (_lk2 && isFinite(_lk2.min) && isFinite(_lk2.max)) { S.wfMin = +_lk2.min; S.wfMax = +_lk2.max; S.wfUser = true; wfShowLevels(); } else { S.wfUser = false; }
+    if (!S.smNative && !S.smCalManual) rxFetchCal(_r);
     S.smDisp = null;
     var o = el("sdrOffset");
     if (o && isFinite(S.smeterOffset)) o.value = String(Math.max(-120, Math.min(0, Math.round(S.smeterOffset))));
@@ -727,7 +904,7 @@
     if (!r) return;
     var cur = S.smeterOffset;
     var sp = (cur <= -73) ? "S" + Math.max(0, Math.round((cur + 127) / 6)) : "S9+" + Math.round(cur + 73);
-    var mode = S.smCalManual ? "manual" : "auto \u00b7 noise floor";
+    var mode = S.smCalManual ? "manual" : (S.smNative ? "kiwi native dBm" : (S.smRxCal ? "receiver cal" : "auto \u00b7 noise floor"));
     r.textContent = "S9 = " + cur.toFixed(0) + " dBm (" + sp + ")  \u00b7  " + mode;
     var sc = el("sdrCalRx");
     if (sc) sc.textContent = "cal for " + (S.calKey || "this receiver");
@@ -1083,7 +1260,7 @@
      or gap-ridden window producing a nonsense rate. Exposed through
      sdrPage.testing so the harness can assert it directly. */
   function rateAcceptable(type, hz) {
-    var expect = (type === 2) ? (dvAudioRate() || 12000) : 48000;
+    var expect = (type === 2) ? 12000 : 48000;   /* the receiver resamples every stream to its client rate */
     if (!isFinite(hz) || hz <= 0) return false;
     return Math.abs(hz - expect) / expect <= 0.25;
   }
@@ -1330,65 +1507,47 @@
      each move an audible pitch/tempo step ("sounds like it keeps changing filters").
      The receiver's own audio never changed: tone (zcr 2862->2888) and level
      (rms 9430->9570) were flat the whole time. Fixed rates, always. */
-  /* Every digital-VOICE chain (FreeDV, DMR, D-Star, YSF, NXDN, P25, M17, TETRA,
-     RADE and the other Codec2 ones) declares a FIXED 8 kHz audio rate, while
-     ordinary analog/digimode streams run at 12 kHz. Playing 8 kHz speech as if it
-     were 12 kHz makes it run 1.5x fast - the "chipmunk" symptom - so the rate is
-     taken from the mode, not assumed. */
-  var DV_8K = {
-    freedv: 1, dmr: 1, dstar: 1, dect: 1, ysf: 1, nxdn: 1, p25: 1, m17: 1, tetra: 1,
-    dpmr: 1, radel: 1, radeu: 1, rade: 1, dstar_: 1, dstarx: 1
-  };
-  function dvAudioRate() {
-    var m = String(S.mode || "").toLowerCase();
-    if (DV_8K[m]) return 8000;
-    return 0;
-  }
+  /* What rate is each incoming audio stream, really?
+     OpenWebRX resamples EVERY demodulator chain to its client rate before
+     sending: 12000 for a normal type-2 stream, 48000 for hd type 4/6
+     (owrx/dsp.py: output_rate=12000, and csdr's ClientAudioChain inserts an
+     AudioResampler whenever the chain's own rate differs).  That is why PMR
+     and the digital-voice modes arrive at 12000 even though the digiham chain
+     itself declares a fixed 8000.  Assuming 8000 here played DMR at 2/3 speed -
+     the slow "demon" voice.
 
+     So: default to the client rate, MEASURE continuously, and adopt a
+     different snapped rate only when three 2-second windows in a row agree
+     to within 1%.  That keeps a receiver that streams digital voice at its
+     native 8 kHz (no resampler) correct too, after a few seconds, without
+     ever flipping a working stream on a single glitch. */
   function rateForType(type, count) {
-    if (type === 2) {
-      var dv = dvAudioRate();
-      if (dv) return dv;                 /* digital voice: the chain says 8 kHz */
-    }
     var FIXED = { 2: 12000, 4: 48000, 6: 48000 };
     if (!S.rateOf) S.rateOf = { 2: 12000, 4: 48000, 6: 48000 };
-    if (FIXED[type]) {
-      if (S.rateOf[type] !== FIXED[type]) S.rateOf[type] = FIXED[type];   /* undo any old wobble */
-      if (count) {                       /* keep a rolling measurement purely as a readout */
-        if (!S.estByType) S.estByType = {};
-        var em = S.estByType[type];
-        var nw = performance.now();
-        if (!em) S.estByType[type] = { n: count, t0: nw };
-        else {
-          em.n += count;
-          var elm = (nw - em.t0) / 1000;
-          if (elm >= 1.5) { dbg["meas" + type] = Math.round(em.n / elm); em.n = 0; em.t0 = nw; }
-        }
-      }
-      return FIXED[type];
-    }
-    /* An unknown stream type: this is the only case where a measurement is allowed
-       to decide, and it must repeat before it is trusted. */
-    var def = 12000;
-    if (S.rateOf[type] === undefined) S.rateOf[type] = def;
+    if (S.rateOf[type] === undefined) S.rateOf[type] = FIXED[type] || 12000;
+    if (!count) return S.rateOf[type];
     if (!S.estByType) S.estByType = {};
     var e = S.estByType[type];
     var now = performance.now();
-    if (!e) { S.estByType[type] = { n: count || 0, t0: now, last: 0, agree: 0 }; return S.rateOf[type]; }
-    e.n += (count || 0);
+    if (!e) { S.estByType[type] = { n: count, t0: now, last: 0, agree: 0 }; return S.rateOf[type]; }
+    e.n += count;
     var el = (now - e.t0) / 1000;
     if (el < 2.0) return S.rateOf[type];
     var hz = e.n / el;
     dbg["meas" + type] = Math.round(hz);
     var snapped = snapRate(hz);
-    /* three windows in a row that agree to within 1% before believing it */
-    if (e.last && Math.abs(snapped - e.last) / Math.max(1, e.last) < 0.01) e.agree = (e.agree || 0) + 1;
-    else e.agree = 0;
-    e.last = snapped;
-    if (e.agree >= 3 && snapped && snapped !== S.rateOf[type]) {
-      S.rateOf[type] = snapped;
-      S.nextPlay = 0;
-      dbg["rateFix" + type] = snapped;
+    if (snapped && snapped !== S.rateOf[type]) {
+      if (e.last && Math.abs(snapped - e.last) / Math.max(1, e.last) < 0.01) e.agree = (e.agree || 0) + 1;
+      else e.agree = 0;
+      e.last = snapped;
+      if (e.agree >= 3) {
+        S.rateOf[type] = snapped;
+        S.nextPlay = 0;
+        dbg["rateFix" + type] = snapped;
+      }
+    } else {
+      e.agree = 0;
+      e.last = snapped;
     }
     e.n = 0; e.t0 = now;
     return S.rateOf[type];
@@ -1429,9 +1588,17 @@
     }
     if (c.waterfall_colors) buildLut(c.waterfall_colors);
     packLut();
-    if (c.waterfall_levels && !S.wfUser) {   /* if the owner locked the window, keep it on EVERY receiver - the safety auto-refit in queueFft() re-fits any band whose real levels fall entirely outside it, so one range never leaves another server looking dead */
-      if (c.waterfall_levels.min !== undefined) S.wfMin = +c.waterfall_levels.min;
-      if (c.waterfall_levels.max !== undefined) S.wfMax = +c.waterfall_levels.max;
+    if (c.waterfall_levels) {
+      if (c.waterfall_levels.min !== undefined) S.wfRxMin = +c.waterfall_levels.min;
+      if (c.waterfall_levels.max !== undefined) S.wfRxMax = +c.waterfall_levels.max;
+      var _lk = wfLockGet(calRxKey());
+      if (_lk && isFinite(_lk.min) && isFinite(_lk.max)) {
+        S.wfMin = +_lk.min; S.wfMax = +_lk.max; S.wfUser = true; S.wfFromRx = false;
+      } else {
+        if (S.wfRxMin !== undefined) S.wfMin = S.wfRxMin;
+        if (S.wfRxMax !== undefined) S.wfMax = S.wfRxMax;
+        S.wfUser = false; S.wfFromRx = true;
+      }
       wfShowLevels();
     }
     if (c.samp_rate) S.bw = +c.samp_rate;
@@ -2715,7 +2882,7 @@
 
   /* -------------------------------------------------------- tune / mode */
   function setFreq(hz, fromUser) {
-    if (!isFinite(hz) || hz < 1000 || hz > 6000000000) return;
+    if (!isFinite(hz) || hz < 1000 || hz > 20000000000) return;
     var _oldF = S.freq;
     S.freq = Math.round(hz);
     /* activity: log genuine tune events (throttled so a drag doesn't spam) */
@@ -2735,6 +2902,8 @@
     drawFreq();
     drawScale();
     try { updateBandLabel(); } catch (e) {}
+    /* show what kind of signal typically lives at this frequency */
+    try { sdrSuggestUpdate(); } catch (e) {}
     scheduleDisplay();
     try { localStorage.setItem("sdr_freq", S.freq); } catch (e) {}
     if (fromUser) {
@@ -3163,7 +3332,7 @@
     var b = el("sdrConnBtn");
     if (b) {
       /* it behaves as the radio's power switch, so it is labelled that way regardless
-         of state; the state reads from the colour (green = off, red = on) and the
+         of state; the state reads from the colour (grey = off, glowing cyan = on) and the
          status line, not from a second label. */
       b.textContent = "Power";
       b.classList.toggle("on", !!on);
@@ -3651,7 +3820,7 @@
       /* dragginng right RAISES the dial so the needle moves right with the finger
          (fixed-picture model: the picture stays put, the needle follows the finger) */
       var hz = tuneDrag.f0 + (dx / (tuneDrag.w || 1)) * span;
-      if (!isFinite(hz) || hz < 1000 || hz > 6000000000) return;   /* never tune to garbage */
+      if (!isFinite(hz) || hz < 1000 || hz > 20000000000) return;   /* never tune to garbage */
       if (S.step) hz = Math.round(hz / S.step) * S.step;
       S.tuneAt = 0.5;
       /* Update the display on EVERY move so the spectrum tracks the finger; only
@@ -3781,6 +3950,8 @@
     var rt = el("sdrRecTxtBtn");
     if (rt) rt.onclick = function () { try { ledFlash("sdrRecTxtBtn"); } catch (e) {} recTranscribe(); };
     try { qkBuild(); } catch (e) {}
+    try { sdrDevStatusInit(); } catch (e) {}
+    try { applyTopClearance(); } catch (e) {}
     if (rb) rb.onclick = function () { REC.on ? recStop() : recStart(); };
     var tb2 = el("sdrRecTrim"), ub = el("sdrRecUndo"), wv = el("sdrRecWave");
     if (tb2) tb2.onclick = function () { try { ledFlash("sdrRecTrim"); } catch (e) {} trimAuto(); };
@@ -3862,6 +4033,8 @@
     var rd = el("sdrWfVal");
     if (rd) rd.textContent = Math.round(S.wfMin) + " \u2192 " + Math.round(S.wfMax) + " dB";
   }
+  function wfLockGet(key) { try { var o = JSON.parse(localStorage.getItem("sdr_wfuser_rx") || "{}"); return (key && o[key]) ? o[key] : null; } catch (e) { return null; } }
+  function wfLockPut(key, on, min, max) { try { var o = JSON.parse(localStorage.getItem("sdr_wfuser_rx") || "{}") || {}; if (on) o[key] = { min: +min, max: +max }; else delete o[key]; localStorage.setItem("sdr_wfuser_rx", JSON.stringify(o)); } catch (e) {} }
   function wfSet(min, max, byUser) {
     if (min !== undefined && min !== null) S.wfMin = +min;
     if (max !== undefined && max !== null) S.wfMax = +max;
@@ -3871,16 +4044,9 @@
       S.wfAuto = false;             /* a hand-set window wins over the follower */
       try { var _ac = el("sdrWfAutoLvl"); if (_ac) _ac.checked = false; } catch (e) {}
       S.wfTouchAt = Date.now();      /* hands off the auto-refit while he is adjusting */
-      try { localStorage.setItem("sdr_wfuser", "1"); } catch (e) {}   /* persist the choice across servers/sessions */
+      try { wfLockPut(calRxKey(), true, S.wfMin, S.wfMax); } catch (e) {}   /* lock THIS receiver only */
     }
-    try {
-      localStorage.setItem("sdr_wfmin", String(S.wfMin));
-      localStorage.setItem("sdr_wfmax", String(S.wfMax));
-      /* the flag is stored separately (sdr_wfuser): once you set the range it should
-         apply on EVERY receiver, not just this server/session. The safety auto-refit
-         in queueFft() still re-fits a band whose real levels fall entirely outside
-         the window, so a locked range can never leave a band looking dead. */
-    } catch (e) {}
+    /* (global wfmin/wfmax persistence retired: windows are per-receiver now) */
     var a = el("sdrWfMin"), b = el("sdrWfMax");
     if (a) a.value = String(Math.round(S.wfMin));
     if (b) b.value = String(Math.round(S.wfMax));
@@ -3945,7 +4111,7 @@
        band was showing S6-S7 and a strong signal showed S9+48. The floor is measured
        here anyway, so use it as the reference. Pressing Set S0 or moving the cal
        slider sets smCalManual and this stops touching his setting. */
-    if (!S.smCalManual && !calGet(S.calKey || calRxKey())) {
+    if (!S.smNative && !S.smRxCal && !S.smCalManual && !calGet(S.calKey || calRxKey())) {
       var wantOff = Math.round(DB_S0 - S._nf);
       if (wantOff > -120 && wantOff < 0 && wantOff !== S.smeterOffset) {
         S.smeterOffset = wantOff;
@@ -3954,7 +4120,7 @@
     }
     var lo = Math.round(S._nf - 4), hi = lo + 60;
     /* only re-fit when the floor really moved, so the plot does not twitch */
-    if (Math.abs(lo - S.wfMin) > 3 || Math.abs(hi - S.wfMax) > 6) wfSet(lo, hi, false);
+    if (!S.wfFromRx && (Math.abs(lo - S.wfMin) > 3 || Math.abs(hi - S.wfMax) > 6)) wfSet(lo, hi, false);
   }
   function wfAuto() {
     var f = S.lastFft;
@@ -4013,13 +4179,13 @@
     }
     var rs = el("sdrWfRst"); if (rs) rs.onclick = function () { S.wfUser = false;
       try { localStorage.removeItem("sdr_wfuser"); } catch (e) {}
-      wfSet(-110, -32, false);
+      wfSet(S.wfRxMin !== undefined ? S.wfRxMin : -110, S.wfRxMax !== undefined ? S.wfRxMax : -32, false); if (S.wfRxMin !== undefined) S.wfFromRx = true; try { wfLockPut(calRxKey(), false); } catch (e) {}
       /* Reset also returns the S-meter calibration to the universal S9 = -73 dBm
          reference (the value that matches other hams' meters). The owner picked the
          waterfall floor -110 / top -32; -73 is used instead of -32 for the S-meter
          because -32 dBm would read S9 far too hot (S9+41) and move the meter away
          from the standard. Change to -32 here if a device-specific calibration is wanted. */
-      S.smeterOffset = -73; try { localStorage.setItem("sdr_off", S.smeterOffset); } catch (e) {}
+      S.smCalManual = false; try { calForget(S.calKey || calRxKey()); } catch (e) {}
       var off = el("sdrOffset"); if (off) off.value = String(S.smeterOffset);
       try { drawSmeter(); } catch (e) {}
       try { drawCalRule(); } catch (e) {}
@@ -4167,6 +4333,102 @@
     wrap.appendChild(list);
     dbg.bandPicker = { bands: BANDS.length, label: btn.textContent };
   }
+  /* =========================================================================
+     FREQUENCY SUGGESTION  —  tells you what kind of signal typically lives
+     at whatever frequency you're tuned to. NO internet lookup needed.
+     Two categories:
+       • IN amateur (ham) bands → shows "amateur"
+       • OUT of amateur bands  → shows the actual service: military, airport,
+         commercial satellite, broadcast, etc.  Never mixed labels.
+     ========================================================================= */
+  function freqSuggest(hz) {
+    var mhz = hz / 1e6;
+
+    /* ---- Amateur (ham) bands — show simply "amateur" ---- */
+    /* 160m: 1.8–2.0MHz, 80m: 3.5–4.0MHz, 60m: 5.3–5.4MHz, 40m: 7.0–7.3MHz,
+       30m: 10.1–10.15MHz, 20m: 14.0–14.35MHz, 17m: 18.068–18.168MHz,
+       15m: 21.0–21.45MHz, 12m: 24.89–24.99MHz, 10m: 28.0–29.7MHz */
+    if (hz >= 1800000 && hz < 2000000) return "amateur";
+    if (hz >= 3500000 && hz < 4000000) return "amateur";
+    if (hz >= 5300000 && hz < 5450000) return "amateur";
+    if (hz >= 7000000 && hz < 7300000) return "amateur";
+    if (hz >= 10100000 && hz < 10150000) return "amateur";
+    if (hz >= 14000000 && hz < 14350000) return "amateur";
+    if (hz >= 18068000 && hz < 18168000) return "amateur";
+    if (hz >= 21000000 && hz < 21450000) return "amateur";
+    if (hz >= 24890000 && hz < 24990000) return "amateur";
+    if (hz >= 28000000 && hz < 29700000) return "amateur";
+
+    /* ---- OUT of amateur: show the actual service type ---- */
+    if (hz < 3000) return " — VLF / navy time signals";
+    if (hz < 30000) return " — LF / longwave broadcast / beacons";
+    if (hz < 530000) return " — MF / AM broadcast band";
+    if (hz < 1705000) return " — MF / AM broadcast band";
+    if (hz < 1800000) return " — MF / 160m amateur / maritime";
+    if (hz < 2000000) return " — MF / 160m amateur / maritime";
+    if (hz < 3500000) return " — MF/HF / 80m amateur / marine";
+    if (hz < 4000000) return " — HF / 80m amateur";
+    if (hz < 5330000) return " — HF / 60m amateur / shortwave";
+    if (hz < 5450000) return " — HF / 60m amateur";
+    if (hz < 7000000) return " — HF / 40m amateur / shortwave";
+    if (hz < 7300000) return " — HF / 40m amateur";
+    if (hz < 10100000) return " — HF / 30m amateur / shortwave";
+    if (hz < 10150000) return " — HF / 30m amateur";
+    if (hz < 14000000) return " — HF / 20m amateur / shortwave";
+    if (hz < 14350000) return " — HF / 20m amateur";
+    if (hz < 18068000) return " — HF / 17m amateur / shortwave";
+    if (hz < 18168000) return " — HF / 17m amateur";
+    if (hz < 21000000) return " — HF / 15m amateur / shortwave";
+    if (hz < 21450000) return " — HF / 15m amateur";
+    if (hz < 24890000) return " — HF / 12m amateur / shortwave";
+    if (hz < 24990000) return " — HF / 12m amateur";
+    if (hz < 28000000) return " — HF / 10m amateur / CB";
+    if (hz < 29700000) return " — HF / 10m amateur";
+
+    if (hz < 50000000) return " — VHF low / 6m amateur / VHF TV";
+    if (hz < 54000000) return " — VHF / 6m amateur";
+    if (hz < 88000000) return " — VHF low / TV channels 2-6";
+    if (hz < 108000000) return " — FM / broadcast radio";
+    if (hz < 137000000) return " — VHF / aviation band (air traffic)";
+    if (hz < 144000000) return " — VHF / government / maritime";
+    if (hz < 148000000) return " — VHF / 2m amateur";
+    if (hz < 174000000) return " — VHF high / public safety / 2m amateur";
+    if (hz < 216000000) return " — VHF / TV channels 7-13";
+    if (hz < 225000000) return " — VHF / land mobile / public safety";
+    if (hz < 400000000) return " — UHF / military aircraft / TV";
+    if (hz < 420000000) return " — UHF / government / land mobile";
+    if (hz < 450000000) return " — UHF / 70cm amateur / government";
+    if (hz < 470000000) return " — UHF / 70cm amateur / public safety";
+    if (hz < 512000000) return " — UHF / land mobile / public safety";
+    if (hz < 890000000) return " — UHF / TV channels 14-83";
+    if (hz < 960000000) return " — UHF / cellular / ISM 900 MHz";
+    if (hz < 1240000000) return " — L band / GPS / satellite";
+    if (hz < 1300000000) return " — L band / 23cm amateur";
+    if (hz < 2300000000) return " — S band / 13cm amateur / WiFi";
+    if (hz < 4000000000) return " — C band / satellite / WiFi";
+    if (hz < 6000000000) return " — C band / 5cm amateur / satellite";
+    if (hz < 8000000000) return " — X band / radar / satellite";
+    if (hz < 12000000000) return " — X band / 3cm amateur / radar";
+    if (hz < 18000000000) return " — Ku band / satellite";
+    if (hz < 27000000000) return " — Ka band / satellite";
+    if (hz < 40000000000) return " — Ka band / 1.25cm amateur / radar";
+    if (hz < 75000000000) return " — mm wave / experimental";
+    return "";
+  }
+
+  function sdrSuggestUpdate() {
+    var hz = S.freq || 0;
+    var txt = freqSuggest(hz);
+    var el = document.getElementById("sdrSuggest");
+    if (!el) return;
+    if (txt) {
+      el.textContent = "📡 " + txt;
+      el.classList.add("show");
+    } else {
+      el.classList.remove("show");
+    }
+  }
+
   function updateBandLabel() {
     var b = el("sdrBandBtn");
     if (b) { b.textContent = shortBand(S.freq); dbg.bandPicker = { bands: BANDS.length, label: b.textContent }; }
@@ -4507,17 +4769,21 @@
      nearly touching the clock) and squeezed the receiver list. Measure the real chrome:
      the tallest fixed/sticky element pinned to the top of the viewport that is not ours. */
   function topChromeBottom() {
-    /* The app's bar is #top. Measure it directly - and if its search-results overlay is open,
-       subtract that so we get the bar height, not the overlay. */
+    /* Chrome height = the LOWEST bottom edge of anything pinned to the top:
+       the #top bar (minus its search overlay when open) or a fixed banner
+       such as the weather alert. Measure bottoms, not heights, and never
+       short-circuit on #top alone - on phones the bar can sit below a
+       safe-area inset and grow after the first measure. */
+    var chrome = 0;
     var el2 = document.getElementById("top");
     if (el2 && el2.offsetHeight > 0) {
-      var h = el2.getBoundingClientRect().height;
+      var hb = el2.getBoundingClientRect().bottom;
       var res = document.getElementById("results");
-      if (res && res.offsetHeight > 0) h -= res.getBoundingClientRect().height;
-      if (h > 24) return Math.min(320, h);
+      if (res && res.offsetHeight > 0) hb -= res.getBoundingClientRect().height;
+      if (hb > chrome) chrome = hb;
     }
-    var maxB = 0, all;
-    try { all = document.querySelectorAll("body *"); } catch (e) { return 0; }
+    var all;
+    try { all = document.querySelectorAll("body *"); } catch (e) { return Math.min(320, chrome); }
     for (var i = 0; i < all.length; i++) {
       var e = all[i];
       if (e.id === "sdrView" || (e.closest && e.closest("#sdrView"))) continue;
@@ -4527,16 +4793,39 @@
       if (cs.display === "none" || cs.visibility === "hidden") continue;
       if (!e.offsetHeight || e.offsetHeight > 320) continue;
       var r = e.getBoundingClientRect();
-      if (r.height > 0 && r.top < 10 && r.bottom > maxB) maxB = r.bottom;
+      if (r.height > 0 && r.top < 10 && r.bottom > chrome) chrome = r.bottom;
     }
-    return maxB;
+    return Math.min(320, chrome);
   }
   function applyTopClearance() {
+    /* Install the watcher on first run, whatever the current measure is: the
+       top bar can grow after this (weather banner lands, safe-area settles,
+       webfonts swap). On phones the first measure often happens too early,
+       leaving the pad too small and the bar painting over the header row -
+       which hides the short battery/signal cluster. Re-pad whenever the
+       bar's height changes, and re-check a few times after showing. */
+    if (!applyTopClearance._w) {
+      applyTopClearance._w = true;
+      try {
+        var topEl = document.getElementById("top");
+        if (topEl && window.ResizeObserver) {
+          new ResizeObserver(function () { try { applyTopClearance(); } catch (e) {} }).observe(topEl);
+        }
+      } catch (e) {}
+      [600, 1800, 3500].forEach(function (ms) {
+        setTimeout(function () { try { applyTopClearance(); } catch (e) {} }, ms);
+      });
+    }
     var head = document.querySelector("#sdrView .sdr-head");
     if (!head) return;
+    var view = document.getElementById("sdrView");
+    if (view && view.scrollTop > 0) view.scrollTop = 0;
     var chrome = topChromeBottom();
-    if (!chrome) return;
-    var pad = Math.round(chrome) + 8;      /* a real gap under the header */
+    /* Never shrink below the current padding (the CSS floor): a stale
+       small measure must not pull the header back under the top bar. */
+    var floor = parseFloat(getComputedStyle(head).paddingTop) || 0;
+    var pad = Math.max(chrome ? Math.round(chrome) + 8 : 0, Math.round(floor));
+    if (!pad) return;      /* a real gap under the header */
     try { head.style.setProperty("padding-top", pad + "px", "important"); }
     catch (e) { head.style.paddingTop = pad + "px"; }
     dbg.topClearance = { chrome: Math.round(chrome), pad: pad };
@@ -4709,13 +4998,11 @@
          the step line - the app's own header already names the page - so the Connect
          button and the S-meter stay reachable without scrolling. */
       "@media (max-height:760px){" +
-      "#sdrView .sdr-head>*:not(.sdr-top){display:none!important}" +
-      "#sdrView .sdr-head{padding:55px 0 0!important}" +
+            "#sdrView .sdr-head{padding:55px 0 0!important}" +
       "#sdrFreq{font-size:40px!important}" +
       "#sdrZoomRow{margin:1px 0!important}" +
       "#sdrView .sdr-modes button{padding:2px 5px!important;font-size:11px!important}" +
-      "#sdrView .sdr-meter{padding:1px 0!important}" +
-      "}" +
+            "}" +
       "@media (max-height:600px){" +
       "#sdrFreq{font-size:34px!important}" +
       "#sdrView .sdr-top{margin:2px 0 0!important}" +
@@ -4748,6 +5035,10 @@
       "#sdrScanBtn{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;border:1px solid #2a3648;" +
       "background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanBtn.on{background:#0f2a1a;border-color:#1f6b3f;color:#5ef2a0}" +
+      "#sdrMeterBarBtn.on,#sdrMeterAnaBtn.on{background:#0f2a1a;border-color:#1f6b3f;color:#5ef2a0}" +
+      "#sdrView .sdr-meter{margin-bottom:18px!important}" +
+      "#sdrView .sdr-meter.analog-on #sdrLeds,#sdrView .sdr-meter.analog-on .sdr-track,#sdrView .sdr-meter.analog-on .sdr-lbl,#sdrView .sdr-meter.analog-on i,#sdrView .sdr-meter.analog-on b,#sdrView .sdr-meter.analog-on #sdrSScaleMark{display:none!important}" +
+      "#sdrFavOpenScan{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;border:1px solid #2a3648;background:#16202c;color:#9fe8ff;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}" +
       "#sdrScanInfo{flex:1 1 auto;min-width:0;font:11.5px/1.25 ui-monospace,Consolas,monospace;color:#8a94a6;" +
       "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
       "#sdrScanInfo.hot{color:#ffcc55}" +
@@ -5413,8 +5704,9 @@
     if (sync && sync !== "voice") return "";        /* data burst, not a talker */
     var call = "", name = "", dest = "", ts = "";
     if (mode === "DMR") {
-      call = (v.additional && v.additional.callsign) || "";
-      name = (v.additional && v.additional.fname) || "";
+      var a = v.additional || {};
+      call = a.callsign || "";
+      name = (((a.fname || "") + " " + (a.surname || "")).trim()) || a.name || "";
       var al = String(v.talkeralias || "");
       if (al) {
         var mm = /^([A-Z0-9]{3,})[\s,]+(.*)$/i.exec(al);
@@ -5426,9 +5718,17 @@
         dest = (String(v.type || "group").toLowerCase() === "direct" ? "ID " : "TG ") + v.target;
       }
       if (v.slot === 0 || v.slot === 1) ts = " TS" + (v.slot + 1);
+      /* RadioID record (enriched server-side): where they are */
+      var locParts = [];
+      var locKeys = ["city", "state", "country"];
+      for (var li = 0; li < locKeys.length; li++) {
+        var lv = a[locKeys[li]] ? String(a[locKeys[li]]).trim() : "";
+        if (lv) locParts.push(lv);
+      }
+      var loc = locParts.join(", ");
       var who = dvWho(call, name);
       if (!who) return "";
-      return "DMR" + ts + " \u00b7 " + who + (dest ? " \u2192 " + dest : "");
+      return "DMR" + ts + " \u00b7 " + who + (loc ? " \u00b7 " + loc : "") + (dest ? " \u2192 " + dest : "");
     }
     if (mode === "YSF") {
       call = String(v.source || "");
@@ -6505,7 +6805,10 @@ var SM_TAU = { off:      { a: 0,    r: 0 },
                slow:     { a: 1.00, r: 2.50 },
                xslow:    { a: 2.60, r: 5.00 } };
 function smRaw() {
-  return (S.smeterDb === null || S.smeterDb === undefined) ? null : S.smeterDb + S.smeterOffset;
+  if (S.smeterDb === null || S.smeterDb === undefined) return null;
+  if (S.smNative) { var mo = calGet(S.calKey || calRxKey()); return S.smeterDb + (mo && isFinite(mo.off) ? mo.off : 0); }
+  if (!S.smCalManual && S.smRxCal) { var f2 = S.freq || 0; var o2 = (f2 >= 30000000 && isFinite(S.smRxCal.vhf)) ? S.smRxCal.vhf : S.smRxCal.hf; if (isFinite(o2)) return S.smeterDb + o2; }
+  return S.smeterDb + S.smeterOffset;
 }
 function smSmoothStep(dt) {
   var t = smRaw();
@@ -6525,7 +6828,118 @@ function smStart() {
   _smTimer = setInterval(function () { if (smSmoothStep(0.05)) drawSmeter(); }, 50);
 }
 
-function drawSmeter() {
+function drawAnalogSmeter(dbm) {
+    var ana = false;
+    try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+    var cv = el("sdrAnalog");
+    if (!cv) return;
+    var tr = document.querySelector("#sdrView .sdr-track");
+    if (tr) tr.style.display = ana ? "none" : "";
+    var lb = document.querySelector(".sdr-meter .sdr-lbl");
+    if (lb) lb.style.display = ana ? "none" : "";
+    var _le = el("sdrLeds");
+    if (_le) _le.style.display = ana ? "none" : "";
+    var _mc = document.querySelector(".sdr-meter");
+    if (_mc) _mc.classList.toggle("analog-on", ana);
+    var _segs = document.querySelectorAll(".sdr-meter i");
+    for (var _si = 0; _si < _segs.length; _si++) _segs[_si].style.display = ana ? "none" : "";
+    cv.style.display = ana ? "block" : "none";
+    if (!ana) return;
+    var w = cv.clientWidth || 460, h = 104;
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var g = cv.getContext("2d");
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    /* warm backlit faceplate */
+    var grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, "#171208"); grd.addColorStop(1, "#050403");
+    g.fillStyle = grd;
+    g.shadowColor = "rgba(255,160,60,.28)"; g.shadowBlur = 4;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(7, 7, w - 14, h - 14, 10); else g.rect(7, 7, w - 14, h - 14);
+    g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,176,84,.32)"; g.lineWidth = 1.5; g.stroke();
+    var gls = g.createLinearGradient(0, 0, 0, h * 0.45);
+    gls.addColorStop(0, "rgba(255,220,170,.09)"); gls.addColorStop(1, "rgba(255,220,170,0)");
+    g.fillStyle = gls;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(7, 7, w - 14, h - 14, 10); else g.rect(7, 7, w - 14, h - 14);
+    g.fill();
+    var cx = w / 2, cy = h - 16, R = Math.min(w * 0.47, h - 22);
+    function posOf(su) { return su <= 9 ? su : 9 + Math.pow(su - 9, 1.5) * (6 / Math.pow(10, 1.5)); }
+    var su = (dbm + 127) / 6; if (su < 0) su = 0; if (su > 19) su = 19;
+    var pos = posOf(su);
+    function ang(p) { return (-88 + p / 15 * 176) * Math.PI / 180; }
+    function pt(p, rad) { var a = ang(p); return [cx + rad * Math.sin(a), cy - rad * Math.cos(a)]; }
+    function arcPath(p1, p2, rad) {
+      g.beginPath();
+      for (var p = p1; p <= p2 + 0.001; p += 0.2) {
+        var q = pt(Math.min(p, p2), rad);
+        if (p === p1) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]);
+      }
+      g.stroke();
+    }
+    /* scale arc: cream to S9, red beyond */
+    g.lineWidth = 2; g.lineCap = "round";
+    g.strokeStyle = "rgba(226,232,238,.60)";
+    arcPath(0, 9, R);
+    g.strokeStyle = "rgba(229,72,77,.90)";
+    arcPath(9, 15, R);
+    /* tick marks every S unit */
+    for (var s = 0; s <= 19; s++) {
+      var p1 = pt(posOf(s), R), p2 = pt(posOf(s), R - (s % 3 === 0 || s === 9 || s === 19 ? 7 : 4));
+      g.strokeStyle = s > 9 ? "rgba(229,72,77,.55)" : "rgba(226,232,238,.45)";
+      g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+    }
+    /* numbers inside the arc */
+    var ticks = [[0, "S"], [1, "1"], [3, "3"], [5, "5"], [7, "7"], [9, "9"], [9 + 20 / 6, "+20"], [9 + 40 / 6, "+40"], [19, "+60"]];
+    g.font = "700 11px ui-monospace,Consolas,monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (var i = 0; i < ticks.length; i++) {
+      var pp = posOf(ticks[i][0]);
+      var a = ang(pp);
+      var lx = cx + (R - 16) * Math.sin(a), ly = cy - (R - 16) * Math.cos(a);
+      if (lx < 10) lx = 10; if (lx > w - 10) lx = w - 10;
+      if (ly > h - 8) ly = h - 8;
+      var hi = ticks[i][0] > 9;
+      g.fillStyle = hi ? "#ffb84d" : "#e8e2d2";
+      g.fillText(ticks[i][1], lx, ly);
+    }
+    /* needle with counterweight tail */
+    var na = ang(pos);
+    var np = pt(pos, R - 2);
+    var tp = [cx - 9 * Math.sin(na), cy + 9 * Math.cos(na)];
+    g.strokeStyle = "#f5efdd"; g.lineCap = "round";
+    g.shadowColor = "rgba(255,244,200,.45)"; g.shadowBlur = 5;
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(tp[0], tp[1]); g.lineTo(cx, cy); g.stroke();
+    g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(np[0], np[1]); g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = "#14161a";
+    g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+    g.strokeStyle = "#d8cfb8"; g.lineWidth = 1.5; g.stroke();
+    g.font = "700 9px ui-monospace,Consolas,monospace"; g.textAlign = "left";
+    g.fillStyle = "rgba(255,200,130,.55)";
+    g.fillText("SIGNAL", 10, h - 6);
+  }
+  function applyMeterStyle() {
+    var ana = false;
+    try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+    var cv = el("sdrAnalog"), tr = document.querySelector("#sdrView .sdr-track");
+    if (cv) cv.style.display = ana ? "block" : "none";
+    if (tr) tr.style.display = ana ? "none" : "";
+    var bb = el("sdrMeterBarBtn"), ab = el("sdrMeterAnaBtn");
+    if (bb) bb.classList.toggle("on", !ana);
+    if (ab) ab.classList.toggle("on", ana);
+    try { drawSmeter(); } catch (e) {}
+  }
+  function drawSmeter() {
+    try { var _m = document.querySelector(".sdr-meter"), _md = el("sdrModes");
+    if (_m && _md && _md.parentNode && _m.previousElementSibling !== _md) _md.parentNode.insertBefore(_m, _md.nextSibling); } catch (e) {}
     var showed = (S.smDisp === null || !isFinite(S.smDisp)) ? smRaw() : S.smDisp;
     var dbm = (showed === null) ? DB_S0 : showed;
     var bar = el("sdrSmeterBar");
@@ -6541,6 +6955,7 @@ function drawSmeter() {
       Math.max(0, Math.min(100, (dbm + 127) / 114 * 100)).toFixed(1) + "%";
     var d = el("sdrDbm");
     if (d) d.textContent = dbm.toFixed(1) + " dBm";
+    try { drawAnalogSmeter(dbm); } catch (e) {}
   }
 
   /* ===================================================================
@@ -6654,10 +7069,13 @@ function drawSmeter() {
   fixMenuSheet();
 
   function clockTick() {
-    var c = el("sdrClock");
-    if (!c) return;
     var n = new Date();
-    c.textContent = ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2);
+    var h = n.getHours(), ap = h >= 12 ? "PM" : "AM", h12 = h % 12 || 12;
+    var timeOnly = h12 + ":" + ("0" + n.getMinutes()).slice(-2) + " " + ap;
+    var c = el("sdrHeadClock");
+    if (c) c.textContent = timeOnly;
+    var dcs = document.querySelectorAll(".devclock");
+    for (var i = 0; i < dcs.length; i++) dcs[i].textContent = timeOnly;
   }
 
   function wire() {
@@ -6683,14 +7101,13 @@ function drawSmeter() {
       if (st && +st > 0) S.step = +st;
       var zz = localStorage.getItem("sdr_zoom");
       if (zz && +zz >= 1) S.zoom = +zz;
-      var wmin = localStorage.getItem("sdr_wfmin"), wmax = localStorage.getItem("sdr_wfmax");
-      if (wmin !== null) S.wfMin = +wmin;
-      if (wmax !== null) S.wfMax = +wmax;
+      /* per-receiver levels default on */
       /* Once you set the waterfall window it is restored here AND applied on every
          receiver (see cfgApply). The safety auto-fit in queueFft() still re-fits any
          band whose real levels fall entirely outside the window, so a locked range
          never leaves a band looking dead. */
-  S.wfUser = localStorage.getItem("sdr_wfuser") === "1";
+  S.wfUser = false; S.wfFromRx = false; S.wfRxMin = undefined; S.wfRxMax = undefined;
+    try { localStorage.removeItem("sdr_wfuser"); localStorage.removeItem("sdr_wfmin"); localStorage.removeItem("sdr_wfmax"); } catch (e) {} /* legacy GLOBAL lock retired: locks are per-receiver now */
     } catch (e) {}
 
     /* sync the decoder window to the restored mode: voice modes hide it,
@@ -6772,10 +7189,10 @@ function drawSmeter() {
           ver.setAttribute("style", "font:600 10px/1.3 monospace;color:#5f7f8f;letter-spacing:.5px");
           ver.textContent = "WorldRadio v2.1224";
           host.appendChild(ver);
-          view.insertBefore(host, view.firstChild);
+          /* do not insert powerBar: it sat under the top tab bar and hid Power */
         }
         if (host && cb.parentNode !== host) {
-          host.appendChild(cb);
+          /* Power stays in the controls row (visible/tappable) */
           cb.classList.add("hdr");
         }
       } catch (e) {}
@@ -7235,6 +7652,9 @@ function drawSmeter() {
     r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini">\u2606 Save this frequency</button>';
     sheet.appendChild(r4);
     el("sdrFavSaveMenu").onclick = function (ev) { ev.stopPropagation(); sheetToggle(false); favSaveRow(true); };
+    /* Logs button inside the SDR settings sheet - opens the app-wide log view */
+    var lb = el("sdrLogsBtn");
+    if (lb) lb.onclick = function () { sheetToggle(false); try { setView("logs"); } catch (e) {} };
     scanModeLabel();
   }
   function scanSignalPct() {
@@ -7351,9 +7771,8 @@ function drawSmeter() {
                     '<b id="sdrScanMode"></b>';
     /* put the scan/favourites bar right under the S meter so it sits closer to
        the top, not anchored at the very bottom of the view */
-    var meterHost = el("sdrSmeterBar");
-    var ref = null;
-    if (meterHost) { ref = meterHost.closest ? meterHost.closest(".sdr-meter") : null; }
+    var ref = el("sdrWater"); while (ref && ref.parentNode && ref.parentNode.id !== "sdrView") ref = ref.parentNode;
+    if (!ref) { var meterHost = el("sdrSmeterBar"); if (meterHost) { ref = meterHost.closest ? meterHost.closest(".sdr-meter") : null; } }
     if (!ref) ref = el("sdrStatus");
     if (ref && ref.parentNode && ref.parentNode === host) {
       ref.parentNode.insertBefore(box, ref.nextSibling);
@@ -7368,7 +7787,101 @@ function drawSmeter() {
     /* the scanner row now exists: put the squelch + volume rows directly under it */
     try { sdrLiveAlways(); } catch (e) {}
     try { snapUnderScan(); } catch (e) {}
+  try { (function () {
+    var m = document.querySelector(".sdr-meter"), md = el("sdrModes");
+    if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
+    var sc = el("sdrScan"), sp = el("sdrWater"); while (sp && sp.parentNode && sp.parentNode.id !== "sdrView") sp = sp.parentNode;
+    if (sc && sp && sp.parentNode && sc.previousElementSibling !== sp) sp.parentNode.insertBefore(sc, sp.nextSibling);
+    try { (function () {
+      function rowOfW2(node) { var n = node, g = 0; while (n && g++ < 6) { if (n.classList && n.classList.contains("sdr-row")) return n; n = n.parentNode; } return null; }
+      var host2 = el("sdrView");
+      if (!host2 || !sc || sc.parentNode !== host2) return;
+      var wf = el("sdrWfRow");
+      var sq = rowOfW2(el("sdrSquelch"));
+      var vl = rowOfW2(el("sdrVol"));
+      if (sq) sq.id = sq.id || "sdrSqRow";
+      if (vl) vl.id = vl.id || "sdrVolRow";
+      if (wf && wf.parentNode !== host2) host2.insertBefore(wf, sc.nextSibling);
+      if (wf && wf !== sc.nextElementSibling) host2.insertBefore(wf, sc.nextSibling);
+      var ref2 = (wf && wf.parentNode === host2) ? wf : sc;
+      if (sq && sq.parentNode !== host2) host2.insertBefore(sq, ref2.nextSibling);
+      if (sq && sq.previousElementSibling !== ref2) host2.insertBefore(sq, ref2.nextSibling);
+      if (vl && vl.parentNode !== host2) host2.insertBefore(vl, sq ? sq.nextSibling : ref2.nextSibling);
+      if (vl && sq && vl.previousElementSibling !== sq) host2.insertBefore(vl, sq.nextSibling);
+      var rc = el("sdrRecCard");
+      if (rc && vl && rc.parentNode === host2 && rc.previousElementSibling !== vl) host2.insertBefore(rc, vl.nextSibling);
+    })(); } catch (e) {}
+  })(); } catch (e) {}
+  try { (function () {
+    function applyLocal() {
+      var ana = false;
+      try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+      var cv = el("sdrAnalog"), tr = document.querySelector("#sdrView .sdr-track"), lb = document.querySelector(".sdr-meter .sdr-lbl");
+      if (cv) cv.style.display = ana ? "block" : "none";
+      if (tr) tr.style.display = ana ? "none" : "";
+      if (lb) lb.style.display = ana ? "none" : "";
+      var bb = el("sdrMeterBarBtn"), ab = el("sdrMeterAnaBtn");
+      if (bb) bb.classList.toggle("on", !ana);
+      if (ab) ab.classList.toggle("on", ana);
+      try { drawSmeter(); } catch (e) {}
+    }
+    applyLocal();
+    var _mb = el("sdrMeterBarBtn"); if (_mb) _mb.onclick = function () { try { localStorage.setItem("sdr_meter_style", "bar"); } catch (e) {} applyLocal(); };
+    var _ma = el("sdrMeterAnaBtn"); if (_ma) _ma.onclick = function () { try { localStorage.setItem("sdr_meter_style", "analog"); } catch (e) {} applyLocal(); };
+  })(); } catch (e) {}
   }
+function meterStyleInit() {
+    try { (function () {
+      var m = document.querySelector(".sdr-meter"), md = document.getElementById("sdrModes");
+      if (m && md && md.parentNode && m.previousElementSibling !== md) md.parentNode.insertBefore(m, md.nextSibling);
+      var sc = document.getElementById("sdrScan"), sp = document.getElementById("sdrWater"); while (sp && sp.parentNode && sp.parentNode.id !== "sdrView") sp = sp.parentNode;
+      if (sc && sp && sp.parentNode && sc.previousElementSibling !== sp) sp.parentNode.insertBefore(sc, sp.nextSibling);
+      try { (function () {
+        function rowOfW(node) { var n = node, g = 0; while (n && g++ < 6) { if (n.classList && n.classList.contains("sdr-row")) return n; n = n.parentNode; } return null; }
+        var host2 = document.getElementById("sdrView");
+        if (!host2 || !sc || sc.parentNode !== host2) return;
+        var wf = document.getElementById("sdrWfRow");
+        var sq = rowOfW(document.getElementById("sdrSquelch"));
+        var vl = rowOfW(document.getElementById("sdrVol"));
+        if (sq) sq.id = sq.id || "sdrSqRow";
+        if (vl) vl.id = vl.id || "sdrVolRow";
+        if (wf && wf.parentNode !== host2) host2.insertBefore(wf, sc.nextSibling);
+        if (wf && wf !== sc.nextElementSibling) host2.insertBefore(wf, sc.nextSibling);
+        var ref2 = (wf && wf.parentNode === host2) ? wf : sc;
+        if (sq && sq.parentNode !== host2) host2.insertBefore(sq, ref2.nextSibling);
+        if (sq && sq.previousElementSibling !== ref2) host2.insertBefore(sq, ref2.nextSibling);
+        if (vl && vl.parentNode !== host2) host2.insertBefore(vl, sq ? sq.nextSibling : ref2.nextSibling);
+        if (vl && sq && vl.previousElementSibling !== sq) host2.insertBefore(vl, sq.nextSibling);
+        var rc = document.getElementById("sdrRecCard");
+        if (rc && vl && rc.parentNode === host2 && rc.previousElementSibling !== vl) host2.insertBefore(rc, vl.nextSibling);
+      })(); } catch (e) {}
+    })(); } catch (e) {}
+    try { (function () {
+      function applyLocal3() {
+        var ana = false;
+        try { ana = localStorage.getItem("sdr_meter_style") === "analog"; } catch (e) {}
+        var cv = document.getElementById("sdrAnalog"), tr = document.querySelector("#sdrView .sdr-track"), lb = document.querySelector(".sdr-meter .sdr-lbl");
+        if (cv) cv.style.display = ana ? "block" : "none";
+        if (tr) tr.style.display = ana ? "none" : "";
+        if (lb) lb.style.display = ana ? "none" : "";
+        var _le3 = document.getElementById("sdrLeds");
+        if (_le3) _le3.style.display = ana ? "none" : "";
+        var _mc3 = document.querySelector(".sdr-meter");
+        if (_mc3) _mc3.classList.toggle("analog-on", ana);
+        var _segs3 = document.querySelectorAll(".sdr-meter i");
+        for (var _sj = 0; _sj < _segs3.length; _sj++) _segs3[_sj].style.display = ana ? "none" : "";
+        var bb = document.getElementById("sdrMeterBarBtn"), ab = document.getElementById("sdrMeterAnaBtn");
+        if (bb) bb.classList.toggle("on", !ana);
+        if (ab) ab.classList.toggle("on", ana);
+        try { drawSmeter(); } catch (e) {}
+      }
+      applyLocal3();
+      var _mb3 = document.getElementById("sdrMeterBarBtn"); if (_mb3) _mb3.onclick = function () { try { localStorage.setItem("sdr_meter_style", "bar"); } catch (e) {} applyLocal3(); };
+      var _ma3 = document.getElementById("sdrMeterAnaBtn"); if (_ma3) _ma3.onclick = function () { try { localStorage.setItem("sdr_meter_style", "analog"); } catch (e) {} applyLocal3(); };
+    })(); } catch (e) {}
+  }
+  try { meterStyleInit(); } catch (e) {}
+  try { if (document.readyState !== "complete") window.addEventListener("load", function () { try { meterStyleInit(); } catch (e) {} }); } catch (e) {}
   /* ================= readable receiver picker =================
      The native <select> clipped its text on the phone (OS text scaling) and is unusable with
      hundreds of receivers. This draws our own button in the same row plus a full-screen list with
@@ -7899,13 +8412,20 @@ function drawSmeter() {
      Built at load so it is there before you connect, and the duplicate rows inside the
      hamburger sheet are hidden (they still hold the values the receiver is sent). */
   /* keep the squelch + volume pair immediately below the scanner row on the front page */
+  function moveMeterUnderModes() {
+    var meter = document.querySelector(".sdr-meter"), modes = el("sdrModes");
+    if (!meter || !modes || !modes.parentNode) return;
+    if (meter.previousElementSibling !== modes) modes.parentNode.insertBefore(meter, modes.nextSibling);
+    var scan = el("sdrScan");
+    if (scan && scan.parentNode === meter.parentNode && scan.previousElementSibling !== meter) meter.parentNode.insertBefore(scan, meter.nextSibling);
+  }
   function snapUnderScan() {
     var scan = el("sdrScan"), live = el("sdrLive");
     if (!scan || !live || !scan.parentNode) return;
     /* the waterfall block (floor/top sliders) sits between the scan bar and the
        squelch row, so anchor squelch beneath the waterfall block when present */
     var wfRow = el("sdrWfRow");
-    var ref = (wfRow && wfRow.parentNode === scan.parentNode) ? wfRow : scan;
+    var ref = el("sdrVolRow") || el("sdrSqRow") || ((wfRow && wfRow.parentNode === scan.parentNode) ? wfRow : scan);
     if (live.previousElementSibling === ref) return;
     ref.parentNode.insertBefore(live, ref.nextSibling);
   }
@@ -8190,7 +8710,7 @@ function drawSmeter() {
     btn.style.flex = "0 0 auto";
 
     if (clock && clock.parentNode === row) row.insertBefore(btn, clock.nextSibling);
-    else row.insertBefore(btn, pick);
+    else pick.parentNode.insertBefore(btn, pick);
 
     return true;
   }
@@ -8317,3 +8837,27 @@ function drawSmeter() {
     mo.observe(document.body, { childList: true, subtree: true });
   }
 })();
+
+/* Share the current frequency/mode/receiver into the chat composer. */
+window.sdrShareToChat = function () {
+  try {
+    var f = document.getElementById("sdrFreq");
+    var mhz = f ? f.textContent.trim() : "";
+    var mode = "";
+    var mb = document.querySelector("#sdrModes .on") || document.querySelector("#sdrModes .active") ||
+             document.querySelector("#sdrModes .sel") || document.querySelector('#sdrModes [aria-pressed="true"]');
+    if (mb) mode = mb.textContent.trim();
+    var rx = "";
+    var pk = document.getElementById("sdrPick");
+    if (pk && pk.selectedIndex >= 0 && pk.options[pk.selectedIndex]) rx = pk.options[pk.selectedIndex].textContent.trim();
+    var text = "\uD83C\uDFA7 Listening to " + mhz + " MHz" + (mode ? " (" + mode + ")" : "") + (rx ? " on " + rx : "");
+    if (window.openChat) window.openChat();
+    var fr = document.getElementById("chatFrame");
+    if (fr && fr.contentWindow) {
+      var msg = { type: "wr-share", text: text };
+      [150, 700, 1400, 2200, 3200].forEach(function (ms) {
+        setTimeout(function () { try { fr.contentWindow.postMessage(msg, "*"); } catch (e) {} }, ms);
+      });
+    }
+  } catch (e) {}
+};

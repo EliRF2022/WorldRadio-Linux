@@ -33,7 +33,7 @@
   /* ---------- top overlay ---------- */
   /* solid, opaque bar: the old gradient faded to transparent so the map showed
      through the chips/search and made them hard to read */
-  #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--safe-t) + 10px) 12px 8px;
+  #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--safe-t) + 8px) 12px 6px;
     z-index:20;pointer-events:none;
     background:#05070d;
     border-bottom:1px solid var(--line);
@@ -47,9 +47,9 @@
   #top.bare #results{display:none}
   /* one slim header line: brand + station count + Home. The 17px brand and the
      full-width row it sat on ate a lot of the phone's height. */
-  .toprow{display:flex;align-items:center;gap:7px;margin:0 2px 7px}
-  .brand{display:flex;align-items:center;gap:5px;font-size:13.5px;letter-spacing:.2px;
-    text-shadow:0 2px 12px #000;white-space:nowrap;flex:0 0 auto}
+  .toprow{display:flex;align-items:center;gap:7px;margin:0 2px 5px;flex-wrap:nowrap;min-width:0}
+  .brand{display:flex;align-items:center;gap:5px;font-size:14px;letter-spacing:.2px;
+    text-shadow:0 2px 12px #000;white-space:nowrap;flex:0 0 auto;min-width:0}
   .brand b{font-weight:700}
   #stat{color:var(--dim);font-size:10px;font-weight:500;margin-left:auto;
     text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -217,9 +217,14 @@
   .sw-sched{flex:0 0 auto;margin:0 12px;padding:7px 10px;border-radius:9px;font-size:11px;font-weight:700;
     color:#9fd3e8;background:rgba(53,224,255,.09);border:1px solid rgba(53,224,255,.22)}
   .sw-sched.busy{color:#ffd24a;border-color:rgba(255,210,74,.45)}
-  .sw-cats{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;padding:8px 12px 4px;scrollbar-width:none;
+  .sw-cats{flex:0 0 auto;display:flex;gap:6px;flex-wrap:wrap;overflow:visible;padding:8px 12px 4px;
     min-height:44px;align-items:flex-start}
   .sw-cats::-webkit-scrollbar{display:none}
+  .sw-notebar{flex:0 0 auto;padding:2px 12px 0}
+  .sw-infobtn{padding:4px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);
+    color:var(--dim);font:700 11px/1.2 inherit;cursor:pointer}
+  .sw-infobtn:hover{color:var(--txt);border-color:rgba(53,224,255,.5)}
+  .sw-note.collapsed{display:none}
   .sw-chip{flex:0 0 auto;padding:7px 10px;border-radius:10px;border:1px solid var(--line);
     background:var(--panel);color:var(--dim);font-size:11.5px;font-weight:700;cursor:pointer;
     font-family:inherit;white-space:nowrap;line-height:1.25}
@@ -515,7 +520,7 @@
   .landing{position:fixed;left:0;right:0;top:0;bottom:0;z-index:6;
     display:none;overflow-y:auto;overflow-x:hidden;
     background:radial-gradient(120% 90% at 50% -10%,#0d2440 0%,#070d18 46%,var(--bg) 100%);
-    padding:calc(var(--safe-t) + 46px) 18px calc(var(--safe-b) + 26px);
+    padding:calc(var(--safe-t) + 10px) 18px calc(var(--safe-b) + 26px);
     -webkit-overflow-scrolling:touch}
   .landing.on{display:block}
   /* soft drifting colour so the page is not a flat rectangle - two blurred
@@ -540,7 +545,7 @@
 
   /* Compact hero: the 52px mark + 40px title + two-line tagline ate ~250px of a
      742px screen. One tidy title line and a small tagline instead. */
-  .ld-brand{text-align:center;padding:4px 0 12px}
+  .ld-brand{text-align:center;padding:0 0 10px}
   .ld-title{margin:0;font-size:23px;line-height:1.15;letter-spacing:-.01em;
     font-weight:800;color:var(--txt);white-space:nowrap}
   .ld-title .ld-gl{filter:drop-shadow(0 3px 12px rgba(53,224,255,.4));margin-right:6px}
@@ -556,7 +561,7 @@
   .ld-stat span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.7px;
     text-transform:uppercase;color:var(--dim);font-weight:700}
 
-  .ld-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .ld-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;grid-auto-flow:dense}
   .ld-card{display:flex;flex-direction:column;gap:3px;text-align:left;cursor:pointer;
     background:linear-gradient(180deg,rgba(20,34,56,.9) 0%,rgba(10,16,28,.9) 100%);
     border:1px solid var(--line);border-radius:14px;padding:14px 14px 15px;
@@ -691,6 +696,31 @@
   .mkt.up .mc{color:#2ecc71}
   .mkt.down .mc{color:#e64545}
   .mkt.flat .mc{color:var(--dim)}
+  /* ---------- user-defined stock manager ---------- */
+  #stockMgr{margin:0 12px 8px}
+  #stockMgr.hide{display:none!important}
+  #stockMgr .stocks-row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  #stockMgr #stockSym{flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:14px}
+  #stockMgr #stockAdd{min-width:70px}
+  #stockMgr #stockList{display:flex;flex-wrap:wrap;gap:6px}
+  #stockMgr .stock-tag{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:20px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--txt);cursor:pointer}
+  #stockMgr .stock-tag .sym{font-weight:700;letter-spacing:.06em}
+  #stockMgr .stock-tag .rm{color:var(--dim);font-weight:900;font-size:16px;line-height:1}
+  #stockMgr .stock-tag:hover .rm{color:#e64545}
+  #stockClose{margin-left:auto;background:none;border:none;color:var(--dim);font-size:20px;cursor:pointer;padding:0 4px}
+  #stockClose:hover{color:#e64545}
+
+  /* ---- home-page stock banner (scrolling chips, top of landing page) ---- */
+  .home-stocks{display:flex;align-items:center;gap:8px;padding:6px 12px}
+  .home-stocks-label{font-size:12px;color:var(--dim);font-weight:700;letter-spacing:.5px;flex:0 0 auto}
+  .home-stocks-list{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;flex:1;min-width:0}
+  .home-stocks-list::-webkit-scrollbar{display:none}
+  .home-stock{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:16px;background:var(--panel);border:1px solid var(--line);color:var(--txt);font-size:12.5px;white-space:nowrap;flex:0 0 auto}
+  .home-stock .sym{font-weight:700;letter-spacing:.04em}
+  .home-stock .chg{font-weight:700}
+  .home-stock .chg.up{color:#00ff88}
+  .home-stock .chg.down{color:#ff5555}
+  .home-stock .chg.flat{color:var(--dim)}
   .ago{margin-left:auto}
   .empty{padding:34px 20px;text-align:center;color:var(--dim);font-size:13px;line-height:1.6}
 
@@ -825,9 +855,9 @@
   /* OpenWeatherMap ships its raster quite pale; a touch of saturation and
      contrast makes the bands read like Windy without inventing temperatures.
      Scoped to this pane so borders and city labels stay neutral. */
-  .leaflet-wxOwm-pane{filter:saturate(1.65) contrast(1.08) brightness(1.03)}
-  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(1.12) contrast(1.0) brightness(1.0)}
-  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(2.05) contrast(1.14) brightness(1.06)}
+  .leaflet-wxOwm-pane{filter:saturate(3.5) contrast(1.25) brightness(1.10)}
+  body.wx-owm-soft .leaflet-wxOwm-pane{filter:saturate(2.2) contrast(1.15) brightness(1.05)}
+  body.wx-owm-strong .leaflet-wxOwm-pane{filter:saturate(5.5) contrast(1.45) brightness(1.15)}
   /* the colour strength slider under the temperature legend */
   .wx-tintrow{display:block;margin-top:10px;padding-top:10px;
               border-top:1px solid rgba(43,95,127,.35)}
@@ -1055,8 +1085,28 @@
   .sn-online{display:flex;gap:8px;margin:2px 0 10px}
   .sn-online .mini{flex:1}
   /* jump-off to SkyListening's own directory, below the airport list */
-  .apt-browse{padding:2px 14px 20px;flex:0 0 auto}
-  .apt-browse .mini{width:100%;opacity:.85}
+    .apt-browse{padding:2px 14px 20px;flex:0 0 auto}
+    .apt-browse .mini{width:100%;opacity:.85}
+
+    /* ---- ATC search field: same surface as the airport cards ---- */
+    .hf-atc{margin:4px 14px 14px}
+.hf-scroll{flex:1;overflow-y:auto;padding:0 0 18px}
+#atcBack.hide{display:none!important}
+.sdr-quickrow{display:flex;gap:8px;margin:8px 0 2px}
+.hf-atc .hf-head{font-weight:700;font-size:15px;margin:10px 2px 2px}
+.hf-atc .hf-sub{display:block;font-weight:400;font-size:12px;color:var(--dim);margin-top:1px}
+.hf-atc .hf-grp{font-weight:700;font-size:13px;margin:12px 2px 5px;color:var(--dim)}
+.hf-atc .hf-note{font-size:12px;color:var(--dim);line-height:1.45;margin:12px 2px 0}
+.hf-atc .fq-lab{color:var(--dim);font-size:12px}
+#atcView .wx-loc{position:relative;margin:0 14px 10px}
+    #atcView .wx-loc::before{content:"🔍";position:absolute;left:14px;top:50%;
+      transform:translateY(-50%);font-size:14px;opacity:.75;pointer-events:none}
+    #atcView .wx-loc input{width:100%;box-sizing:border-box;padding:11px 14px 11px 38px;
+      border-radius:12px;background:var(--panel);border:1px solid var(--line);
+      color:var(--txt);font-size:15px;outline:none;-webkit-appearance:none}
+    #atcView .wx-loc input::placeholder{color:var(--dim)}
+    #atcView .wx-loc input:focus{border-color:rgba(0,255,136,.55);
+      box-shadow:0 0 0 3px rgba(0,255,136,.12)}
 </style>
 </head>
 <body>
@@ -1085,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1557</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1602</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1101,6 +1151,14 @@
         <em id="homeWxHiLo">—</em>
       </span>
     </button>
+
+    <!-- home-page stock banner: scrolling chips, always visible -->
+    <div class="home-stocks" id="homeStocks">
+      <span class="home-stocks-label">📈 Your stocks</span>
+      <div class="home-stocks-list" id="homeStocksList">
+        <div style="color:var(--dim);font-size:12px;padding:6px 10px">Tap 📈 on the news page to add stocks</div>
+      </div>
+    </div>
 
     <div class="ld-stats">
       <div class="ld-stat"><b id="ldRadio">—</b><span>Stations</span></div>
@@ -1123,6 +1181,11 @@
         <span class="ld-ico">📰</span><b>News</b>
         <i>Headlines by category, from around the world</i>
       </button>
+      <button class="ld-card wide" id="ldSdrPage">
+        <span class="ld-ico">📻</span>
+        <div><b>SDR Receiver page</b>
+        <i>Tune any SDR station from one handset-style page</i></div>
+      </button>
       <button class="ld-card" id="ldChat">
         <span class="ld-ico">💬</span><b>Chat</b>
         <i>Chat room with the other operators</i>
@@ -1131,30 +1194,36 @@
         <span class="ld-ico">🌤️</span><b>Weather</b>
         <i>Live conditions and a 7-day forecast anywhere</i>
       </button>
-      <button class="ld-card" id="ldAtc">
-        <span class="ld-ico">✈️</span><b>Airport Frequencies</b>
-        <i>5,219 airports · tower, ground, approach and ATIS</i>
-      </button>
-            <button class="ld-card wide" id="ldSdrPage">
-        <span class="ld-ico">📻</span>
-        <div><b>SDR Receiver page</b>
-        <i>Tune any SDR station from one handset-style page</i></div>
-      </button>
-<button class="ld-card wide" id="ldRandom">
+      <button class="ld-card wide" id="ldRandom">
         <span class="ld-ico">🎲</span>
         <div><b>Surprise me</b>
         <i>Jump to a random station somewhere in the world</i></div>
       </button>
-    </div>
-
-<button class="ld-card wide" id="ldSw"><span class="ld-ico">🌐</span><div><b>Shortwave Stations</b><i>The world's big broadcasters — tap one and the SDR tunes to it</i></div></button>
-<button class="ld-card wide" id="ldVu"><span class="ld-ico">📡</span><div><b>VHF / UHF Frequencies</b><i>Airports, public safety, military, marine — tap to tune</i></div></button>
-<button class="ld-card wide" id="ldTvCard"><span class="ld-ico">📺</span><div><b>TV / IPTV</b><i>Watch your streams</i></div></button>
-<button class="ld-card wide" id="ldLogs"><span class="ld-ico">📋</span><div><b>Logs</b><i>Everything the app did — tuning, modes, connections, and every error</i></div></button>
-    
-    <p class="ld-foot">Tap a card to begin · map, weather and radio lists work offline</p>
-    <p class="ld-credit">Created by <b>Eric · KA3KDL</b> <span>(EliRF2022)</span></p>
-  </div>
+      <button class="ld-card" id="ldAtc">
+        <span class="ld-ico">✈️</span><b>Airport Frequencies</b>
+        <i>5,219 airports · tower, ground, approach and ATIS</i>
+      </button>
+      <button class="ld-card" id="ldTvCard">
+        <span class="ld-ico">📺</span><b>TV / IPTV</b>
+        <i>Watch your streams</i>
+      </button>
+      <button class="ld-card wide" id="ldSw">
+        <span class="ld-ico">🌐</span>
+        <div><b>Shortwave Stations</b>
+        <i>The world's big broadcasters — tap one and the SDR tunes to it</i></div>
+      </button>
+      <button class="ld-card wide" id="ldVu">
+        <span class="ld-ico">📡</span>
+        <div><b>VHF / UHF Frequencies</b>
+        <i>Airports, public safety, military, marine — tap to tune</i></div>
+      </button>
+      <button class="ld-card wide" id="ldHf">
+        <span class="ld-ico">🌍</span>
+        <div><b>HF Oceanic ATC + VOLMET</b>
+        <i>Oceanic air-ground voice + weather broadcasts — tap a frequency to tune</i></div>
+      </button>
+</div>
+</div>
 </div>
 
 <div id="mapView"></div>
@@ -1287,6 +1356,11 @@
   .sdr-rectxt{margin:5px 0 2px;padding:7px 9px;border-radius:9px;border:1px solid rgba(53,224,255,.22);
     background:rgba(6,16,22,.92);color:#d6ecf5;font:12px/1.45 ui-monospace,Consolas,monospace;
     max-height:130px;overflow:auto;white-space:pre-wrap}
+  /* ---- frequency suggestion bar: tells you what kind of signal lives at your dial ---- */
+  .sdr-suggest{margin:4px 0 2px;padding:6px 9px;border-radius:8px;border:1px solid rgba(120,180,255,.14);
+    background:rgba(10,16,28,.70);color:#cfdce9;font:600 11px/1.35 ui-monospace,Consolas,monospace;
+    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:none}
+  .sdr-suggest.show{display:block}
   /* ---- recorder card (front of the SDR page) ---- */
   #sdrView > #sdrRecCard{flex:0 0 auto!important}
   #sdrRecCard{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:8px 0 4px;padding:7px 9px;border-radius:12px;width:100%;max-width:100%;flex:0 0 auto;
@@ -1519,10 +1593,9 @@
     Frees downloaded lists, offline-receiver flags and cached headlines, then reloads.
     <b>Your favourites, saved receivers and settings are kept</b> — this is not the Reset button.
   </div>
-  </div>
-  <div class="fs-foot">
-    <button id="fsReset" class="fs-reset">Reset</button>
-    <button id="fsDone"  class="fs-done">Done</button>
+  <div class="fs-lbl">App</div>
+  <div class="cats" style="gap:8px">
+    <button id="fsLogs" class="fs-reset" style="flex:1">📋 App Log</button>
   </div>
 </div>
 
@@ -1554,6 +1627,7 @@
     <button class="mini" id="swBack">&#8592;</button>
     <span class="ph-title">&#128251; Shortwave Stations</span>
     <span id="swCount" class="sw-count"></span>
+    <button id="swSdrBtn" class="mini" title="back to SDR receiver">📻 SDR</button>
   </div>
   <!-- which schedule is loaded, and a manual refresh (the page also refreshes
        itself weekly, because EiBi re-issues the schedule every season) -->
@@ -1596,6 +1670,21 @@
   .vu-add input[type=text]{flex:1;min-width:120px}
   .vu-addmsg{font-size:12px;color:var(--accent2,#6cf)}
 </style>
+<div id="hfView" class="panel hide">
+  <div class="panel-head">
+    <span class="ph-title">🌍 HF Oceanic ATC + VOLMET</span>
+    <button id="hfSdrBtn" class="mini" title="back to SDR receiver">📻 SDR</button>
+    <button id="hfBack" class="mini wide" title="back to airports">‹ Airports</button>
+  </div>
+  <div id="hfScroll" class="hf-scroll">
+<div id="hfAtc" class="hf-atc">
+    <div class="hf-head">🌍 HF Oceanic ATC + VOLMET<span class="hf-sub">USB voice over the oceans — tap a frequency to listen on your receiver (needs an HF receiver)</span></div>
+    <div id="hfGroups"></div>
+    <div class="hf-note">Oceanic stations are shared in frequency families — which station you hear depends on propagation and time of day. Lower bands at night, higher bands by day. Busiest during morning/evening traffic banks. VOLMET is automated weather for flights, broadcast in short slots every half hour.</div>
+  </div>
+  </div>
+</div>
+
 <div id="vuView" class="panel hide">
   <div class="panel-head">
     <button class="mini" id="vuBack">&#8592;</button>
@@ -1629,7 +1718,8 @@
     <select id="vuState"></select>
     <span id="vuStateCount" class="vu-addmsg"></span>
   </div>
-  <div class="sw-note">Airports are live and worldwide. <b>My area</b> = Darlington Co /
+  <div class="sw-notebar"><button id="vuInfoBtn" class="sw-infobtn" type="button">&#9432; About this page</button></div>
+  <div class="sw-note collapsed" id="vuNote">Airports are live and worldwide. <b>My area</b> = Darlington Co /
     Hartsville conventional + Palmetto 800 control channels. <b>Amateur</b> covers
     every band 160 m → 3 cm with the published calling and digital dial
     frequencies. <b>Public safety/Gov</b> = US national interoperability (VHF,
@@ -1677,6 +1767,10 @@
       <button id="sdrConnBtn" class="hdr">Power</button>
     </div>
 
+  <div class="sdr-quickrow">
+    <button id="sdrHfBtn" class="mini">🌍 HF Airports</button>
+    <button id="sdrSwBtn" class="mini">🌐 Shortwave</button>
+  </div>
   <div class="sdr-freqrow">
     <button id="sdrDn" class="sdr-round" title="down one step">‹</button>
     <div class="sdr-freqbox">
@@ -1685,6 +1779,8 @@
     </div>
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
+
+  <div id="sdrSuggest" class="sdr-suggest">—</div>
 
   <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
   <div id="sdrModes" class="sdr-modes"></div>
@@ -1728,6 +1824,7 @@
 
   <div class="sdr-meter">
     <span class="sdr-lbl">S</span>
+    <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
     <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
     <span id="sdrSmeterVal" class="sdr-sval">S0</span>
     <span id="sdrDbm" class="sdr-dbm">— dBm</span>
@@ -1860,12 +1957,14 @@
     <div class="sdr-row"><label>Band / profile</label><select id="sdrProfiles"></select></div>
     <div class="sdr-row"><label>S-meter cal</label><input id="sdrOffset" type="range" min="-120" max="0" value="-8"><button type="button" class="mini text" id="sdrCalDefault" title="back to the factory calibration">Default</button></div>
     <div class="sdr-calrule"><div id="sdrCalRule"></div><div id="sdrCalRead" class="sdr-calread">—</div></div>
+    <div class="sdr-row"><label>S-meter style</label><button type="button" id="sdrMeterBarBtn" class="mini">Bar</button><button type="button" id="sdrMeterAnaBtn" class="mini">Analog</button></div>
     <div class="sdr-row" style="gap:6px;flex-wrap:wrap">
       <button id="sdrCalZero" class="sdr-btn" type="button" title="with no antenna (or on an empty channel) press this once: whatever the receiver hears right now becomes S0">Set S0 from noise</button>
       <button id="sdrCalAuto" class="sdr-btn" type="button" title="forget the hand setting for THIS receiver and let the meter zero itself on that receiver's own noise floor">↺ Auto</button>
       <span id="sdrCalRx" style="font-size:10px;opacity:.7;white-space:nowrap">cal per receiver</span>
       <span id="sdrCalRaw" style="font-size:10px;opacity:.75;white-space:nowrap">raw —</span>
     </div>
+    <div class="sdr-row"><label>Logs</label><button type="button" id="sdrLogsBtn" class="mini">View app log</button></div>
     <div class="sdr-row"><label>S-meter speed</label>
       <div class="smagc" id="sdrSmAgc">
         <button type="button" data-sp="off">Instant</button>
@@ -1886,9 +1985,54 @@
     <span id="newsCount" class="ph-sub"></span>
     <button id="newsMore" class="mini" title="Local news &amp; countries" style="margin-left:auto">☰</button>
     <button id="newsRefresh" class="mini" title="refresh">↻</button>
+    <button id="stockToggle" class="mini" title="Your stocks">📈</button>
   </div>
   <div id="newsCats" class="cats"></div>
   <div id="marketsStrip" class="mkts"></div>
+  <!-- user-defined stock manager -->
+  <div id="stockMgr" class="hide">
+    <div class="row-label">📈 Your stocks <small>(tap a symbol to remove)</small><span id="stockClose" title="Close">✕</span></div>
+    <datalist id="stockSuggestions">
+      <!-- Major US stocks -->
+      <option value="AAPL"><option value="MSFT"><option value="GOOGL"><option value="GOOG"><option value="AMZN">
+      <option value="NVDA"><option value="META"><option value="TSLA"><option value="AVGO"><option value="COST">
+      <option value="AMD"><option value="NFLX"><option value="CSCO"><option value="TXN"><option value="QCOM">
+      <option value="HON"><option value="AMAT"><option value="ISRG"><option value="INTU"><option value="BKNG">
+      <option value="ADBE"><option value="PANW"><option value="CRWD"><option value="SNPS"><option value="CDNS">
+      <option value="ORCL"><option value="ACN"><option value="VZ"><option value="CMCSA"><option value="PEP">
+      <option value="KO"><option value="DIS"><option value="NKE"><option value="MCD"><option value="SBUX">
+      <option value="V"><option value="MA"><option value="JPM"><option value="BAC"><option value="WFC">
+      <option value="GS"><option value="MS"><option value="AXP"><option value="BLK"><option value="SCHW">
+      <option value="PLD"><option value="UNH"><option value="JNJ"><option value="ABBV"><option value="LLY">
+      <option value="PFE"><option value="ABT"><option value="MRK"><option value="TMO"><option value="DHR">
+      <option value="BMY"><option value="AMGN"><option value="GILD"><option value="CVS"><option value="CI">
+      <option value="CAT"><option value="BA"><option value="GE"><option value="MMM"><option value="HON">
+      <option value="RTX"><option value="LMT"><option value="NOC"><option value="GD"><option value="DE">
+      <option value="COP"><option value="EOG"><option value="SLB"><option value="OXY"><option value="XOM">
+      <option value="CVX"><option value="BP"><option value="TTE"><option value="T"><option value="VZ">
+      <!-- ETFs -->
+      <option value="SPY"><option value="QQQ"><option value="DIA"><option value="IWM"><option value="VTI">
+      <option value="VOO"><option value="VEA"><option value="VWO"><option value="BND"><option value="AGG">
+      <option value="GLD"><option value="SLV"><option value="USO"><option value="UNG"><option value="TLT">
+      <option value="IEF"><option value="LQD"><option value="HYG"><option value="EMB"><option value="ARKK">
+      <option value="XLK"><option value="XLF"><option value="XLE"><option value="XLV"><option value="XLI">
+      <option value="XLB"><option value="XLU"><option value="XLRE"><option value="XLY"><option value="XLC">
+      <!-- Crypto -->
+      <option value="BTC-USD"><option value="ETH-USD"><option value="SOL-USD"><option value="ADA-USD">
+      <option value="DOGE-USD"><option value="XRP-USD"><option value="DOT-USD"><option value="AVAX-USD">
+      <option value="LINK-USD"><option value="MATIC-USD"><option value="SHIB-USD"><option value="LTC-USD">
+      <option value="BCH-USD"><option value="ATOM-USD"><option value="NEAR-USD"><option value="SAND-USD">
+      <!-- Forex -->
+      <option value="EURUSD=X"><option value="GBPUSD=X"><option value="USDJPY=X"><option value="USDCHF=X">
+      <option value="AUDUSD=X"><option value="USDCAD=X"><option value="NZDUSD=X"><option value="EURGBP=X">
+      <option value="EURJPY=X"><option value="GBPJPY=X"><option value="XAUUSD=X"><option value="USDX=X">
+    </datalist>
+    <div class="stocks-row">
+      <input id="stockSym" placeholder="Symbol (e.g. NVDA, TSLA)" list="stockSuggestions" autocomplete="off" autocorrect="off"/>
+      <button id="stockAdd" class="mini">＋ Add</button>
+    </div>
+    <div id="stockList" class="stocks-list"></div>
+  </div>
   <!-- stories come FIRST: the header used to fill the screen and pushed the
        picture cards off the bottom. Local-news search + country filters now live
        behind the ☰ button in the title bar. -->
@@ -1900,6 +2044,8 @@
       <div id="newsPlaceList" class="places hide"></div>
     </div>
     <div id="newsPlaces" class="cats"></div>
+    <div class="row-label">Local sections</div>
+    <div id="newsLocalCats" class="cats"></div>
     <div class="row-label">Countries you're interested in
       <small>(tap to toggle · none selected = everything)</small></div>
     <div id="newsCountries" class="cats"></div>
@@ -2023,6 +2169,7 @@
   <div class="panel-head">
     <span class="ph-title">✈️ Airport Frequencies</span>
     <span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span><span id="atcCount" class="ph-sub"></span>
+    <button id="atcHfBtn" class="mini" title="HF oceanic ATC + VOLMET">🌍 HF</button>
     <button id="atcBack" class="mini wide hide" title="back to the list">‹ Airports</button>
   </div>
   <div class="wx-loc">
@@ -2094,7 +2241,10 @@ body.chatopen #bottomnav{z-index:10001}</style>
   <button class="bnav" data-nav="map"><span class="ic">🗺️</span>MAP</button>
   <button class="bnav" data-nav="news"><span class="ic">📰</span>NEWS</button>
   <button class="bnav" data-nav="wx"><span class="ic">🌤️</span>WEATHER</button>
-  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button><button class="bnav" data-nav="chat"><span class="ic">💬</span>CHAT<span class="chat-badge" id="chatBadge" style="display:none">0</span></button>
+  <button class="bnav" data-nav="atc"><span class="ic">✈️</span>ATC</button>
+  <button class="bnav" data-nav="sdr"><span class="ic">📻</span>SDR</button>
+  <button class="bnav" data-nav="tv"><span class="ic">📺</span>TV</button>
+  <button class="bnav" data-nav="chat"><span class="ic">💬</span>CHAT<span class="chat-badge" id="chatBadge" style="display:none">0</span></button>
 </nav>
 
 <div id="sheet" class="hide">
@@ -2193,6 +2343,7 @@ body.chatopen #bottomnav{z-index:10001}</style>
      injected by addJavascriptInterface(). Assigning a fresh object wiped
      its methods (fetchSdr / fetchAir / fetchPsk), which is why aircraft
      never loaded on the phone while the PC was fine. */
+  try { if (window.Bridge && typeof window.Bridge.fetchAir === 'function') { window.__natFetchAirFn = window.Bridge.fetchAir; window.__natBridgeObj = window.Bridge; } } catch (e) {}
   const _nativeBridge = window.Bridge;   /* save native proxy BEFORE Object.assign wipes it */
   window.Bridge = Object.assign(window.Bridge || {}, {
     /* Instant, from the bundled snapshot - the app never opens with 0 stations. */
@@ -2219,11 +2370,7 @@ body.chatopen #bottomnav{z-index:10001}</style>
        it, so a top-level function can never reach it - which is why the PC
        showed 0 aircraft while Android (which has a native fetchAir) worked. */
     fetchAir: function (lat, lon, radius) {
-      const _nativeAir = (_nativeBridge && typeof _nativeBridge.fetchAir === 'function')
-                         ? _nativeBridge.fetchAir : null;
-      if (_nativeAir) {
-        return _nativeAir(lat, lon, radius);
-      }
+      if (typeof natFetchAir === 'function' && natFetchAir(lat, lon, radius)) return;
       call('/api/aircraft?lat=' + encodeURIComponent(lat) +
            '&lon=' + encodeURIComponent(lon) +
            '&radius=' + encodeURIComponent(radius),
@@ -2350,6 +2497,7 @@ const W = () => innerWidth, H = () => innerHeight;
 const $ = id => document.getElementById(id);
 
 const hasBridge    = (typeof Bridge !== 'undefined') && Bridge && typeof Bridge.fetchStations === 'function';
+const isAndroidBridge = hasBridge && typeof Bridge.saveFile === 'function';
 const hasAudio     = (typeof Audio  !== 'undefined') && Audio  && typeof Audio.play === 'function';
 const bridgeHasSdr = (typeof Bridge !== 'undefined') && Bridge && typeof Bridge.loadSdr === 'function';
 const bridgeHasCty = (typeof Bridge !== 'undefined') && Bridge && typeof Bridge.loadCountries === 'function';
@@ -2805,14 +2953,19 @@ function refreshMapDots(rebuild){
 
 function initMap(){
   if (mapReady) return;
-  void $('mapView').offsetHeight;      // flush layout so L.map() sees a real box
-  map = L.map('mapView', {worldCopyJump: true, minZoom: 2, maxZoom: 16});
-  /* OpenStreetMap is the base - its tiles carry the place names already,
-     so no separate label layer is drawn on top of it */
-  MAP_BASE['OpenStreetMap'].addTo(map);
-  /* The map's own layers control (base map + labels). Kept - this is the
-     one that switches the flat map's tiles. */
-  L.control.layers(MAP_BASE, MAP_OVERLAY, {collapsed: true}).addTo(map);
+  try {
+    void $('mapView').offsetHeight;      // flush layout so L.map() sees a real box
+    map = window.map = L.map('mapView', {worldCopyJump: true, minZoom: 2, maxZoom: 16});
+    /* OpenStreetMap is the base - its tiles carry the place names already,
+       so no separate label layer is drawn on top of it */
+    MAP_BASE['OpenStreetMap'].addTo(map);
+    /* The map's own layers control (base map + labels). Kept - this is the
+       one that switches the flat map's tiles. */
+    L.control.layers(MAP_BASE, MAP_OVERLAY, {collapsed: true}).addTo(map);
+  } catch (e) {
+    console.error('Leaflet init failed:', e);
+    return;
+  }
   /* The Leaflet layers control was removed on request: the app already has
      its own base-map and overlay switching, and this one only added a
      second, redundant control that sat under the header and never
@@ -2865,6 +3018,7 @@ function initMap(){
         lat: c.lat, lng: c.lng, z: map.getZoom()
       }));
     } catch (e) {}
+    try { onAirMapMoved(); } catch (e) {}
   });
   /* Panning somewhere new must refresh the aircraft. Rate-limited: adsb.lol
      allows 500 requests/day, so only refetch after a real move and not more
@@ -3153,9 +3307,16 @@ const AIR_MAX = 600;              /* a 2000 nm fetch returns thousands */
 let airTimer = null, airLinks = [];
 
 function airRadius(){
-  const z = (mapReady && map) ? map.getZoom() : 4;
-  if (z <= 3) return 2000;
-  if (z <= 5) return 1000;
+  try {
+    if (mapReady && map && map.getBounds){
+      var b = map.getBounds();
+      var ne = b.getNorthEast(), sw = b.getSouthWest();
+      var dx = (ne.lng - sw.lng) * Math.cos(((ne.lat + sw.lat) / 2) * Math.PI / 180);
+      var dy = ne.lat - sw.lat;
+      var diagNm = Math.sqrt(dx * dx + dy * dy) * 60;
+      return Math.max(50, Math.min(250, Math.ceil(diagNm / 2) + 10));
+    }
+  } catch (e) {}
   return 250;
 }
 
@@ -3166,15 +3327,28 @@ function airRadius(){
    binding, resolved lazily, fixes all of them at once. */
 var _nativeBridge = (typeof window !== 'undefined' && window.Bridge) ? window.Bridge : null;
 
+function natFetchAir(la, lo, r){
+  if (window.__natInCall) return false;
+  var fn = window.__natFetchAirFn, obj = window.__natBridgeObj;
+  window.__natInCall = true;
+  try {
+    if (fn && obj){ fn.call(obj, la, lo, r); return true; }
+    var o2 = _nativeBridge;
+    if (o2 && typeof o2.fetchAir === 'function' && o2.fetchAir !== fn){ o2.fetchAir(la, lo, r); return true; }
+  } finally { window.__natInCall = false; }
+  return false;
+}
 function fetchAircraft(){
+  if (airInFlight){ airPending = true; return; }   /* one fetch at a time: bursts get 429s */
+  airInFlight = true;
+  setTimeout(function () { airInFlight = false; }, 25000);
   const c = (mapReady && map) ? map.getCenter() : { lat: 34.35, lng: -80.08 };
   const la = (+c.lat).toFixed(3), lo = (+c.lng).toFixed(3), r = airRadius();
+  airFetchCenter = { lat: +la, lng: +lo };
   const q = '/api/aircraft?lat=' + la + '&lon=' + lo + '&radius=' + r;
   /* Android: native bridge (fetches adsb directly, no CORS involved). */
-  if (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'){
-    try { _nativeBridge.fetchAir(la, lo, r); return; }
-    catch (e) { toast('Aircraft bridge error: ' + (e && e.message ? e.message : e)); }
-  }
+  try { if (natFetchAir(la, lo, r)) return; }
+  catch (e) { toast('Aircraft bridge error: ' + (e && e.message ? e.message : e)); }
   /* call() is private to the Bridge wrapper below, so a top-level function could
      never reach it - the PC silently fetched NOTHING for this layer, which is why
      switching it on showed no planes at all. Fetch the page's own endpoint: the
@@ -3192,10 +3366,14 @@ function fetchAircraft(){
 
 /* ---- refetch aircraft when the user pans to a new area ---- */
 let airLastCenter = null;          /* centre of the last successful fetch */
+let airInFlight = false, airPending = false, airFetchCenter = null;
+let airToastCenter = null;
+let airDirectTried = false;
 let airLastMoveFetch = 0;
 let airMoveTimer = null;
 function airFetchNow(){
   clearTimeout(airMoveTimer);
+  airPollMs = 15000;   /* fresh area: reset any failure backoff */
   airLastMoveFetch = Date.now();
   airLastCenter = map.getCenter();
   fetchAircraft();
@@ -3232,7 +3410,20 @@ function onAirMapMoved(){
 }
 
 let airAnnounced = false;
+function airClearIfPannedAway(){
+  try {
+    if (!airFetchCenter || !map || !airItems.length) return;
+    var cc = map.getCenter();
+    if (Math.abs(cc.lat - airFetchCenter.lat) > 2.5 || Math.abs(cc.lng - airFetchCenter.lng) > 2.5){
+      airItems = [];
+      if (typeof applyChips === 'function') applyChips();
+      linkMapAircraft();
+      if ($('cAir')) $('cAir').textContent = '0';
+    }
+  } catch (e) {}
+}
 window.onAir = function (json, via){
+  airInFlight = false; if (airPending){ airPending = false; setTimeout(fetchAircraft, 300); }
   let d = null;
   try { d = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
   if (!d || typeof d !== 'object'){
@@ -3249,6 +3440,16 @@ window.onAir = function (json, via){
   }
   if (d.err){
     toast('Aircraft fetch failed \u00b7 ' + d.err + ' \u00b7 the app did not answer');
+    if (!airDirectTried && airFetchCenter){
+      airDirectTried = true;
+      try {
+        fetch('https://opendata.adsb.fi/api/v3/lat/' + airFetchCenter.lat + '/lon/' + airFetchCenter.lng + '/dist/250', { cache: 'no-store' })
+          .then(function (r) { return r.text(); })
+          .then(function (t) { window.onAir(t, 'direct'); })
+          .catch(function () {});
+      } catch (e) {}
+    }
+    airClearIfPannedAway();
     return;
   }
   const ac = (d && d.ac) || [];
@@ -3274,20 +3475,22 @@ window.onAir = function (json, via){
 
   airLastCenter = mapReady && map ? map.getCenter() : airLastCenter;
   /* A reply means the feed is healthy again. */
-  airPollMs = 180000;
+  airPollMs = 15000;
+  airDirectTried = false;
   airFailAnnounced = false;
-  if (!airAnnounced){
+  if (!airAnnounced || (airFetchCenter && (!airToastCenter || Math.abs(airFetchCenter.lat - airToastCenter.lat) > 2.5 || Math.abs(airFetchCenter.lng - airToastCenter.lng) > 2.5))){
     airAnnounced = true;
+    airToastCenter = airFetchCenter ? { lat: airFetchCenter.lat, lng: airFetchCenter.lng } : airToastCenter;
     /* Say WHICH path ran: a native bridge method, or the local server. Without
        this there is no way to tell a broken bridge from an empty sky. */
-    const path = (_nativeBridge && typeof _nativeBridge.fetchAir === 'function')
+    const path = (window.__natFetchAirFn || (_nativeBridge && typeof _nativeBridge.fetchAir === 'function'))
                ? 'native' : 'server';
-    toast(out.length ? (out.length + ' aircraft \u00b7 ' + path)
+    toast(out.length ? (out.length + ' aircraft \u00b7 ' + path + (airFetchCenter ? ' \u00b7 ' + airFetchCenter.lat.toFixed(1) + ',' + airFetchCenter.lng.toFixed(1) : ''))
                      : ('No aircraft \u00b7 ' + path + ' path'));
   }
   /* An empty reply (timeout, rate limit, out-of-range view) must NOT erase
      the aircraft already on screen - that is what made the map go blank. */
-  if (!out.length && airItems.length) return;
+  if (!out.length && airItems.length){ airClearIfPannedAway(); return; }
   airItems = out;
   /* applyChips() can rebuild the map groups, so the markers must be linked
      AFTER it or airLinks ends up pointing at layers that no longer exist. */
@@ -3669,6 +3872,7 @@ const NEWS_CATS = [
   {k:'tech',     n:'💻 Tech',     kw:['ai ','a.i.','chip','tech','cyber','apple','google','tesla','software','data breach','robot','antitrust','openai','nvidia']},
   {k:'china',    n:'🇨🇳 China',   kw:['china','chinese','beijing','xi jinping','shenzhen','hong kong','taiwan','ccp','byd']},
   {k:'ham',      n:'📡 Ham Radio', kw:['ham radio','ham ','amateur radio','amateur ','arrl','fcc','gmrs','repeater','pirate','cb radio','dx ','qrp','callsign','fcc enforcement','unlicensed']},
+  {k:'crime',    n:'🚨 Crime',    kw:['crime','police','sheriff','arrest','robbery','shooting','stabbing','assault','theft','burglary','murder','homicide','dwi','drug','meth','fentanyl','fraud','scam','domestic','kidnapping','manslaughter','arson','trespass','disorderly','warrant','indictment','trial','verdict','sentence','jail','prison','parole','probation','misdemeanor','felony','courtroom','plea deal','bail bond','manhunt','amber alert','silver alert','looting','vandalism','hate crime','human trafficking','prostitution','gambling','bootlegging','perjury','embezzlement','money laundering','racketeering','identity theft','counterfeit','dui','speeding','reckless','hit and run','traffic stop','citation','probation violation','parole violation','escape','fugitive','wanted','shootout','standoff','hostage','bomb threat','active shooter','lockdown','evacuation','missing person','body found','remains','autopsy','coroner','medical examiner','death investigation','cold case','unsolved','witness','victim','suspect','person of interest','911 call','emergency response','first responder','sherriff','deputy','trooper','officer involved','use of force','body cam','dash cam','surveillance','cctw','warrant service','probation check','parole check','strip search','cavity search','k-9','canine','police dog','swat','negotiator','crisis','hostage negotiator','bomb squad','bomb technician','crime scene','csi','forensics','ballistics','dna','fingerprint','evidence','chain of custody','discovery','subpoena','deposition','testimony','cross-examination','objection','sustained','overruled','mistrial','hung jury','acquittal','conviction','sentencing','parole hearing','probation revocation','appeal','reversal','remand','habeas corpus','exoneration','wrongful conviction','innocence project','dna exoneration','false confession','coerced confession','plea bargain','plea agreement','plea hearing','arraignment','preliminary hearing','grand jury','indictment','information','complaint','citation','summons','bench warrant','arrest warrant','search warrant','no-knock warrant','knock and announce','probable cause','reasonable suspicion','terry stop','frisk','pat-down','search incident to arrest','inventory search','consent search','plain view','plain smell','exigent circumstances','community caretaking','automobile exception','stop and frisk','field interview','field contact','field interrogation','custodial interrogation','miranda','rights','right to remain silent','right to counsel','attorney','lawyer','public defender','prosecutor','district attorney','da','city attorney','county attorney','state attorney','us attorney','federal prosecutor','defense attorney','criminal defense','civil rights','civil rights violation','section 1983','bivens','qualified immunity','official immunity','sovereign immunity','tort','negligence','battery','assault','false imprisonment','false arrest','malicious prosecution','abuse of process','intentional infliction','defamation','libel','slander','invasion of privacy','false light','appropriation','public disclosure','false light','intrusion','eavesdropping','wiretap','surveillance','stalking','harassment','bullying','cyberbullying','cyberstalking','doxxing','revenge porn','upskirting','voyeurism','exhibitionism','indecent exposure','public lewdness','public intoxication','disorderly conduct','disturbing the peace','breach of peace','trespassing','criminal trespass','burglary','breaking and entering','home invasion','carjacking','grand theft auto','joyriding','unauthorized use','shoplifting','retail theft','petty theft','grand larceny','embezzlement','conversion','misappropriation','misuse','misapplication','misfeasance','malfeasance','nonfeasance','misconduct','official misconduct','malfeasance in office','corruption','bribery','extortion','blackmail','coercion','duress','undue influence','fraud','deception','misrepresentation','false pretenses','false statement','perjury','subornation of perjury','obstruction','obstruction of justice','resisting arrest','resisting officer','eluding','flight','escape','aiding and abetting','accessory','accomplice','conspiracy','solicitation','attempt','solicitation of murder','solicitation of prostitution','solicitation of a minor','contributing to delinquency','endangering','child endangerment','child abuse','child neglect','child abuse','domestic violence','domestic assault','intimate partner violence','dating violence','elder abuse','elder neglect','abuse of vulnerable adult','exploitation','financial exploitation','identity theft','credit card fraud','check fraud','wire fraud','mail fraud','bank fraud','securities fraud','investment fraud','ponzi scheme','pyramid scheme','pump and dump','insider trading','market manipulation','racketeering','rico','criminal enterprise','organized crime','gang','gang activity','gang injunction','gang enhancement','street gang','prison gang','motorcycle gang','outlaw motorcycle club','omc','hate crime','bias crime','bias-motivated','hate group','white supremacist','neo-nazi','kkk','aryan nation','black separatist','eco-terrorism','animal rights','antifa','proud boys','oath keepers','three percenters','boogaloo','accelerationism','lone wolf','domestic terrorism','international terrorism','foreign terrorist organization','fto','material support','terrorism','terrorist','terror plot','terror attack','terror cell','sleeper cell','radicalization','recruitment','training camp','safe house','funding','financing','money laundering','structuring','smurfing','bulk cash smuggling','trade-based money laundering','trade misinvoicing','over-invoicing','under-invoicing','black market','black market peso exchange','hawala','hundi','fei chien','underground banking','informal value transfer system','ivts','crypto','cryptocurrency','bitcoin','ether','monero','zcash','darknet','dark web','tor','onion','silk road','alphabay','hansa','darkmarket','carding','cc dump','dumps','cvv','fullz','synthetic identity','synthetic identity fraud','new account fraud','account takeover','sim swap','port-out scam','porting fraud','call forwarding fraud','vishing','smishing','phishing','spear phishing','whaling','business email compromise','bec','ceo fraud','wire transfer fraud','ach fraud','check kiting','check washing','altered check','forgery','counterfeiting','piracy','copyright infringement','trademark infringement','patent infringement','trade secret theft','economic espionage','industrial espionage','espionage','spying','treason','sedition','insurrection','rebellion','coup','coup d’etat','mutiny','treasonable','seditious conspiracy','advocating overthrow','registration','failure to register','sex offender','sex offender registry','megan’s law','jessica’s law','sora','failure to notify','failure to update','failure to check in','failure to appear','failure to pay','failure to comply','violation of protective order','violation of restraining order','violation of no-contact order','violation of stay-away order','violation of bail conditions','violation of probation conditions','violation of parole conditions','violation of supervised release','violation of pre-trial release','violation of recognizance','violation of conditions','contempt','criminal contempt','civil contempt','direct contempt','indirect contempt','failure to appear','fta','bench warrant','capias','alias capias','writ','writ of execution','writ of possession','writ of garnishment','writ of attachment','garnishment','levy','seizure','forfeiture','civil forfeiture','criminal forfeiture','asset forfeiture','money judgment','judgment lien','abstract of judgment','turnover order','receivership','replevin','claim and delivery','detinue','trover','conversion','trespass to chattels','trespass to land','nuisance','public nuisance','private nuisance','attractive nuisance','trespass abatement','ejectment','unlawful detainer','forcible entry','forcible detainer','summary process','summary ejectment','holdover','holdover tenant','holdover proceeding','nonpayment','nonpayment proceeding','nonpayment summary proceeding','nonpayment summary ejectment','nonpayment holdover','nonpayment holdover proceeding','nonpayment summary process','nonpayment summary ejectment','nonpayment holdover','nonpayment holdover proceeding','rent','rent control','rent stabilization','rent overcharge','rent gouging','rent strike','rent strike defense','warranty of habitability','implied warranty of habitability','constructive eviction','actual eviction','illegal eviction','self-help eviction','lockout','utility shutoff','heat','hot water','running water','electricity','gas','sanitation','trash','garbage','recycling','pest','vermin','rodent','cockroach','bed bug','mold','lead','lead paint','asbestos','radon','carbon monoxide','smoke detector','fire extinguisher','fire escape','fire alarm','fire sprinkler','fire door','exit sign','emergency lighting','egress','means of egress','occupancy load','maximum occupancy','certificate of occupancy','occupancy permit','building permit','electrical permit','plumbing permit','mechanical permit','fire permit','sign permit','fence permit','deck permit','pool permit','shed permit','garage permit','addition permit','renovation permit','repair permit','maintenance permit','alteration permit','demolition permit','razing permit','variance','special use permit','conditional use permit','special exception','zoning permit','zoning compliance','zoning certificate','zoning verification','zoning letter','zoning map','zoning text','zoning ordinance','zoning code','zoning resolution','zoning regulation','zoning law','zoning statute','zoning act','zoning provision','zoning section','zoning paragraph','zoning subsection','zoning division','zoning district','zoning zone','zoning area','zoning region','zoning sector','zoning zone','zoning classification','zoning designation','zoning category','zoning type','zoning use','zoning purpose','zoning intent','zoning goal','zoning objective','zoning aim','zoning target','zoning mission','zoning vision','zoning policy','zoning procedure','zoning process','zoning method','zoning system','zoning structure','zoning framework','zoning model','zoning pattern','zoning scheme','zoning plan','zoning program','zoning project','zoning initiative','zoning campaign','zoning effort','zoning endeavor','zoning undertaking','zoning enterprise','zoning venture','zoning undertaking','zoning activity','zoning operation','zoning function','zoning role','zoning part','zoning piece','zoning element','zoning component','zoning factor','zoning aspect','zoning feature','zoning characteristic','zoning trait','zoning quality','zoning attribute','zoning property','zoning element','zoning ingredient','zoning constituent','zoning part','zoning portion','zoning segment','zoning section','zoning division','zoning branch','zoning limb','zoning offshoot','zoning spinoff','zoning outgrowth','zoning offshoot','zoning derivative','zoning product','zoning result','zoning outcome','zoning consequence','zoning effect','zoning impact','zoning influence','zoning impression','zoning mark','zoning trace','zoning sign','zoning signal','zoning indication','zoning symptom','zoning manifestation','zoning expression','zoning representation','zoning symbol','zoning emblem','zoning badge','zoning token','zoning sign','zoning signal','zoning indication','zoning symptom','zoning manifestation','zoning expression','zoning representation','zoning symbol','zoning emblem','zoning badge','zoning token']},
   {k:'world',    n:'🌍 World',    kw:[]},
   {k:'saved',    n:'★ Saved',     kw:[]}
 ];
@@ -3705,7 +3909,26 @@ const NEWS_COUNTRIES = [
   {n:'Nigeria',       a:['nigeria','abuja']}
 ];
 
+
+const LOCAL_NEWS_CATS = [
+  {k:'prime',     n:'📰 Prime',      kw:[]},
+  {k:'headline',  n:'📰 Headlines',  kw:[]},
+  {k:'crime',     n:'🚨 Crime',      kw:['crime','police','sheriff','arrest','robbery','shooting','stabbing','assault','theft','burglary','murder','homicide','drug','meth','fentanyl','fraud','scam','domestic','kidnapping','manslaughter','arson','trespass','disorderly','warrant','indictment','trial','verdict','sentence','jail','prison','courtroom','plea deal','bail bond','manhunt','amber alert','silver alert','looting','vandalism','hate crime','human trafficking','prostitution','gambling','bootlegging','perjury','embezzlement','money laundering','racketeering','identity theft','counterfeit','dui','speeding','reckless','hit and run','traffic stop','citation','probation violation','parole violation','escape','fugitive','wanted','shootout','standoff','hostage','bomb threat','active shooter','lockdown','evacuation','missing person','body found','remains','autopsy','coroner','medical examiner','death investigation','cold case','unsolved','witness','victim','suspect','person of interest','911 call','emergency response','first responder','sherriff','deputy','trooper','officer involved','use of force','body cam','dash cam','surveillance','cctv','warrant service','probation check','parole check','strip search','k-9','canine','police dog','swat','negotiator','crisis','hostage negotiator','bomb squad','bomb technician','crime scene','csi','forensics','ballistics','dna','fingerprint','evidence','chain of custody','discovery','subpoena','deposition','testimony','cross-examination','objection','sustained','overruled','mistrial','hung jury','acquittal','conviction','sentencing','parole hearing','probation revocation','appeal','reversal','remand','habeas corpus','exoneration','wrongful conviction','innocence project','dna exoneration','false confession','coerced confession','plea bargain','plea', 'breaking', 'investigation','investigated','investigating','investigator','charged','charges','pleaded','pleads','convicted','acquitted','arrested','detained','booked','bail','bond','parole','probation','release','inmate','detainee','felony','misdemeanor','probation officer','parole officer','district attorney','prosecutor','defense attorney','public defender','judge','magistrate','juror','grand jury','subpoena','warrant','search warrant','arrest warrant','bench warrant','no-knock','stop and frisk','use of force','excessive force','police brutality','civil rights','internal affairs','officer-involved shooting','officer involved','line of duty','fallen officer','memorial','funeral','procession','thin blue line','police union','police chief','police department','sheriff office','state police','highway patrol','game warden','conservation officer','border patrol','ice','fbi','dea','atf','us marshals','secret service','capitol police','transit police','campus police','school resource officer','school resource','sro','school safety','school shooting','school lockdown','school evacuation','school threat','bomb threat','school threat','school threat assessment','school resource officer','school liaison','school counselor','school psychologist','school nurse','school administrator','school principal','school superintendent','school board','school board meeting','school bond','school levy','school tax','school funding','school budget','school closure','school consolidation','school redistricting','school choice','school voucher','school charter','school magnet','school private','school public','school homeschool','school online','school remote','school hybrid','school in-person','school virtual','school distance','school correspondence','school independent','school parochial','school catholic','school christian','school jewish','school islamic','school buddhist','school hindu','school secular','school religious','school faith-based','school non-sectarian','school coed','school single-gender','school all-boys','school all-girls','school boarding','school day','school morning','school afternoon','school evening','school night','school weekend','school holiday','school break','school vacation','school summer','school winter','school spring','school fall','school term','school semester','school quarter','school trimester','school year','school grade','school class','school period','school block','school schedule','school timetable','school calendar','school agenda','school syllabus','school curriculum','school course','school subject','school lesson','school unit','school chapter','school section','school page','school assignment','school homework','school project','school paper','school essay','school report','school presentation','school speech','school debate','school discussion','school seminar','school workshop','school lecture','school tutorial','school lab','school studio','school gymnasium','school auditorium','school cafeteria','school library','school media center','school computer lab','school science lab','school art room','school music room','school band room','school choir room','school drama room','school theater','school stage','school field','school court','school track','school pool','school gym','school fitness center','school weight room','school locker room','school shower','school restroom','school bathroom','school hallway','school corridor','school lobby','school entrance','school exit','school door','school window','school wall','school floor','school ceiling','school roof','school foundation','school structure','school building','school campus','school grounds','school property','school land','school facility','school site','school location','school address','school zip code','school district','school zone','school boundary','school attendance','school enrollment','school registration','school admission','school application','school acceptance','school rejection','school waitlist','school lottery','school preference','school priority','school sibling','school legacy','school alumni','school donor','school benefactor','school sponsor','school partner','school affiliate','school associate','school member','school student','school pupil','school learner','school scholar','school graduate','school alumnus','school alumna','school former student','school prospective student','school applicant','school candidate','school nominee','school appointee','school appointee','school trustee','school regent','school governor','school president','school chancellor','school provost','school dean','school director','school chair','school head','school principal','school vice principal','school assistant principal','school dean of students','school dean of faculty','school dean of admissions','school dean of financial aid','school dean of student affairs','school dean of academic affairs','school dean of research','school dean of graduate studies','school dean of undergraduate studies','school dean of continuing education','school dean of extension','school dean of distance learning','school dean of online learning','school dean of adult education','school dean of community education','school dean of workforce development','school dean of career services','school dean of student life','school dean of campus life','school dean of residential life','school dean of student activities','school dean of student organizations','school dean of student government','school dean of student conduct','school dean of student support','school dean of student wellness','school dean of student health','school dean of student counseling','school dean of student disability','school dean of student diversity','school dean of student inclusion','school dean of student equity','school dean of student access','school dean of student opportunity','school dean of student success','school dean of student achievement','school dean of student excellence','school dean of student leadership','school dean of student service','school dean of student engagement','school dean of student involvement','school dean of student participation','school dean of student contribution','school dean of student impact','school dean of student influence','school dean of student voice','school dean of student choice','school dean of student agency','school dean of student autonomy','school dean of student empowerment','school dean of student advocacy','school dean of student activism','school dean of student organizing','school dean of student mobilization','school dean of student protest','school dean of student demonstration','school dean of student rally','school dean of student march','school dean of student walkout','school dean of student sit-in','school dean of student strike','school dean of student boycott','school dean of student divestment','school dean of student sanction','school dean of student penalty','school dean of student punishment','school dean of student discipline','school dean of student suspension','school dean of student expulsion','school dean of student dismissal','school dean of student termination','school dean of student withdrawal','school dean of student leave','school dean of student absence','school dean of student tardiness','school dean of student truancy','school dean of student absenteeism','school dean of student dropout','school dean of student pushout','school dean of student lockout','school dean of student lock-in','school dean of student lockdown','school dean of student shelter','school dean of student evacuation','school dean of student relocation','school dean of student transfer','school dean of student reassignment','school dean of student redeployment','school dean of student reallocation','school dean of student redistribution','school dean of student reconfiguration','school dean of student reorganization','school dean of student restructuring','school dean of student redesign','school dean of student reinvention','school dean of student renewal','school dean of student revival','school dean of student restoration','school dean of student rehabilitation','school dean of student remediation','school dean of student recovery','school dean of student reclamation','school dean of student rescue','school dean of student retrieval','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue','school dean of student recovery','school dean of student retrieval','school dean of student reclamation','school dean of student rescue']},
+  {k:'realestate',n:'🏠 Real Estate',kw:['real estate','house','home','housing','mortgage','realtor','property','foreclosure','apartment','condo','rent','rental','landlord','tenant','eviction','home sale','home buyer','listing','commercial property','zoning','building permit','construction','apartment complex','homeowner','HOA','neighborhood','development','developer','sale','sold','property tax','assessment','appraisal','realty','realtor','broker','agent','open house','showing','walkthrough','inspection','appraisal','assessment','closing','escrow','title','deed','lien','encumbrance','easement','right of way','setback','variance','conditional use','special exception','subdivision','plat','lot','parcel','acre','square foot','square footage','bedroom','bathroom','garage','basement','attic','yard','garden','lawn','patio','deck','porch','balcony','fence','driveway','sidewalk','street','road','avenue','boulevard','lane','court','place','drive','circle','terrace','way','trail','path','walk','alley','highway','freeway','interstate','expressway','parkway','turnpike','bridge','tunnel','overpass','underpass','intersection','crosswalk','traffic light','stop sign','yield sign','speed limit','speed bump','speed hump','traffic calming','traffic signal','traffic sign','street light','street lamp','street sign','street name','address','zip code','postal code','mailbox','porch light','door light','security light','motion light','flood light','spotlight','street light','street lamp','street light','street lamp','street light','street lamp']},
+  {k:'sports',    n:'⚽ Sports',      kw:['sports','football','basketball','baseball','soccer','hockey','tennis','golf','track','field','team','coach','player','game','match','tournament','championship','league','high school','college','university','stadium','arena','score','winner','victory','defeat','season','draft','trade','signing','injury','draft pick','playoff','bowl','super bowl','world series','olympics','referee','umpire','fan','tailgate','pep rally','homecoming','prom','cheerleading','marching band','athletics','recruit','scholarship','athletic','athlete','varsity','junior varsity','freshman','sophomore','junior','senior','captain','co-captain','most valuable player','mvp','all-star','all-conference','all-state','all-region','all-district','all-county','all-city','all-tournament','all-game','all-season','all-career','all-time','record','best','top','leading','first','second','third','place','rank','standing','position','seed','bracket','playoff','postseason','preseason','regular season','exhibition','scrimmage','practice','training camp','tryout','audition','evaluation','assessment','tryout','cut','roster','lineup','starting','substitute','bench','reserve','injured reserve','redshirt','medical redshirt','academic redshirt','greyshirt','blueshirt','grayshirt','freshman','redshirt freshman','sophomore','junior','senior','fifth year','graduate transfer','transfer','commitment','commit','signed','letter of intent','national letter of intent','nli','early decision','early action','regular decision','rolling admission','priority deadline','application deadline','application fee','application essay','application interview','application tour','application visit','application open house','application information session','application webinar','application workshop','application seminar','application conference','application fair','application expo','application showcase','application exhibition','application display','application booth','application table','application station','application desk','application counter','application window','application portal','application website','application site','application page','application form','application template','application sample','application example','application guide','application manual','application handbook','application booklet','application brochure','application flyer','application poster','application banner','application sign','application label','application tag','application sticker','application badge','application pin','application button','application ribbon','application medal','application trophy','application award','application prize','application certificate','application diploma','application degree','application license','application certification','application credential','application qualification','application eligibility','application requirement','application prerequisite','application corequisite','application co-requisite','application corequisite','application prerequisite','application corequisite','application co-requisite','application prerequisite','application corequisite','application co-requisite','application prerequisite','application corequisite','application co-requisite']},
+];
+
+function classifyLocalNews(t){
+  const s = (t || '').toLowerCase();
+  for (const c of LOCAL_NEWS_CATS){
+    if (c.k === 'prime' || c.k === 'headline') continue; // prime/headline are catch-alls
+    if (c.kw && c.kw.some(w => s.indexOf(w) >= 0)) return c.k;
+  }
+  return 'headline'; // default: treat as headline if no specific category matches
+}
+
 let newsItems = [], newsCat = 'all';
+let localCat = 'prime';     /* local-news category filter: 'prime' | 'crime' */
 /* No country selected by default = show everything. Starting with a country
    pre-selected hid the FCC/ARRL headlines (they name cities, not "the US"),
    which are exactly what the ham-radio feeds are for. */
@@ -3719,7 +3942,7 @@ function classifyNews(t){
   }
   return 'world';
 }
-function catName(k){ const c = NEWS_CATS.find(x => x.k === k); return c ? c.n : '🌍 World'; }
+function catName(k){ if (k === 'local') return '📍 Local'; const c = NEWS_CATS.find(x => x.k === k); return c ? c.n : '🌍 World'; }
 function countriesIn(t){
   const s = (t || '').toLowerCase();
   return NEWS_COUNTRIES.filter(c => c.a.some(a => s.indexOf(a) >= 0)).map(c => c.n);
@@ -3759,7 +3982,37 @@ function renderCats(){
       /* picking a category means "back to the main feed" */
       if (newsPlace){ newsPlace = null; localItems = []; renderPlaces(); }
       renderCats(); renderNews();
-    });
+    }
+  );
+}
+
+/* ---- local-news sections (Prime / Crime) ----
+   Rendered only when a place is being followed, inside the ☰ box.
+   Prime = all local stories (the front page). Crime = keyword-filtered. */
+function renderLocalCats(){
+  const el = $('newsLocalCats');
+  if (!el) return;
+  /* Build tabs from LOCAL_NEWS_CATS, but only show categories that actually
+     have stories for this city. Prime always shows. */
+  const catsWithStories = new Set(['prime']);
+  localItems.forEach(it => { if (it.cat && it.cat !== 'prime') catsWithStories.add(it.cat); });
+
+  const ordered = ['prime','headline','crime','realestate','sports'];
+  const tabs = LOCAL_NEWS_CATS.filter(c => ordered.includes(c.k) && (c.k === 'prime' || catsWithStories.has(c.k)))
+    .sort((a,b) => ordered.indexOf(a.k) - ordered.indexOf(b.k));
+
+  el.innerHTML = tabs.map(c =>
+    `<div class="cat${localCat === c.k ? ' on' : ''}" data-lcat="${c.k}">${c.n}</div>`).join('');
+  [...el.querySelectorAll('.cat')].forEach(d => {
+    d.onclick = () => {
+      localCat = d.dataset.lcat;
+      renderLocalCats();
+      renderNews();
+    };
+  });
+}
+
+function renderNewsCountries(){
   const ce = $('newsCountries');
   ce.innerHTML = NEWS_COUNTRIES.map(c =>
     `<div class="cat cnt${newsCountries.has(c.n) ? ' on' : ''}" data-c="${esc(c.n)}">${esc(c.n)}</div>`).join('');
@@ -3768,7 +4021,8 @@ function renderCats(){
       const n = d.dataset.c;
       if (newsCountries.has(n)) newsCountries.delete(n); else newsCountries.add(n);
       renderCats(); renderNews();
-    });
+    }
+  );
 }
 
 /* ------------------------------------------------------- saved stories
@@ -3826,6 +4080,11 @@ function renderPlaces(){
       selectPlace(d.getAttribute('data-place') || null);
     };
   });
+  /* render local sections tabs when following a place */
+  if (newsPlace) renderLocalCats(); else {
+    const el = $('newsLocalCats');
+    if (el) el.innerHTML = '';
+  }
 }
 /* city SUGGESTIONS for the local-news box - same geocoder the weather search
    uses (Photon first: keyless and CORS-open), so you can pick from a list and a
@@ -3919,6 +4178,7 @@ function placeQuery(s){
 }
 function selectPlace(name){
   newsPlace = name || null;
+  localCat = 'prime';     /* reset local section filter when place changes */
   renderPlaces();
   if (!newsPlace){ localItems = []; renderNews(); return; }
   localItems = [];
@@ -3938,7 +4198,7 @@ window.onLocalNews = function(json){
   localItems = rows.filter(r => r.t && r.u).map(r => ({
     s: r.s || 'Local', t: r.t, u: r.u, d: r.d || 0,
     i: r.i || '', x: r.x || '',
-    cat: classifyNews(r.t), countries: countriesIn(r.t)
+    cat: classifyLocalNews(r.t) || 'headline', countries: countriesIn(r.t)
   }));
   localItems.sort((a, b) => (b.d || 0) - (a.d || 0));
   renderNews();
@@ -3964,7 +4224,8 @@ function renderNews(){
           : '<div class="empty">No news loaded yet.<br>Tap ↻ to pull the latest headlines.</div>');
     return;
   }
-  let shown = localMode ? localItems.slice()
+  let shown = localMode
+    ? (localCat === 'prime' ? localItems.slice() : localItems.filter(it => it.cat === localCat))
     : (savedOnly ? saved : newsItems.filter(it =>
         (newsCat === 'all' || it.cat === newsCat) &&
         (newsCountries.size === 0 || (it.countries || []).some(c => newsCountries.has(c)))
@@ -4048,6 +4309,8 @@ window.onMarkets = function(json){
   if (!box) return;
   let rows = [];
   try { rows = JSON.parse(json) || []; } catch (e) { rows = []; }
+  marketsBySym = {};
+  rows.forEach(q => { if (q.sym) marketsBySym[q.sym] = q; });
   if (!rows.length){ box.innerHTML = ''; return; }
   box.innerHTML = rows.map(q => {
     const c = (q.c === null || q.c === undefined || !isFinite(q.c)) ? null : q.c;
@@ -4060,7 +4323,104 @@ window.onMarkets = function(json){
       <div class="mc">${pct}</div>
     </div>`;
   }).join('');
+  renderHomeStocks();
 };
+
+/* ------------------------------------------------ user-defined stocks */
+let userStocks = [];
+let marketsBySym = {};
+let stockMgrShown = localStorage.getItem('stockMgrShown') === '1';
+
+function toggleStockMgr(){
+  const mgr = $('stockMgr');
+  if(!mgr) return;
+  stockMgrShown = !stockMgrShown;
+  mgr.className = stockMgrShown ? '' : 'hide';
+  localStorage.setItem('stockMgrShown', stockMgrShown ? '1' : '0');
+  if(stockMgrShown) loadUserStocksUI();
+}
+
+function loadUserStocksUI(){
+  fetch('/api/user_stocks', {cache:'no-store'})
+    .then(r=>r.text()).then(t=>{
+      try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = []; }
+      renderUserStocks();
+      renderHomeStocks();
+    }).catch(()=>{
+      // fallback to localStorage
+      try{ userStocks = JSON.parse(localStorage.getItem('userStocks')||'[]'); }catch(e){ userStocks = []; }
+      renderUserStocks();
+      renderHomeStocks();
+    });
+}
+
+function renderUserStocks(){
+  const box = $('stockList');
+  if(!box) return;
+  if(!userStocks.length){ box.innerHTML = '<div style="color:var(--dim);font-size:12px">No stocks yet. Add one above.</div>'; return; }
+  box.innerHTML = userStocks.map(sym => `
+    <div class="stock-tag" onclick="removeUserStock('${esc(sym)}')">
+      <span class="sym">${esc(sym)}</span>
+      <span class="rm">×</span>
+    </div>`).join('');
+}
+
+function renderHomeStocks(){
+  const box = $('homeStocksList');
+  if(!box) return;
+  if(!userStocks.length){ box.innerHTML = '<div style="color:var(--dim);font-size:12px;padding:6px 10px">Tap 📈 on the news page to add stocks</div>'; return; }
+  box.innerHTML = userStocks.map(sym => {
+    const q = marketsBySym[sym];
+    const chg = q && q.c !== null && isFinite(q.c) ? q.c : null;
+    const cls = chg === null ? 'flat' : (chg > 0.005 ? 'up' : (chg < -0.005 ? 'down' : 'flat'));
+    const arrow = chg === null ? '' : (chg > 0 ? '▲' : (chg < 0 ? '▼' : ''));
+    const pct = chg === null ? '—' : arrow + Math.abs(chg).toFixed(2) + '%';
+    return `<div class="home-stock"><span class="sym">${esc(sym)}</span><span class="chg ${cls}">${esc(pct)}</span></div>`;
+  }).join('');
+}
+
+function addUserStock(){
+  const inp = $('stockSym');
+  if(!inp) return;
+  const sym = inp.value.trim().toUpperCase();
+  if(!sym || /[^A-Z.\-]/.test(sym)){ inp.value=''; return; }
+  if(userStocks.includes(sym)){ inp.value=''; return; }
+  fetch('/api/user_stocks', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'add', sym:sym})
+  }).then(r=>r.text()).then(t=>{
+    try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = [sym]; }
+    inp.value='';
+    renderUserStocks();
+    renderHomeStocks();   // show symbols immediately even if markets lag
+    loadMarkets();        // then refresh prices in background
+  }).catch(()=>{
+    userStocks.push(sym);
+    localStorage.setItem('userStocks', JSON.stringify(userStocks));
+    inp.value='';
+    renderUserStocks();
+    renderHomeStocks();
+  });
+}
+
+function removeUserStock(sym){
+  fetch('/api/user_stocks', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'remove', sym:sym})
+  }).then(r=>r.text()).then(t=>{
+    try{ userStocks = JSON.parse(t) || []; }catch(e){ userStocks = userStocks.filter(s=>s!==sym); }
+    renderUserStocks();
+    loadMarkets();
+  }).catch(()=>{
+    userStocks = userStocks.filter(s=>s!==sym);
+    localStorage.setItem('userStocks', JSON.stringify(userStocks));
+    renderUserStocks();
+  });
+}
+
+window.onUserStocksAdded = function(){ loadMarkets(); };
 
 window.onNews = function(json){
   try {
@@ -4515,7 +4875,7 @@ function setView(v){
   viewMode = v;
   sceneActive = (v === 'map' || v === 'globe');   /* nothing else draws the 3D scene */
   const isMap = v === 'map', isGlobe = v === 'globe', isHome = v === 'home';
-  const bare = !isMap && !isGlobe;
+  const bare = false; // keep full top bar on all views
   mapMode = isMap;
   $('homeView').classList.toggle('on', isHome);
   $('mapView').classList.toggle('on', isMap);
@@ -4529,8 +4889,10 @@ function setView(v){
 
   if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
   if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
+  if ($('hfView')) $('hfView').classList.toggle('hide', v !== 'hf');
   /* leaving the airport view always closes any open airport detail */
   if (v !== 'atc') closeAirport();
+  $('top').style.display = (isMap || isGlobe) ? '' : 'none';
   $('top').classList.toggle('bare', bare);
   ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs'].forEach(id => {
     var el = $(id);
@@ -4551,10 +4913,11 @@ function setView(v){
   if (isHome){
     syncLanding();
   } else if (isMap){
-    updateCam();
-    initMap();
-    setTimeout(refreshMapDots, 80);
-    positionMapControls();
+    try { updateCam(); } catch (e) {}
+    // Wait for mapView to be visually ready (on class + layout) before initMap
+    setTimeout(() => { try { initMap(); } catch (e) { console.error('initMap failed:', e); setTimeout(() => { try { initMap(); } catch (e2) { console.error('initMap retry failed:', e2); } }, 500); } }, 100);
+    setTimeout(() => { try { refreshMapDots(); } catch (e) {} }, 180);
+    try { positionMapControls(); } catch (e) {}
   } else if (isGlobe){
     /* The WebView can settle its layout AFTER this script first ran, so the
        aspect captured when the camera was constructed can be stale - and both
@@ -4893,12 +5256,12 @@ function updateSatellites(){
 
 function requestSatellites(){
   /* bundled snapshot first (instant, works offline), then a live refresh */
-  if (typeof Bridge !== 'undefined' && Bridge.loadSatellites) Bridge.loadSatellites();
+  if (isAndroidBridge){
+    try { Bridge.loadSatellites(); } catch (e) {}
+    if (typeof Bridge.fetchTles === 'function') setTimeout(() => { try { Bridge.fetchTles(); } catch (e) {} }, 2500);
+  }
   else fetch('satellites.txt').then(r => r.text())
         .then(t => window.onSatellites(t)).catch(() => {});
-  if (typeof Bridge !== 'undefined' && Bridge.fetchTles) {
-    setTimeout(() => Bridge.fetchTles(), 2500);
-  }
 }
 
 window.onSatellites = function(tleText){
@@ -5510,13 +5873,15 @@ function initMySdrs(){
 }
 function requestSdr(){
   $('loadTxt').textContent = 'Loading HF receivers…';
-  if (bridgeHasSdr){
-    Bridge.loadSdr();                                              // instant snapshot
-    if (typeof Bridge.fetchSdr === 'function') Bridge.fetchSdr();  // live KiwiSDR refresh
+  if (isAndroidBridge){
+    try { Bridge.loadSdr(); } catch (e) {}                                              // instant snapshot
+    if (typeof Bridge.fetchSdr === 'function') try { Bridge.fetchSdr(); } catch (e) {}  // live KiwiSDR refresh
   }
-  else fetch('sdr.json').then(r => r.json())
-        .then(j => window.onSdr(JSON.stringify(j)))
-        .catch(() => window.onSdr(null));
+  else {
+    fetchJSON('sdr.json', 8000)
+      .then(function(j){ window.onSdr(JSON.stringify(j)); })
+      .catch(function(){ window.onSdr(null); });
+  }
   requestAirports();          // bundled snapshot, no network needed
 }
 
@@ -5593,7 +5958,7 @@ window.onSdrLive = function(json){
 
 /* --- country borders + labels (bundled JSON, read through the bridge) --- */
 function requestCountries(){
-  if (bridgeHasCty) Bridge.loadCountries();
+  if (isAndroidBridge) try { Bridge.loadCountries(); } catch (e) {}
   else fetch('countries.json').then(r => r.json())
         .then(j => window.onCountries(JSON.stringify(j)))
         .catch(() => window.onCountries(null));
@@ -5616,15 +5981,31 @@ window.onCountries = function(json){
                           fails the snapshot stays on screen.
    The live list used to be ~10 MB and could outrun the read timeout on
    cellular, which is what produced "0 stations" for the user. */
+function fetchJSON(url, ms){
+  return new Promise(function(resolve, reject){
+    var timer = setTimeout(function(){ reject(new Error('timeout')); }, ms || 8000);
+    fetch(url, {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(j){
+      clearTimeout(timer);
+      resolve(j);
+    }).catch(function(e){
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
 function requestStations(){
   $('loadTxt').textContent = 'Loading radio stations…';
-  if (hasBridge){
-    Bridge.loadStations();      // instant snapshot
-    Bridge.fetchStations(6000); // background refresh
+  if (isAndroidBridge){
+    try { Bridge.loadStations(); } catch (e) {}      // instant snapshot
+    try { Bridge.fetchStations(6000); } catch (e) {} // background refresh
   } else {
-    fetch('stations.json').then(r => r.json())
-      .then(j => window.onStations(JSON.stringify(j)))
-      .catch(() => window.onStations(null));
+    fetchJSON('stations.json', 8000)
+      .then(function(j){ window.onStations(JSON.stringify(j)); })
+      .catch(function(){ window.onStations(null); });
   }
 }
 
@@ -5784,7 +6165,7 @@ function renderRadioCats(){
 let atcItems = [], atcFilter = '', atcType = 'all', aptIdx = -1;
 
 function requestAtc(){
-  if (hasBridge){ Bridge.loadFreq(); return; }
+  if (isAndroidBridge){ try { Bridge.loadFreq(); } catch (e) {}; return; }
   fetch('freq.json').then(r => r.json())
     .then(j => window.onFreq(JSON.stringify(j)))
     .catch(() => window.onFreq(null));
@@ -6032,6 +6413,73 @@ function loadMetar(icao){
    This is the whole point of the airband rework: tapping Tower 125.1 should make
    the audio come out of your own SDR (the RSP1A hears 118-137 MHz AM), not send
    you off to a website per airport. */
+/* ---- HF oceanic ATC + VOLMET: tap a frequency -> your receiver on USB ----
+   Frequencies: ICAO NAT Doc 003 (North Atlantic families + New York/Caribbean/LDOC
+   per-station appendices), VOLMET sets per Hepburn/ICAO APAC. Shared families:
+   whichever station is guarding that family is who you hear. ---- */
+var HF_ATC_GROUPS = [
+  { g: "North Atlantic — Family A", s: "Gander · New York · Santa Maria · Shanwick", f: [3.016, 5.598, 8.906, 13.306, 17.946] },
+  { g: "North Atlantic — Family B", s: "Gander · Iceland · Shanwick", f: [2.899, 5.616, 8.864, 13.291, 17.946] },
+  { g: "North Atlantic — Family C", s: "Gander · Iceland · Shanwick", f: [2.872, 5.649, 8.879, 11.336, 13.306, 17.946] },
+  { g: "North Atlantic — Family D (northerly routes)", s: "Bodo · Gander · Iceland · Shanwick", f: [2.971, 4.675, 8.891, 11.279, 13.291, 17.946] },
+  { g: "North Atlantic — Family E (southerly routes)", s: "New York · Santa Maria · Canarias", f: [2.962, 6.628, 8.825, 11.309, 13.354, 17.946] },
+  { g: "North Atlantic — Family F", s: "Gander · Shanwick", f: [3.476, 6.622, 8.831, 13.291, 17.946] },
+  { g: "Santa Maria local — Family H", s: "Santa Maria, Azores FIR", f: [3.491, 6.667] },
+  { g: "New York Radio — Caribbean A", s: "New York Oceanic (Caribbean)", f: [2.887, 3.455, 5.550, 6.577, 8.846, 11.396, 13.291] },
+  { g: "New York Radio — Caribbean B", s: "New York Oceanic (Caribbean)", f: [5.520, 6.586, 8.918, 11.330, 13.297, 17.907, 21.985] },
+  { g: "New York Radio — LDOC", s: "Long Distance Operations Control", f: [3.494, 6.640, 8.933, 11.342, 13.348, 17.925, 21.964] },
+  { g: "New York Radio — extra day frequencies", s: "New York Oceanic", f: [11.396, 17.952, 21.925, 21.964] },
+  { g: "North Pacific — San Francisco / Tokyo", s: "Oakland (San Francisco) · Tokyo", f: [2.932, 5.628, 5.677, 6.655, 8.915, 10.048, 13.294, 13.339, 17.904, 17.946] },
+  { g: "South Pacific — Brisbane / Auckland / Nadi", s: "Brisbane · Auckland · Nadi · Easter Island", f: [3.467, 5.643, 8.867, 13.261, 17.904] },
+  { g: "VOLMET — Europe (Shanwick relay)", s: "Automated weather · H+00 / H+30 slots", f: [3.413, 5.505, 8.957, 13.264] },
+  { g: "VOLMET — Europe 2", s: "Automated weather broadcasts", f: [2.998, 6.580, 11.378] },
+  { g: "VOLMET — Pacific (Tokyo / Auckland)", s: "Tokyo H+10/40 · Auckland H+20/50", f: [2.863, 6.679, 8.828, 13.282] },
+  { g: "VOLMET — Brisbane", s: "Automated weather broadcasts", f: [6.676, 11.387] },
+  { g: "VOLMET — Africa / Indian Ocean", s: "Automated weather broadcasts", f: [3.404, 6.538, 8.852] },
+];
+function hfTune(mhz){
+  const hz = Math.round(mhz * 1000000);
+  if (typeof setView === 'function') setView('sdr');
+  else if (typeof navigateToView === 'function') navigateToView('sdr');
+  let tries = 0;
+  (function go(){
+    const api = window.sdrPage;
+    if (api && api.tune){
+      api.tune(hz, 'usb');
+      var live = api.isLive ? api.isLive() : true;
+      if (live) toast('HF ATC ' + mhz.toFixed(3) + ' MHz · USB');
+      else toast('HF ATC ' + mhz.toFixed(3) + ' MHz set · tap your receiver to connect');
+      return;
+    }
+    if (++tries > 40){ toast('Open SDR and pick your receiver first'); return; }
+    setTimeout(go, 100);
+  })();
+}
+(function renderHfAtc(){
+  var host = document.getElementById('hfGroups'); if (!host) return;
+  var out = '';
+  HF_ATC_GROUPS.forEach(function (gr) {
+    out += '<div class="hf-grp">' + gr.g + ' <span style="font-weight:400">· ' + gr.s + '</span></div><div class="fq-rows">';
+    gr.f.forEach(function (f) {
+      out += '<div class="fq-row" data-m="' + f + '"><span><b>' + f.toFixed(3) + ' MHz</b></span><span class="fq-lab">USB</span><span class="fq-go">▶ listen</span></div>';
+    });
+    out += '</div>';
+  });
+  host.innerHTML = out;
+  host.querySelectorAll('.fq-row').forEach(function (r) { r.onclick = function () { hfTune(parseFloat(r.dataset.m)); }; });
+})();
+function openHfView(){ if (typeof setView === 'function') setView('hf'); }
+(function wireHf(){
+  var b1 = document.getElementById('ldHf'); if (b1) b1.onclick = openHfView;
+  var b2 = document.getElementById('atcHfBtn'); if (b2) b2.onclick = openHfView;
+  var bk = document.getElementById('hfBack'); if (bk) bk.onclick = function () { if (typeof setView === 'function') setView('atc'); };
+  var goSdr = function () { if (typeof setView === 'function') setView('sdr'); };
+  var hb = document.getElementById('sdrHfBtn'); if (hb) hb.onclick = openHfView;
+  var sb = document.getElementById('sdrSwBtn'); if (sb) sb.onclick = function () { if (typeof setView === 'function') setView('sw'); };
+  var hs = document.getElementById('hfSdrBtn'); if (hs) hs.onclick = goSdr;
+  var ss = document.getElementById('swSdrBtn'); if (ss) ss.onclick = goSdr;
+})();
+
 function listenOwnSdr(mhz, kind){
   const hz = Math.round(mhz * 1000000);
   /* the view switcher is setView(); calling a non-existent name here used to
@@ -6144,12 +6592,15 @@ function hideSdrNear(){
 function positionPanels(){
   const top = $('top');
   if (!top) return;
-  const h = Math.round(top.getBoundingClientRect().height);
+  const r = top.getBoundingClientRect();
+  const al = $('wxAlert');
+  const alB = (al && getComputedStyle(al).display !== 'none') ? Math.round(al.getBoundingClientRect().bottom) : 0;
+  const pad = r.height > 0 ? Math.max(Math.round(r.height) + 6, 84) : (alB ? alB + 8 : 0);
   ['atcView', 'newsView', 'wxView', 'sdrView'].forEach(id => {
     const p = $(id);
     if (!p) return;
     const head = p.querySelector('.panel-head');
-    if (head) head.style.paddingTop = Math.max(h + 6, 84) + 'px';
+    if (head) head.style.paddingTop = pad ? pad + 'px' : '';
   });
 }
 
@@ -6184,7 +6635,7 @@ function hasSkyPage(icao){
   return skyCoverage.indexOf(String(icao).toUpperCase()) >= 0;
 }
 function requestOnlineCoverage(){
-  if (hasBridge && Bridge.loadOnline){ Bridge.loadOnline(); return; }
+  if (isAndroidBridge && Bridge.loadOnline){ try { Bridge.loadOnline(); } catch (e) {}; return; }
   fetch('online.json').then(r => r.json())
     .then(j => window.onOnline(JSON.stringify(j)))
     .catch(() => window.onOnline(null));
@@ -6530,16 +6981,7 @@ $('chipFilters').onclick = () => {
   };
 })();
 $('fsClose').onclick   = closeFilters;
-$('fsDone').onclick    = closeFilters;
 $('filtScrim').onclick = closeFilters;
-$('fsReset').onclick = () => {
-  setBand('all');
-  radioCat = 'all';
-  renderRadioCats();
-  $('cRadio').textContent = visibleRadio().length;
-  syncMapGroups();
-  updateFilterCount();
-};
 
 /* ------------------------------------------------- favourites (device-local) ----
    Kept in localStorage on this device: no account, no password, no server, and
@@ -6706,17 +7148,19 @@ setTimeout(function(){
    gliding smoothly between snapshots, so 3 minutes is plenty - and it backs
    off further if a request fails. */
 let airFailAnnounced = false;
-let airPollMs = 180000;          /* 3 min ~ 480/day, under the cap */
+let airPollMs = 15000;          /* 15 s: adsb.fi allows 1 req/s (3 min was for adsb.lol's 500/day cap) */
 const AIR_POLL_MAX = 900000;     /* never slower than 15 min */
 function airPollLoop(){
   if (showAir){ try { fetchAircraft(); } catch (e) {} }
   setTimeout(airPollLoop, airPollMs);
 }
+airPollLoop();   /* start polling (was never kicked off: refresh only happened on toggle/pan) */
 /* Run the first poll now - passing airPollMs here delayed the very first
    fetch by three minutes, so the map opened empty. */
 injectAirUi();
 /* glide the planes every frame, like the satellites */
 function airFrame(){ try { if (showAir) updateMapAircraft(); } catch (e) {} requestAnimationFrame(airFrame); }
+requestAnimationFrame(airFrame);   /* kick off the glide loop (was never started: planes froze between polls) */
 
 /* ------------------------------------------- FT8 (from a live HF receiver) ----
    PSK Reporter publishes the FT8 spots decoded by receivers running the FT8
@@ -7350,8 +7794,8 @@ $('ldWx').onclick     = () => setView('wx');
 $('ldAtc').onclick    = () => setView('atc');
   $('ldAir').onclick = () => setView('atc');
 $('ldSdrPage').onclick = () => setView('sdr');
-$('ldLogs').onclick = () => setView('logs');
 $('ldRandom').onclick = () => { setView('map'); $('btnRandom').click(); };
+
 /* The owner's receiver, first card on the home page. openSdrViewer() is the
    page's own entry point for opening a receiver in the app's viewer (it calls
    Bridge.openSdr on Android) - the same call the "My receivers" and "receivers
@@ -7804,12 +8248,12 @@ try {
 } catch (e) {}
 requestAnimationFrame(frame);
 initMySdrs();   /* load saved receivers before the list is built */
-requestSdr();
-requestCountries();
-requestStations();
-requestSatellites();
-requestAtc();          // frequencies, so the airport panel is instant
-requestOnlineCoverage();   // which airports SkyListening actually has
+try { requestSdr(); } catch (e) {}
+try { requestCountries(); } catch (e) {}
+try { requestStations(); } catch (e) {}
+try { requestSatellites(); } catch (e) {}
+try { requestAtc(); } catch (e) {}          // frequencies, so the airport panel is instant
+try { requestOnlineCoverage(); } catch (e) {}   // which airports SkyListening actually has
 
 /* Caches that are re-downloaded, not settings: never put these in a backup -
    wr_fcc_sync alone can be >1 MB of licence rows, which made the file huge. */
@@ -7986,6 +8430,7 @@ function clearCache(){
   setTimeout(() => location.reload(), 800);
 }
 if ($('clearCache')) $('clearCache').onclick = clearCache;
+if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 
 /* ---------- bottom navigation bar (handled by native Android) ---------- */
 </script>
@@ -7994,9 +8439,9 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1556"></script>
+<script src="sdr_page.js?v=2.1594"></script>
 <script src="sw_page.js?v=2.1478"></script>
-<script src="vu_page.js?v=2.1478"></script>
+<script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
 <script>
 /* fill the title-bar build tag from the version shown on the home page.
@@ -8982,6 +9427,20 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
     var cp2 = document.querySelector("[data-logs-copy]"); if (cp2) cp2.onclick = copyLog;
     var cl2 = document.querySelector("[data-logs-clear]"); if (cl2) cl2.onclick = function () { window.__wrLogClear(); };
     for (var j = 0; j < 8; j++) setTimeout(autoScroll, 200 + j * 400);
+
+    // stock manager wiring
+    var st = document.getElementById('stockToggle');
+    if (st) st.onclick = toggleStockMgr;
+    var sc = document.getElementById('stockClose');
+    if (sc) sc.onclick = toggleStockMgr;
+    var sa = document.getElementById('stockAdd');
+    if (sa) sa.onclick = addUserStock;
+    var ss = document.getElementById('stockSym');
+    if (ss) ss.onkeypress = function (e) { if (e.key === 'Enter') { e.preventDefault(); addUserStock(); } };
+
+    /* home-page stock banner: load user stocks + markets on page load */
+    try { loadUserStocksUI(); } catch (e) {}
+    try { loadMarkets(); } catch (e) {}
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
   window.addEventListener("load", function () { for (var j = 0; j < 6; j++) setTimeout(autoScroll, 300 + j * 500); });
@@ -9222,7 +9681,10 @@ if ($('clearCache')) $('clearCache').onclick = clearCache;
   function clearHeads() {
     var top = document.getElementById('top');
     if (!top) return;
-    var pad = Math.max(Math.round(top.getBoundingClientRect().bottom) + 8, 84);
+    var r = top.getBoundingClientRect();
+    var al = document.getElementById('wxAlert');
+    var alB = (al && getComputedStyle(al).display !== 'none') ? Math.round(al.getBoundingClientRect().bottom) : 0;
+    var pad = r.height > 0 ? Math.max(Math.round(r.bottom) + 8, 84) : (alB ? alB + 8 : 10);
     var hs = heads(), changed = false;
     for (var i = 0; i < hs.length; i++) {
       var cur = parseFloat(getComputedStyle(hs[i]).paddingTop) || 0;

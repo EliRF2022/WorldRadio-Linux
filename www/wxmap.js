@@ -308,7 +308,7 @@
     }
     layers.clouds = L.tileLayer(
       'https://tile.openweathermap.org/map/clouds_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
-      { maxZoom: 12, opacity: 0.95, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
+      { maxZoom: 12, opacity: 0.95, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap', updateWhenIdle: true, updateInterval: 200, reuseTiles: true }
     ).addTo(m);
     var lab = $('wxCloudsNow'); if (lab) lab.textContent = 'Cloud cover tiles \u00b7 ' + clock();
     legendClouds();
@@ -1162,7 +1162,7 @@
     var failed = 0, okTiles = 0;
     layers.tempOwm = L.tileLayer(
       'https://tile.openweathermap.org/map/temp_new/{z}/{x}/{y}.png?appid=' + encodeURIComponent(k),
-      { maxZoom: 12, opacity: 1, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap' }
+      { maxZoom: 12, opacity: 1, pane: 'wxOwm', attribution: ' &copy; OpenWeatherMap', updateWhenIdle: true, updateInterval: 200, reuseTiles: true }
     );
     layers.tempOwm.on('tileload', function () {
       okTiles++;
