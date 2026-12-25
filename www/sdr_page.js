@@ -436,6 +436,7 @@
       logW("err", ((r && (r.name || r.url)) || "That KiwiSDR") + " refused connection — full/offline?");
     } else { status("Disconnected.", ""); logW("warn", "KiwiSDR socket closed."); }
     S.connected = false; setConnBtn(false);
+    updateStatus();
     /* auto-reconnect the Kiwi path too (it had none before) */
     if (wasUp && S.gotData && !byUser && S.radios && S.radios[S.pick]) {
       if (S._reTries === undefined) S._reTries = 0; else S._reTries++;
@@ -3093,6 +3094,26 @@ function calApplyForRx() {
   }
 
 
+  /* ---- status strip: NB / NR / mode / bandwidth above the frequency numbers ---- */
+  function updateStatus() {
+    var on = !!S.connected;
+    var nb = !!S.nb;
+    var nr = !!S.nr;
+    var mode = String(S.mode || "").toUpperCase() || "—";
+    var bc = bandCuts();
+    var bw = bc ? (Math.round(bc.lo / 100) / 10) + " / " + (Math.round(bc.hi / 100) / 10) + " kHz" : "— / — kHz";
+    function pill(id, lit, active) {
+      var e = el(id);
+      if (!e) return;
+      e.textContent = lit;
+      e.className = "st-pill" + (active ? " on" : "");
+    }
+    pill("stNb", "NB", on && nb);
+    pill("stNr", "NR", on && nr);
+    pill("stMode", mode, on);
+    pill("stBw", bw, on);
+  }
+
   function setMode(m, fromUser) {
     m = String(m || "").toLowerCase();
     if (!m) return;
@@ -3145,6 +3166,7 @@ function calApplyForRx() {
       if (S.proto === "kiwi") { kiwiTune(); }
       else send({ type: "dspcontrol", params: dspParams() });
     }
+    updateStatus();
   }
   /* expose setMode globally so the in-frame mode buttons can call it */
   try { window.setMode = setMode; } catch (e) {}
@@ -3407,6 +3429,7 @@ function calApplyForRx() {
             _btn.classList.toggle("off", false);
           }
         }
+      updateStatus();
       }
 
   /* ===================================================================
@@ -3428,7 +3451,9 @@ function calApplyForRx() {
     var s = mhz + "." + String(khz).padStart(3, "0") + "." + String(hz).padStart(3, "0");
     if (S.freqStr === s && f.firstChild) return;
     S.freqStr = s;
+    var _statusStrip = f.querySelector(".sdr-statusbar");
     f.textContent = "";
+    if (_statusStrip) f.appendChild(_statusStrip);
     for (var i = 0; i < s.length; i++) {
       if (s.charAt(i) === ".") { f.appendChild(document.createTextNode(".")); continue; }
       var k = 0;                                    /* digits still to the right */
@@ -7223,6 +7248,7 @@ function drawAnalogSmeter(dbm) {
       try { localStorage.setItem("sdr_nb_level", String(S.nbLvl === undefined ? 25 : S.nbLvl)); } catch (e) {}
       if (S.nb) logW("info", "Noise blanker ON (threshold " + (S.nbLvl === undefined ? 60 : S.nbLvl) + ")", "sdr");
       else logW("info", "Noise blanker OFF", "sdr");
+      updateStatus();
     }
     if (nbChk) nbChk.onchange = function () { S.nb = !!nbChk.checked; nbSync(); };
     if (nbLvl) nbLvl.oninput = function () { S.nbLvl = +nbLvl.value; if (nbLbl) nbLbl.textContent = nbLvl.value; try { localStorage.setItem("sdr_nb_level", nbLvl.value); } catch (e) {} };
@@ -7264,6 +7290,7 @@ function drawAnalogSmeter(dbm) {
       try { localStorage.setItem("sdr_notchw", String(S.notchW === undefined ? 30 : S.notchW)); } catch (e) {}
       if (S.notch) logW("info", "Notch ON (" + (S.notchHz === undefined ? 1000 : Math.round(S.notchHz)) + " Hz, w " + (S.notchW === undefined ? 30 : S.notchW) + ")", "sdr");
       else logW("info", "Notch OFF", "sdr");
+      updateStatus();
     }
     if (nch) nch.onchange = function () { S.notch = !!nch.checked; notchSync(); };
     if (nHz) nHz.oninput = function () { S.notchHz = +nHz.value; if (nHzL) nHzL.textContent = nHz.value + " Hz"; try { localStorage.setItem("sdr_notchhz", nHz.value); } catch (e) {} };
@@ -7290,6 +7317,7 @@ function drawAnalogSmeter(dbm) {
       nrSend();
       if (S.nr) logW("info", "Noise reduction ON (" + (S.nrLevel === undefined ? -20 : S.nrLevel) + " dB)", "sdr");
       else logW("info", "Noise reduction OFF", "sdr");
+      updateStatus();
     }
     if (nrChk) nrChk.onchange = function () { S.nr = !!nrChk.checked; nrSync(); };
     if (nrLvl) nrLvl.oninput = function () { S.nrLevel = +nrLvl.value; if (nrLbl) nrLbl.textContent = nrLvl.value; try { localStorage.setItem("sdr_nr_level", nrLvl.value); } catch (e) {} nrSend(); };
@@ -8650,6 +8678,7 @@ function meterStyleInit() {
     try { ok = (typeof sdrItems !== "undefined" && Array.isArray(sdrItems) && sdrItems.length > 0); } catch (e) {}
     if (ok || tries > 80) { clearInterval(t); wire(); }
   }, 250);
+  setTimeout(updateStatus, 0);
 })();
   /* wire up the in-frame mode buttons inside the frequency frame */
   (function () {
