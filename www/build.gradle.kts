@@ -11,8 +11,8 @@ android {
         applicationId = "com.worldradio"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2026121901
-        versionName = "2.1603"
+        versionCode = 2026122501
+        versionName = "2.1611"
     }
 
     signingConfigs {

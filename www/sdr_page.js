@@ -3124,12 +3124,14 @@ function calApplyForRx() {
     if (box) {
       box.querySelectorAll(".smode").forEach(function (b) {
         b.classList.toggle("on", b.dataset.m === m);
+        b.classList.toggle("off", !S.connected);
       });
     }
     /* also sync the in-frame mode buttons (analog + digital) */
     var inFrame = document.querySelectorAll(".sdr-modebtn, .sdr-digbtn");
     for (var _i = 0; _i < inFrame.length; _i++) {
       inFrame[_i].classList.toggle("on", inFrame[_i].dataset.mode === m.toUpperCase() || inFrame[_i].dataset.mode === m);
+      inFrame[_i].classList.toggle("off", !S.connected);
     }
     var digBox = el("sdrDigBtns");
     if (digBox) {
@@ -3197,6 +3199,7 @@ function calApplyForRx() {
 
     var h = prim.map(function (m) {
       return '<button type="button" class="smode' + (m.id === S.mode ? " on" : "") +
+             (S.connected ? "" : " off") +
              '" data-m="' + m.id + '">' + m.name + "</button>";
     }).join("");
     if (more.length) {
@@ -3220,6 +3223,7 @@ function calApplyForRx() {
     if (digBox2) {
       digBox2.innerHTML = digi.map(function (m) {
         return '<button type="button" class="sdr-digbtn' + (m.id === S.mode ? " on" : "") +
+               (S.connected ? "" : " off") +
                '" data-mode="' + m.id + '">' + m.name + '</button>';
       }).join("");
       digBox2.querySelectorAll(".sdr-digbtn").forEach(function (b) {
@@ -3387,6 +3391,22 @@ function calApplyForRx() {
         if (more) more.classList.toggle("off", !on);
         var dig = el("sdrDIG");
         if (dig) dig.classList.toggle("off", !on);
+        /* also gray out in-frame mode buttons */
+        var inFrame = document.querySelectorAll(".sdr-modebtn");
+        for (var _i = 0; _i < inFrame.length; _i++) {
+          inFrame[_i].classList.toggle("off", !on);
+          if (!on) inFrame[_i].classList.remove("on");
+        }
+        /* when the radio powers on, light the button for the current mode */
+        if (on) {
+          var _all = document.querySelectorAll(".smode, .sdr-modebtn, .sdr-digbtn");
+          for (var _ci = 0; _ci < _all.length; _ci++) {
+            var _btn = _all[_ci];
+            var _bm = _btn.dataset.m || _btn.dataset.mode;
+            _btn.classList.toggle("on", _bm === S.mode || (_bm && _bm.toUpperCase() === String(S.mode).toUpperCase()));
+            _btn.classList.toggle("off", false);
+          }
+        }
       }
 
   /* ===================================================================
@@ -3466,6 +3486,13 @@ function calApplyForRx() {
       freqDigits();
       f.classList.toggle("off", !S.connected);
     }
+    /* gray out mode buttons when radio is disconnected, just like the frequency */
+    try {
+      var _mb = document.querySelectorAll(".smode, .sdr-modebtn, .sdr-digbtn");
+      for (var _mi = 0; _mi < _mb.length; _mi++) {
+        _mb[_mi].classList.toggle("off", !S.connected);
+      }
+    } catch (e) {}
     try { favBadge(); } catch (e) {}
     var b = el("sdrBand");
     if (b) b.textContent = bandName(S.freq);
@@ -7165,7 +7192,7 @@ function drawAnalogSmeter(dbm) {
           var ver = document.createElement("span");
           ver.id = "sdrBuildTag";
           ver.setAttribute("style", "font:600 10px/1.3 monospace;color:#5f7f8f;letter-spacing:.5px");
-          ver.textContent = "WorldRadio v2.1224";
+          ver.textContent = "WorldRadio v2.1611";
           host.appendChild(ver);
           /* do not insert powerBar: it sat under the top tab bar and hid Power */
         }
