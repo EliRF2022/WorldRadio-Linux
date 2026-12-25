@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1605</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1609</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1302,8 +1302,34 @@
   .sdr-freqrow{display:flex;align-items:center;gap:10px;margin:10px 0 6px;}
   .sdr-freqbox{flex:1;min-width:0;text-align:center;}
   #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(30px,9vw,54px);
-    font-weight:700;letter-spacing:1px;color:#ffffff;line-height:1.05;cursor:pointer;
-    text-shadow:0 0 18px rgba(0,229,255,.28);}
+    font-weight:700;letter-spacing:1px;color:#35e0ff;line-height:1.05;cursor:pointer;
+    text-shadow:0 0 12px rgba(53,224,255,.6),0 0 24px rgba(53,224,255,.3),0 0 48px rgba(53,224,255,.1);
+    background:linear-gradient(180deg,#0a1420 0%,#060c14 100%);
+    border:1px solid #1a3048;border-radius:8px;padding:6px 12px;
+    box-shadow:inset 0 0 20px rgba(53,224,255,.08),0 2px 8px rgba(0,0,0,.4);}
+  #sdrFreq.off{color:#2a3040;text-shadow:none;border-color:#1a2030;
+    background:linear-gradient(180deg,#020406 0%,#010204 100%);
+    box-shadow:inset 0 0 8px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.5);
+    opacity:0.35;}
+  #sdrView.spec-hidden .sdr-scale,
+  #sdrView.spec-hidden #sdrSpectrum,
+  #sdrView.spec-hidden #sdrWater,
+  #sdrView.spec-hidden #sdrWfRow { display: none !important; }
+  .sdr-modesbar{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px;padding:4px 0;}
+  .sdr-modebtn{background:linear-gradient(180deg,#0c1826 0%,#060e18 100%);
+    border:1px solid #1a3048;border-radius:5px;padding:3px 8px;
+    font-size:.62rem;font-weight:700;letter-spacing:.6px;color:#5a8fbf;
+    cursor:pointer;font-family:ui-monospace,Consolas,monospace;
+    box-shadow:inset 0 0 8px rgba(53,224,255,.05),0 1px 3px rgba(0,0,0,.3);
+    transition:all .15s ease;}
+  .sdr-modebtn:hover{color:#35e0ff;border-color:#2a5070;background:linear-gradient(180deg,#102030 0%,#081420 100%);}
+  .sdr-modebtn.on{color:#35e0ff;background:linear-gradient(180deg,#0a2840 0%,#061828 100%);
+    border-color:#35e0ff;box-shadow:inset 0 0 12px rgba(53,224,255,.15),0 0 6px rgba(53,224,255,.3);}
+  .sdr-digbtns{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:4px;}
+  .sdr-digbtn{background:linear-gradient(180deg,#0a1826 0%,#040e18 100%);border:1px solid #1a3048;border-radius:5px;
+    padding:2px 7px;font-size:.6rem;font-weight:700;color:#6fa8c0;cursor:pointer;font-family:ui-monospace,Consolas,monospace;}
+  .sdr-digbtn:hover{color:#80d4ff;border-color:#2a5070;}
+  .sdr-digbtn.on{color:#b5ff80;border-color:#b5ff80;box-shadow:inset 0 0 10px rgba(181,255,128,.12),0 0 5px rgba(181,255,128,.25);}
   .sdr-sub{font-size:.66rem;color:#8a8f98;margin-top:2px;letter-spacing:.4px;}
   .sdr-modes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 6px;}
   .sdr-dec{background:var(--panel,#0b0f16);border:1px solid var(--line,#253041);border-radius:10px;margin:4px 10px;padding:8px 10px}
@@ -1330,6 +1356,7 @@
   .smode{background:transparent;border:1px solid transparent;color:#cfd8e3;font-size:.86rem;
     font-weight:600;letter-spacing:.5px;padding:8px 13px;border-radius:18px;cursor:pointer;}
   .smode.on{background:#00e5ff;border-color:#00e5ff;color:#04121a;font-weight:800;}
+  .smode.off,.sdr-more.off,.sdr-digbtn.off{opacity:0.35;pointer-events:none;cursor:default;}
 .sdr-more{background:transparent;border:1px solid rgba(207,216,227,.35);color:#cfd8e3;
     font-size:.84rem;font-weight:600;letter-spacing:.5px;padding:8px 10px;border-radius:18px;
     cursor:pointer;max-width:150px;}
@@ -1504,7 +1531,17 @@
     padding:11px 16px;border-radius:10px;cursor:pointer;}
   #sdrConnBtn.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
 #sdrDevStatus{display:inline-flex;align-items:center;gap:7px}
-.sdr-sig{display:inline-flex;align-items:flex-end;gap:1.5px;height:12px}
+.wifi-svg { display:inline-block; vertical-align:middle; }
+.wifi-svg path, .wifi-svg circle { transition: stroke .3s, fill .3s; }
+.wifi-svg.active .arc3 { stroke: #35e0ff; }
+.wifi-svg.active .arc2 { stroke: #35e0ff; }
+.wifi-svg.active .arc1 { stroke: #35e0ff; }
+.wifi-svg.active .dot { fill: #35e0ff; }
+.wifi-svg.low .arc1 { stroke: #ff9955; }
+.wifi-svg.low .dot { fill: #ff9955; }
+.wifi-svg.bad .arc1 { stroke: #ff4444; }
+.wifi-svg.bad .dot { fill: #ff4444; }
+.sdr-sig{display:flex;align-items:flex-end;gap:2px}
 .sdr-sig i{width:3px;border-radius:1px;background:#3d4a5a;display:block}
 .sdr-sig i:nth-child(1){height:3px}.sdr-sig i:nth-child(2){height:5px}.sdr-sig i:nth-child(3){height:7px}.sdr-sig i:nth-child(4){height:9px}.sdr-sig i:nth-child(5){height:11px}.sdr-sig i:nth-child(6){height:12px}
 .sdr-sig i.on{background:#35e0ff;box-shadow:0 0 4px rgba(53,224,255,.55)}
@@ -1757,7 +1794,7 @@
     <span id="sdrRcvName" class="ph-sub" style="margin-left:8px;"></span>
     <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin:0 auto;"></span>
     
-    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
+    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><i></i><i></i><i></i><i></i><i></i><i></i><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
   <div class="sdr-top">
@@ -1776,6 +1813,16 @@
     <div class="sdr-freqbox">
       <div id="sdrFreq" title="tap to type a frequency">027.065</div>
       <div class="sdr-sub"><span id="sdrFreqUnit">MHz</span> · <span id="sdrBand"></span> · step <span id="sdrStepLbl">1 kHz</span></div>
+      <div class="sdr-modesbar">
+        <button class="sdr-modebtn" data-mode="AM" type="button">AM</button>
+        <button class="sdr-modebtn" data-mode="FM" type="button">FM</button>
+        <button class="sdr-modebtn" data-mode="USB" type="button">USB</button>
+        <button class="sdr-modebtn" data-mode="LSB" type="button">LSB</button>
+        <button class="sdr-modebtn" data-mode="CW" type="button">CW</button>
+        <button class="sdr-modebtn" data-mode="WFM" type="button">WFM</button>
+        <button class="sdr-modebtn" data-mode="SAM" type="button">SAM</button>
+        <div id="sdrDigBtns" class="sdr-digbtns"></div>
+      </div>
     </div>
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
@@ -1783,9 +1830,6 @@
   <div id="sdrSuggest" class="sdr-suggest">—</div>
 
   <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
-  <div id="sdrModes" class="sdr-modes"></div>
-
-  <!-- quick access: programmable one-tap frequencies (right under the modes) -->
   <div id="sdrQuick"></div>
 
 
@@ -1819,6 +1863,7 @@
     </span>
     <span id="sdrScaleR">—</span>
   </div>
+  <button id="sdrHideBtn" class="mini" style="display:block;width:100%;margin:4px 0 6px;padding:6px;font-size:12px" title="hide/show spectrum & waterfall">Hide spectrum & waterfall ✓</button>
   <canvas id="sdrSpectrum" class="sdr-spec"></canvas>
   <canvas id="sdrWater" class="sdr-water"></canvas>
 

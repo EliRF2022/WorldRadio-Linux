@@ -339,7 +339,8 @@
     var stage = 0;
     s.onopen = function () {
       S.connected = true; setConnBtn(true);
-      status("Connecting to KiwiSDR " + (r.name || host) + " \u2026");
+      try { drawFreq(); } catch (e) {}
+      status("Connecting to KiwiSDR " + (r.name || host) + " …");
       logW("info", "KiwiSDR socket opened — handshaking with " + (r.name || host) + "…");
       kiwiSay("SET auth t=kiwi p=#");
     };
@@ -596,6 +597,11 @@
     if (saved !== null && +saved >= 0 && +saved < list.length) {
       sel.value = saved;
       S.pick = +saved;
+    } else if (list.length > 0) {
+      /* auto-select the first receiver (the owner's own) if nothing saved */
+      sel.value = "0";
+      S.pick = 0;
+      try { localStorage.setItem("sdr_pick", "0"); } catch (e4) {}
     }
   }
 
@@ -965,14 +971,15 @@ function calApplyForRx() {
     var url = wsFor(r.url);
     status("Connecting to " + (r.name || r.url) + " …");
     logW("info", "Connecting to " + (r.name || r.url) + "…");
-    try { S.ws = new WebSocket(url); }
+    console.log("[SDR] Connecting to:", url); try { S.ws = new WebSocket(url); }
     catch (e) { status("That receiver's address looks wrong.", "bad"); return; }
     S.ws.binaryType = "arraybuffer";
 
     S.gotData = false;
     S.openedAt = performance.now();
-    S.ws.onopen = function () {
+    S.ws.onopen = function () { console.log("[SDR] Connected!");
       S.connected = true;
+      try { drawFreq(); } catch (e) {}
       /* a remembered digimode never goes through setMode(), so start its feed here */
       try { spKick(); } catch (e) {}
       S.connectedLog = true;                   /* a later manual power-off should log */
@@ -1050,7 +1057,7 @@ function calApplyForRx() {
       } else { S._reTries = 0; }
     };
 
-    S.ws.onerror = function () {
+    S.ws.onerror = function (e) { console.log("[SDR] WebSocket error:", e);
       S.lastError = "Cannot reach " + (r.name || r.url) + " — it looks offline, or the network is blocking it.";
       logW("err", S.lastError);
     };
@@ -1086,6 +1093,7 @@ function calApplyForRx() {
           if (S.proto === "kiwi") { kiwiDisconnect(); }
           else { if (S.ws) { try { S.ws.close(); } catch (e) {} S.ws = null; } }
           S.connected = false; setConnBtn(false);
+          try { drawFreq(); } catch (e) {}
           S._reTries = 0;
           reconnectNow(r);
         }
@@ -1094,21 +1102,23 @@ function calApplyForRx() {
   }
 
   function disconnect(quiet) {
-    kiwiDisconnect();
-    S.userClosed = true;                       /* don't auto-reconnect after a manual disconnect */
-    S._reTries = 0;
-    if (S._reTimer) { clearTimeout(S._reTimer); S._reTimer = null; }
-    if (S._kaTimer) { clearInterval(S._kaTimer); S._kaTimer = null; }
-    if (S._wdTimer) { clearInterval(S._wdTimer); S._wdTimer = null; }
-    if (S.ws) { try { S.ws.close(); } catch (e) {} S.ws = null; }
-    S.connected = false;
-    setConnBtn(false);
-    /* Only log "by user" on a GENUINE manual power-off while connected. connect()
-       calls disconnect(true) as a state reset, which must NOT spam the log. */
-    if (!quiet && S.connectedLog) logW("info", "Disconnected by user.");
-    S.connectedLog = false;
-    if (!quiet) status("Disconnected.", "");
-  }
+      kiwiDisconnect();
+      S.userClosed = true;                       /* don't auto-reconnect after a manual disconnect */
+      S._reTries = 0;
+      if (S._reTimer) { clearTimeout(S._reTimer); S._reTimer = null; }
+      if (S._kaTimer) { clearInterval(S._kaTimer); S._kaTimer = null; }
+      if (S._wdTimer) { clearInterval(S._wdTimer); S._wdTimer = null; }
+      if (S.ws) { try { S.ws.close(); } catch (e) {} S.ws = null; }
+      S.connected = false;
+      setConnBtn(false);
+      try { drawFreq(); } catch (e) {}
+      setMode("AM", true);                            /* turn off mode on power-off, same as display */
+      /* Only log "by user" on a GENUINE manual power-off while connected. connect()
+         calls disconnect(true) as a state reset, which must NOT spam the log. */
+      if (!quiet && S.connectedLog) logW("info", "Disconnected by user.");
+      S.connectedLog = false;
+      if (!quiet) status("Disconnected.", "");
+    }
 
   function send(obj) {
     if (!S.ws || S.ws.readyState !== 1) return false;
@@ -2902,8 +2912,6 @@ function calApplyForRx() {
     drawFreq();
     drawScale();
     try { updateBandLabel(); } catch (e) {}
-    /* show what kind of signal typically lives at this frequency */
-    try { sdrSuggestUpdate(); } catch (e) {}
     scheduleDisplay();
     try { localStorage.setItem("sdr_freq", S.freq); } catch (e) {}
     if (fromUser) {
@@ -3118,6 +3126,17 @@ function calApplyForRx() {
         b.classList.toggle("on", b.dataset.m === m);
       });
     }
+    /* also sync the in-frame mode buttons (analog + digital) */
+    var inFrame = document.querySelectorAll(".sdr-modebtn, .sdr-digbtn");
+    for (var _i = 0; _i < inFrame.length; _i++) {
+      inFrame[_i].classList.toggle("on", inFrame[_i].dataset.mode === m.toUpperCase() || inFrame[_i].dataset.mode === m);
+    }
+    var digBox = el("sdrDigBtns");
+    if (digBox) {
+      digBox.querySelectorAll(".sdr-digbtn").forEach(function (b) {
+        b.classList.toggle("on", b.dataset.mode === m);
+      });
+    }
     setModeSel();
     try { localStorage.setItem("sdr_mode", m); } catch (e) {}
     if (fromUser) {
@@ -3125,6 +3144,8 @@ function calApplyForRx() {
       else send({ type: "dspcontrol", params: dspParams() });
     }
   }
+  /* expose setMode globally so the in-frame mode buttons can call it */
+  try { window.setMode = setMode; } catch (e) {}
 
   function setModes(list) {
     var box = el("sdrModes");
@@ -3188,11 +3209,22 @@ function calApplyForRx() {
     }
     if (digi.length) {
       h += '<select id="sdrDIG" class="sdr-more dig" title="digital decoders">' +
-           '<option value="">DIG\u2026</option>' +
+           '<option value="">DIG…</option>' +
            digi.map(function (m) {
              return '<option value="' + m.id + '"' + (m.id === S.mode ? " selected" : "") +
                     ">" + m.name + "</option>";
-           }).join("") + "</select>";
+           }).join("") + '</select>';
+    }
+    /* also render digital modes as buttons in the frequency frame */
+    var digBox2 = el("sdrDigBtns");
+    if (digBox2) {
+      digBox2.innerHTML = digi.map(function (m) {
+        return '<button type="button" class="sdr-digbtn' + (m.id === S.mode ? " on" : "") +
+               '" data-mode="' + m.id + '">' + m.name + '</button>';
+      }).join("");
+      digBox2.querySelectorAll(".sdr-digbtn").forEach(function (b) {
+        b.onclick = function () { setMode(b.dataset.mode, true); };
+      });
     }
     try { dbg("modes -> buttons: " + prim.map(function (m) { return m.id; }).join(",") +
               " | dropdown: " + more.map(function (m) { return m.id; }).join(",")); } catch (e) {}
@@ -3329,18 +3361,33 @@ function calApplyForRx() {
   }
 
   function setConnBtn(on) {
-    var b = el("sdrConnBtn");
-    if (b) {
-      /* it behaves as the radio's power switch, so it is labelled that way regardless
-         of state; the state reads from the colour (grey = off, glowing cyan = on) and the
-         status line, not from a second label. */
-      b.textContent = "Power";
-      b.classList.toggle("on", !!on);
-      b.setAttribute("title", on ? "power off" : "power on");
-    }
-    var d = el("sdrDot");
-    if (d) d.classList.toggle("live", !!on);
-  }
+      var b = el("sdrConnBtn");
+      if (b) {
+        /* it behaves as the radio's power switch, so it is labelled that way regardless
+           of state; the state reads from the colour (grey = off, glowing cyan = on) and the
+           status line, not from a second label. */
+        b.textContent = "Power";
+        b.classList.toggle("on", !!on);
+        b.setAttribute("title", on ? "power off" : "power on");
+      }
+      var d = el("sdrDot");
+      if (d) d.classList.toggle("live", !!on);
+      /* gray out mode buttons when radio is off, same as display */
+      var modes = el("sdrModes");
+      if (modes) {
+        modes.classList.toggle("off", !on);
+        if (!on) modes.querySelectorAll(".smode").forEach(function(btn) { btn.classList.remove("on"); });
+      }
+      var digBtns = el("sdrDigBtns");
+      if (digBtns) {
+          digBtns.classList.toggle("off", !on);
+          if (!on) digBtns.querySelectorAll(".sdr-digbtn").forEach(function(btn) { btn.classList.remove("on"); });
+        }
+        var more = el("sdrModeMore");
+        if (more) more.classList.toggle("off", !on);
+        var dig = el("sdrDIG");
+        if (dig) dig.classList.toggle("off", !on);
+      }
 
   /* ===================================================================
      DISPLAY  —  big frequency, mode row, spectrum, waterfall, S-meter
@@ -3415,7 +3462,10 @@ function calApplyForRx() {
 
   function drawFreq() {
     var f = el("sdrFreq");
-    if (f) freqDigits();
+    if (f) {
+      freqDigits();
+      f.classList.toggle("off", !S.connected);
+    }
     try { favBadge(); } catch (e) {}
     var b = el("sdrBand");
     if (b) b.textContent = bandName(S.freq);
@@ -4333,156 +4383,6 @@ function calApplyForRx() {
     wrap.appendChild(list);
     dbg.bandPicker = { bands: BANDS.length, label: btn.textContent };
   }
-  /* =========================================================================
-     FREQUENCY SUGGESTION  —  tells you what kind of signal typically lives
-     at whatever frequency you're tuned to. NO internet lookup needed.
-     Two categories:
-       • IN amateur (ham) bands → shows "amateur"
-       • OUT of amateur bands  → shows the actual service: military, airport,
-         commercial satellite, broadcast, etc.  Never mixed labels.
-     ========================================================================= */
-  function freqSuggest(hz) {
-     /* ---- Amateur (ham) bands — ONLY when actually inside ---- */
-     if (hz >= 1800000 && hz < 2000000) return " — HF / 160m amateur";
-     if (hz >= 3500000 && hz < 4000000) return " — HF / 80m amateur";
-     if (hz >= 5330500 && hz < 5406500) return " — HF / 60m amateur";
-     if (hz >= 7000000 && hz < 7300000) return " — HF / 40m amateur";
-     if (hz >= 10100000 && hz < 10150000) return " — HF / 30m amateur";
-     if (hz >= 14000000 && hz < 14350000) return " — HF / 20m amateur";
-     if (hz >= 18068000 && hz < 18168000) return " — HF / 17m amateur";
-     if (hz >= 21000000 && hz < 21450000) return " — HF / 15m amateur";
-     if (hz >= 24890000 && hz < 24990000) return " — HF / 12m amateur";
-     if (hz >= 28000000 && hz < 29700000) return " — HF / 10m amateur";
-     if (hz >= 50000000 && hz < 54000000) return " — VHF / 6m amateur";
-     if (hz >= 144000000 && hz < 148000000) return " — VHF / 2m amateur";
-     if (hz >= 420000000 && hz < 450000000) return " — UHF / 70cm amateur";
-     if (hz >= 1240000000 && hz < 1300000000) return " — L band / 23cm amateur";
-     if (hz >= 2300000000 && hz < 2450000000) return " — S band / 13cm amateur";
-     if (hz >= 5650000000 && hz < 5925000000) return " — C band / 5cm amateur";
-     if (hz >= 10000000000 && hz < 10500000000) return " — X band / 3cm amateur";
-
-     /* ---- Non-amateur HF: actual service type ---- */
-     if (hz < 3000) return " — VLF / navy time signals";
-     if (hz < 30000) return " — LF / longwave";
-     if (hz < 530000) return " — MF / AM broadcast";
-     if (hz < 1600000) return " — MF / AM broadcast / maritime";
-     if (hz < 1800000) return " — MF / maritime / coast";
-     if (hz >= 2000000 && hz < 2300000) return " — MF / maritime mobile";
-     if (hz >= 2300000 && hz < 2495000) return " — MF / shortwave broadcast 120m";
-     if (hz >= 2495000 && hz < 2850000) return " — MF / maritime / fixed";
-     if (hz >= 2850000 && hz < 3155000) return " — MF / aeronautical mobile";
-     if (hz >= 3155000 && hz < 3400000) return " — HF / shortwave broadcast 90m";
-     if (hz >= 3400000 && hz < 3500000) return " — HF / aeronautical mobile";
-     if (hz >= 4000000 && hz < 4438000) return " — HF / maritime mobile";
-     if (hz >= 4438000 && hz < 4650000) return " — HF / fixed / mobile";
-     if (hz >= 4650000 && hz < 5060000) return " — HF / shortwave broadcast 59m";
-     if (hz >= 5060000 && hz < 5330500) return " — HF / shortwave broadcast 59m";
-     if (hz >= 5406500 && hz < 5450000) return " — HF / shortwave broadcast 60m";
-     if (hz >= 5450000 && hz < 5730000) return " — HF / fixed / mobile";
-     if (hz >= 5730000 && hz < 5900000) return " — HF / fixed / mobile";
-     if (hz >= 5900000 && hz < 6200000) return " — HF / shortwave broadcast 49m";
-     if (hz >= 6200000 && hz < 6525000) return " — HF / maritime mobile";
-     if (hz >= 6525000 && hz < 6765000) return " — HF / fixed / mobile";
-     if (hz >= 6765000 && hz < 7000000) return " — HF / shortwave broadcast 41m";
-     if (hz >= 7300000 && hz < 7400000) return " — HF / fixed / mobile";
-     if (hz >= 7400000 && hz < 7500000) return " — HF / shortwave broadcast 41m";
-     if (hz >= 7500000 && hz < 8100000) return " — HF / fixed / mobile";
-     if (hz >= 8100000 && hz < 8815000) return " — HF / maritime mobile";
-     if (hz >= 8815000 && hz < 9040000) return " — HF / fixed / mobile";
-     if (hz >= 9040000 && hz < 9300000) return " — HF / shortwave broadcast 31m";
-     if (hz >= 9300000 && hz < 9500000) return " — HF / fixed / mobile";
-     if (hz >= 9500000 && hz < 9900000) return " — HF / shortwave broadcast 31m";
-     if (hz >= 9900000 && hz < 10005000) return " — HF / fixed / mobile";
-     if (hz >= 10150000 && hz < 11175000) return " — HF / fixed / mobile";
-     if (hz >= 11175000 && hz < 11400000) return " — HF / aeronautical mobile";
-     if (hz >= 11400000 && hz < 11600000) return " — HF / fixed / mobile";
-     if (hz >= 11600000 && hz < 11650000) return " — HF / shortwave broadcast 25m";
-     if (hz >= 11650000 && hz < 12100000) return " — HF / fixed / mobile";
-     if (hz >= 12100000 && hz < 12230000) return " — HF / shortwave broadcast 25m";
-     if (hz >= 12230000 && hz < 13200000) return " — HF / maritime mobile";
-     if (hz >= 13200000 && hz < 13360000) return " — HF / aeronautical mobile";
-     if (hz >= 13360000 && hz < 13410000) return " — HF / fixed / mobile";
-     if (hz >= 13410000 && hz < 13570000) return " — HF / radio astronomy";
-     if (hz >= 13570000 && hz < 13600000) return " — HF / fixed / mobile";
-     if (hz >= 13600000 && hz < 13800000) return " — HF / shortwave broadcast 19m";
-     if (hz >= 13800000 && hz < 14000000) return " — HF / fixed / mobile";
-     if (hz >= 14350000 && hz < 14990000) return " — HF / fixed / mobile";
-     if (hz >= 14990000 && hz < 15010000) return " — HF / standard time / frequency";
-     if (hz >= 15010000 && hz < 15100000) return " — HF / fixed / mobile";
-     if (hz >= 15100000 && hz < 15600000) return " — HF / shortwave broadcast 19m";
-     if (hz >= 15600000 && hz < 15800000) return " — HF / fixed / mobile";
-     if (hz >= 15800000 && hz < 17410000) return " — HF / maritime mobile";
-     if (hz >= 17410000 && hz < 17480000) return " — HF / fixed / mobile";
-     if (hz >= 17480000 && hz < 17550000) return " — HF / shortwave broadcast 16m";
-     if (hz >= 17550000 && hz < 17900000) return " — HF / shortwave broadcast 16m";
-     if (hz >= 17900000 && hz < 18068000) return " — HF / fixed / mobile";
-     if (hz >= 18168000 && hz < 18780000) return " — HF / fixed / mobile";
-     if (hz >= 18780000 && hz < 18900000) return " — HF / shortwave broadcast 16m";
-     if (hz >= 18900000 && hz < 19020000) return " — HF / fixed / mobile";
-     if (hz >= 19020000 && hz < 19680000) return " — HF / maritime mobile";
-     if (hz >= 19680000 && hz < 19800000) return " — HF / fixed / mobile";
-     if (hz >= 19800000 && hz < 19990000) return " — HF / shortwave broadcast 16m";
-     if (hz >= 19990000 && hz < 20010000) return " — HF / standard time / frequency";
-     if (hz >= 20010000 && hz < 21000000) return " — HF / fixed / mobile";
-     if (hz >= 21450000 && hz < 21850000) return " — HF / fixed / mobile";
-     if (hz >= 21850000 && hz < 22000000) return " — HF / aeronautical mobile";
-     if (hz >= 22000000 && hz < 22855000) return " — HF / maritime mobile";
-     if (hz >= 22855000 && hz < 23200000) return " — HF / fixed / mobile";
-     if (hz >= 23200000 && hz < 23350000) return " — HF / fixed / mobile";
-     if (hz >= 23350000 && hz < 24890000) return " — HF / fixed / mobile";
-     if (hz >= 24990000 && hz < 25005000) return " — HF / standard time / frequency";
-     if (hz >= 25005000 && hz < 25070000) return " — HF / fixed / mobile";
-     if (hz >= 25070000 && hz < 25210000) return " — HF / fixed / mobile";
-     if (hz >= 25210000 && hz < 25600000) return " — HF / shortwave broadcast 11m";
-     if (hz >= 25600000 && hz < 26100000) return " — HF / shortwave broadcast 11m";
-     if (hz >= 26100000 && hz < 28000000) return " — HF / fixed / mobile / CB";
-     if (hz >= 29700000 && hz < 30005000) return " — HF / fixed / mobile";
-
-     /* ---- VHF+ ---- */
-     if (hz < 50000000) return " — VHF low / TV / land mobile";
-     if (hz < 54000000) return " — VHF / 6m amateur";
-     if (hz < 88000000) return " — VHF low / TV channels 2-6";
-     if (hz < 108000000) return " — FM / broadcast radio";
-     if (hz < 137000000) return " — VHF / aviation band (air traffic)";
-     if (hz < 144000000) return " — VHF / government / maritime";
-     if (hz < 148000000) return " — VHF / 2m amateur";
-     if (hz < 174000000) return " — VHF high / public safety / 2m amateur";
-     if (hz < 216000000) return " — VHF / TV channels 7-13";
-     if (hz < 225000000) return " — VHF / land mobile / public safety";
-     if (hz < 400000000) return " — UHF / military aircraft / TV";
-     if (hz < 420000000) return " — UHF / government / land mobile";
-     if (hz < 450000000) return " — UHF / 70cm amateur";
-     if (hz < 470000000) return " — UHF / 70cm amateur / public safety";
-     if (hz < 512000000) return " — UHF / land mobile / public safety";
-     if (hz < 890000000) return " — UHF / TV channels 14-83";
-     if (hz < 960000000) return " — UHF / cellular / ISM 900 MHz";
-     if (hz < 1240000000) return " — L band / GPS / satellite";
-     if (hz < 1300000000) return " — L band / 23cm amateur";
-     if (hz < 2300000000) return " — S band / 13cm amateur / WiFi";
-     if (hz < 4000000000) return " — C band / satellite / WiFi";
-     if (hz < 6000000000) return " — C band / 5cm amateur / satellite";
-     if (hz < 8000000000) return " — X band / radar / satellite";
-     if (hz < 12000000000) return " — X band / 3cm amateur / radar";
-     if (hz < 18000000000) return " — Ku band / satellite";
-     if (hz < 27000000000) return " — Ka band / satellite";
-     if (hz < 40000000000) return " — Ka band / 1.25cm amateur / radar";
-     if (hz < 75000000000) return " — mm wave / experimental";
-     return "";
-   }
-
-  function sdrSuggestUpdate() {
-    var hz = S.freq || 0;
-    var txt = freqSuggest(hz);
-    var el = document.getElementById("sdrSuggest");
-    if (!el) return;
-    if (txt) {
-      el.textContent = "📡 " + txt;
-      el.classList.add("show");
-    } else {
-      el.classList.remove("show");
-    }
-  }
-
   function updateBandLabel() {
     var b = el("sdrBandBtn");
     if (b) { b.textContent = shortBand(S.freq); dbg.bandPicker = { bands: BANDS.length, label: b.textContent }; }
@@ -7147,10 +7047,34 @@ function drawAnalogSmeter(dbm) {
         var alias = { fm: "nfm", wfm: "wfm", bcfm: "bcfm" };
         S.mode = alias[m.toLowerCase()] || m.toLowerCase();
       }
+      /* sync in-frame mode button highlighting */
+      var _mb = document.querySelectorAll(".sdr-modebtn");
+      for (var _mi = 0; _mi < _mb.length; _mi++) {
+        _mb[_mi].classList.toggle("on", _mb[_mi].dataset.mode === S.mode.toUpperCase() || _mb[_mi].dataset.mode === S.mode);
+      }
       var o = localStorage.getItem("sdr_off");
       if (o !== null) S.smeterOffset = +o;
       var ag = localStorage.getItem("sdr_smagc");
       if (ag && (ag === "off" || SM_TAU[ag] !== undefined)) S.smAgc = ag;
+
+    /* spectrum/waterfall hide toggle (persisted) */
+    function sdrSpecApply() {
+      var hidden = localStorage.getItem("sdr_spec_hide") === "1";
+      var view = el("sdrView");
+      if (view) view.classList.toggle("spec-hidden", hidden);
+      var hb = el("sdrHideBtn");
+      if (hb) hb.textContent = hidden ? "Show spectrum & waterfall" : "Hide spectrum & waterfall \u2713";
+    }
+    S._sdrSpecApply = sdrSpecApply;
+    var hb = el("sdrHideBtn");
+    if (hb) {
+      hb.onclick = function () {
+        var hidden = localStorage.getItem("sdr_spec_hide") === "1";
+        localStorage.setItem("sdr_spec_hide", hidden ? "0" : "1");
+        sdrSpecApply();
+      };
+    }
+    sdrSpecApply();
       var st = localStorage.getItem("sdr_step");
       if (st && +st > 0) S.step = +st;
       var zz = localStorage.getItem("sdr_zoom");
@@ -7706,9 +7630,6 @@ function drawAnalogSmeter(dbm) {
     r4.innerHTML = '<label>Save</label><button type="button" id="sdrFavSaveMenu" class="mini">\u2606 Save this frequency</button>';
     sheet.appendChild(r4);
     el("sdrFavSaveMenu").onclick = function (ev) { ev.stopPropagation(); sheetToggle(false); favSaveRow(true); };
-    /* Logs button inside the SDR settings sheet - opens the app-wide log view */
-    var lb = el("sdrLogsBtn");
-    if (lb) lb.onclick = function () { sheetToggle(false); try { setView("logs"); } catch (e) {} };
     scanModeLabel();
   }
   function scanSignalPct() {
@@ -8653,6 +8574,7 @@ function meterStyleInit() {
       layoutCanvases();
       wireTune();
       drawFreq(); drawScale(); drawSmeter();
+      try { if (S._sdrSpecApply) S._sdrSpecApply(); } catch (e) {}
     },
     layout: function () { layoutCanvases(); fitSdr(); },
     fit: function () { fitSdr(); },
@@ -8702,6 +8624,20 @@ function meterStyleInit() {
     if (ok || tries > 80) { clearInterval(t); wire(); }
   }, 250);
 })();
+  /* wire up the in-frame mode buttons inside the frequency frame */
+  (function () {
+    document.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest(".sdr-modebtn");
+      if (!b) return;
+      var m = (b.getAttribute("data-mode") || "").toLowerCase();
+      /* light up the selected button immediately */
+      document.querySelectorAll(".sdr-modebtn").forEach(function (btn) {
+        btn.classList.toggle("on", (btn.getAttribute("data-mode") || "").toLowerCase() === m);
+      });
+      if (m && typeof window.setMode === "function") window.setMode(m, true);
+    });
+  })();
+
 /* ---- POWER SWITCH PLACEMENT (added verbatim at the owner's request) ---- */
 
 /* =====================================================================
@@ -8764,7 +8700,7 @@ function meterStyleInit() {
     btn.style.flex = "0 0 auto";
 
     if (clock && clock.parentNode === row) row.insertBefore(btn, clock.nextSibling);
-    else pick.parentNode.insertBefore(btn, pick);
+    else row.insertBefore(btn, pick);
 
     return true;
   }
