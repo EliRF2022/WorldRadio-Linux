@@ -18,15 +18,15 @@
 (function () {
   'use strict';
 
-  var UPD_JSON = 'http://192.168.1.135:3000/ka3kdl/WorldRadio-Downloads/raw/main/update.json';
+  var UPD_JSON = 'https://raw.githubusercontent.com/EliRF2022/WorldRadio-Downloads/main/update.json';
   /* The releases API is the RELIABLE source: raw.githubusercontent serves a
      CDN-cached copy (max-age 300) and some phones kept reading the old
      update.json for days, so the app said "already up to date" while a newer
      build was sitting in the release. The API answers with the tag of the
      newest release and the real APK download link, and it is not cached that
      way. The little json file stays as the fallback. */
-  var UPD_API = 'http://192.168.1.135:3000/api/v1/repos/ka3kdl/WorldRadio-Downloads/releases/latest';
-  var PAGE_URL = 'http://192.168.1.135:3000/ka3kdl/WorldRadio-Downloads/releases/tag/v2.1611';
+  var UPD_API = 'https://api.github.com/repos/EliRF2022/WorldRadio-Downloads/releases/latest';
+  var PAGE_URL = 'https://github.com/EliRF2022/WorldRadio-Downloads/releases/latest';
   var CHECK_KEY = 'wr_upd_check';        /* {at: ms, ver: '2.1462', url: '', notes: ''} */
   var HIDE_KEY = 'wr_upd_hide';          /* version the user dismissed */
   var DAY = 24 * 3600 * 1000;
