@@ -486,10 +486,10 @@
      out of it. It is a pill now: square when it holds an icon, as wide as its text
      when it holds words. */
   .mini{background:var(--panel);border:1px solid var(--line);color:var(--txt);
-    min-width:32px;height:32px;padding:0 8px;border-radius:9px;font-size:16px;
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
-    white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
-  .mini.text{font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:0 12px;gap:5px}
+     min-width:36px;height:40px;padding:0 10px;border-radius:9px;font-size:17px;
+     cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+     white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
+  .mini.text{font-size:13.5px;font-weight:700;letter-spacing:.01em;padding:0 14px;gap:6px}
   .mini:active{transform:scale(.96)}
   .mini.wide{width:auto;min-width:46px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
   /* °C / °F as a two-position switch, not a cycling button: both options stay
@@ -1315,16 +1315,16 @@
   #sdrView.spec-hidden #sdrSpectrum,
   #sdrView.spec-hidden #sdrWater,
   #sdrView.spec-hidden #sdrWfRow { display: none !important; }
-  .sdr-modesbar{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px;padding:4px 0;}
+  .sdr-modesbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;padding:4px 0;}
   .sdr-modebtn{background:linear-gradient(180deg,#0c1826 0%,#060e18 100%);
-    border:1px solid #1a3048;border-radius:5px;padding:3px 8px;
-    font-size:.62rem;font-weight:700;letter-spacing:.6px;color:#5a8fbf;
+    border:1px solid #1a3048;border-radius:6px;padding:6px 12px;
+    font-size:.75rem;font-weight:800;letter-spacing:.7px;color:#6aa4d0;
     cursor:pointer;font-family:ui-monospace,Consolas,monospace;
     box-shadow:inset 0 0 8px rgba(53,224,255,.05),0 1px 3px rgba(0,0,0,.3);
     transition:all .15s ease;}
   .sdr-modebtn:hover{color:#35e0ff;border-color:#2a5070;background:linear-gradient(180deg,#102030 0%,#081420 100%);}
-  .sdr-modebtn.on{color:#35e0ff;background:linear-gradient(180deg,#0a2840 0%,#061828 100%);
-    border-color:#35e0ff;box-shadow:inset 0 0 12px rgba(53,224,255,.15),0 0 6px rgba(53,224,255,.3);}
+  .sdr-modebtn.on{color:#fff;background:linear-gradient(180deg,#0a3860 0%,#062030 100%);
+    border-color:#35e0ff;box-shadow:inset 0 0 14px rgba(53,224,255,.25),0 0 10px rgba(53,224,255,.4),0 2px 4px rgba(0,0,0,.4);text-shadow:0 0 6px #35e0ff;}
   .sdr-digbtns{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:4px;}
   .sdr-digbtn{background:linear-gradient(180deg,#0a1826 0%,#040e18 100%);border:1px solid #1a3048;border-radius:5px;
     padding:2px 7px;font-size:.6rem;font-weight:700;color:#6fa8c0;cursor:pointer;font-family:ui-monospace,Consolas,monospace;}
@@ -1807,6 +1807,7 @@
   <div class="sdr-quickrow">
     <button id="sdrHfBtn" class="mini">🌍 HF Airports</button>
     <button id="sdrSwBtn" class="mini">🌐 Shortwave</button>
+    <button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&&sdrShareToChat()">💬 Share</button>
   </div>
   <div class="sdr-freqrow">
     <button id="sdrDn" class="sdr-round" title="down one step">‹</button>
@@ -1829,7 +1830,6 @@
 
   <div id="sdrSuggest" class="sdr-suggest">—</div>
 
-  <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
   <div id="sdrQuick"></div>
 
 
