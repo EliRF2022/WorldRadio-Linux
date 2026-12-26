@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1617</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1627</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1301,7 +1301,7 @@
   .sdr-round:active{background:#243044;}
   .sdr-freqrow{display:flex;align-items:center;gap:10px;margin:6px 0 4px;}
   .sdr-freqbox{flex:1;min-width:0;text-align:center;}
-  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(140px,40vw,300px);
+  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(120px,17vw,220px)!important;width:100%!important;
     font-weight:700;letter-spacing:1px;color:#35e0ff;line-height:1.05;cursor:pointer;
     text-shadow:0 0 12px rgba(53,224,255,.6),0 0 24px rgba(53,224,255,.3),0 0 48px rgba(53,224,255,.1);
     background:linear-gradient(180deg,#0a1420 0%,#060c14 100%);
@@ -1370,6 +1370,7 @@
     font-weight:600;letter-spacing:.5px;padding:8px 13px;border-radius:18px;cursor:pointer;}
   .smode.on{background:#00e5ff;border-color:#00e5ff;color:#04121a;font-weight:800;}
   .smode.off{color:#2a3040;opacity:0.35;}
+  .smode.na{background:#050a10;color:#101820;border-color:#0a121a;opacity:1;text-shadow:none;pointer-events:none;cursor:default;}
   .smode.off,.sdr-more.off,.sdr-digbtn.off{opacity:0.35;pointer-events:none;cursor:default;}
 .sdr-more{background:transparent;border:1px solid rgba(207,216,227,.35);color:#cfd8e3;
     font-size:.84rem;font-weight:600;letter-spacing:.5px;padding:8px 10px;border-radius:18px;
@@ -8514,7 +8515,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1617"></script>
+<script src="sdr_page.js?v=2.1625"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
