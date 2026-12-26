@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1612</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1615</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1299,18 +1299,19 @@
   .sdr-round{flex:0 0 auto;width:58px;height:58px;border-radius:50%;border:1px solid #3a3f4a;
     background:#1a2230;color:#e8f1fa;font-size:26px;line-height:1;cursor:pointer;}
   .sdr-round:active{background:#243044;}
-  .sdr-freqrow{display:flex;align-items:center;gap:10px;margin:10px 0 6px;}
+  .sdr-freqrow{display:flex;align-items:center;gap:10px;margin:6px 0 4px;}
   .sdr-freqbox{flex:1;min-width:0;text-align:center;}
-  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(30px,9vw,54px);
+  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(140px,40vw,300px);
     font-weight:700;letter-spacing:1px;color:#35e0ff;line-height:1.05;cursor:pointer;
     text-shadow:0 0 12px rgba(53,224,255,.6),0 0 24px rgba(53,224,255,.3),0 0 48px rgba(53,224,255,.1);
     background:linear-gradient(180deg,#0a1420 0%,#060c14 100%);
-    border:1px solid #1a3048;border-radius:8px;padding:22px 12px 6px;
+    border:1px solid #1a3048;border-radius:8px;padding:8px 12px 6px;
     box-shadow:inset 0 0 20px rgba(53,224,255,.08),0 2px 8px rgba(0,0,0,.4);}
   #sdrFreq.off{color:#2a3040;text-shadow:none;border-color:#1a2030;
     background:linear-gradient(180deg,#020406 0%,#010204 100%);
     box-shadow:inset 0 0 8px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.5);
     opacity:0.35;}
+  #sdrSmeterVal.off, #sdrDbm.off{color:#2a3040;text-shadow:none;opacity:0.35;}
   #sdrView.spec-hidden .sdr-scale,
   #sdrView.spec-hidden #sdrSpectrum,
   #sdrView.spec-hidden #sdrWater,
@@ -1335,7 +1336,7 @@
   .sdr-digbtn.off{color:#2a3040;border-color:#1a2030;background:linear-gradient(180deg,#020406 0%,#010204 100%);opacity:0.35;box-shadow:none;}
   .sdr-sub{font-size:.66rem;color:#8a8f98;margin-top:2px;letter-spacing:.4px;}
   /* ---- status strip: NB / NR / mode / bandwidth, sits on top of the frequency numbers ---- */
-  .sdr-statusbar{display:flex;gap:6px;justify-content:center;margin:4px 0 2px;flex-wrap:wrap;}
+  .sdr-statusbar{display:flex;gap:6px;justify-content:center;margin:2px 0 1px;flex-wrap:wrap;}
   .st-pill{flex:0 0 auto;padding:2px 6px;border:none;background:none;
     color:#3a4455;font:600 10.5px/1.2 ui-monospace,Consolas,monospace;
     letter-spacing:.5px;opacity:0.45;cursor:default;}
@@ -1443,7 +1444,7 @@
     background:#04070c;border:1px solid #2a2f3a;border-bottom:0;}
   .sdr-water{width:100%;height:240px;display:block;border-radius:0 0 8px 8px;
     background:#04070c;border:1px solid #2a2f3a;border-top:0;}
-  .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;
+  .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;}
     background:#101722;border:1px solid #2a2f3a;border-radius:10px;padding:8px 12px;}
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
   .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
@@ -1458,6 +1459,7 @@
     font-weight:700;min-width:56px;text-align:right;}
   .sdr-dbm{font-family:ui-monospace,Consolas,monospace;font-size:.7rem;color:#8a8f98;
     min-width:78px;text-align:right;}
+  .sdr-smvals{display:flex;justify-content:center;gap:12px;margin:4px 0 0;align-items:center;}
   .sdr-status{font-size:.72rem;color:#8a8f98;padding:8px 2px 0;}
   .sdr-status.ok{color:#00ff88;} .sdr-status.bad{color:#ff7b7b;}
   .sdr-streamstats{font-size:.72rem;font-family:ui-monospace,Consolas,monospace;color:#7fc4ef;padding:5px 2px 0;letter-spacing:.1px;text-align:center;}
@@ -1833,6 +1835,10 @@
           <span class="st-pill st-bw" id="stBw">— / — kHz</span>
         </div>
       </div>
+      <div class="sdr-smvals">
+        <span id="sdrSmeterVal" class="sdr-sval">S0</span>
+        <span id="sdrDbm" class="sdr-dbm">— dBm</span>
+      </div>
       <div class="sdr-sub"><span id="sdrFreqUnit">MHz</span> · <span id="sdrBand"></span> · step <span id="sdrStepLbl">1 kHz</span></div>
       <div class="sdr-modesbar">
         <button class="sdr-modebtn" data-mode="AM" type="button">AM</button>
@@ -1848,8 +1854,6 @@
     <span class="sdr-lbl">S</span>
     <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
     <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
-    <span id="sdrSmeterVal" class="sdr-sval">S0</span>
-    <span id="sdrDbm" class="sdr-dbm">— dBm</span>
   </div>
     </div>
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
@@ -8508,7 +8512,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1612"></script>
+<script src="sdr_page.js?v=2.1615"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>

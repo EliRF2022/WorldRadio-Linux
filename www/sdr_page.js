@@ -616,7 +616,7 @@
   function qkFmt(hz) { return (hz / 1e6).toFixed(3); }
   function qkModeShort(m) {
     m = String(m || "").toLowerCase();
-    return m === "nfm" ? "FM" : m === "wfm" ? "WFM" : m.toUpperCase();
+    return m === "nfm" ? "FM" : (m === "wfm" || m === "fm") ? "WFM" : m.toUpperCase();
   }
   /* ---- device status in the SDR header: network-signal bars + battery ----
      Battery: web Battery API (live events) first; the Android bridge
@@ -1113,7 +1113,8 @@ function calApplyForRx() {
       S.connected = false;
       setConnBtn(false);
       try { drawFreq(); } catch (e) {}
-      setMode("AM", true);                            /* turn off mode on power-off, same as display */
+      /* Keep last mode across power-off: don't reset to AM. The mode is
+         persisted to localStorage by setMode() and restored on next connect(). */
       /* Only log "by user" on a GENUINE manual power-off while connected. connect()
          calls disconnect(true) as a state reset, which must NOT spam the log. */
       if (!quiet && S.connectedLog) logW("info", "Disconnected by user.");
@@ -1423,7 +1424,8 @@ function calApplyForRx() {
     var cHz = (S.center || S.freq || 0);
     var offHzb = Math.round((S.freq || 0) - cHz);
     try { send({ type: "dspcontrol", params: dspAtOffset(offHzb) }); } catch (e) {}
-  }
+    try { updateStatus(); } catch (e) {}
+}
   function wireBand() {
     var sp = el("sdrSpectrum");
     if (!sp || sp.dataset.bwired) return;
@@ -1694,6 +1696,15 @@ function calApplyForRx() {
           if (S.smSrc === "rx") { S.smeterDb = 10 * Math.log10(+j.value); drawSmeter(); }
           else { S.smeterRx = 10 * Math.log10(+j.value); }
         }
+        /* Track last smeter message time; reset to S0 if no update for 3s
+           (radio turned off / no signal). */
+        S._lastSmeterTs = Date.now();
+        if (S._smeterResetTimer) clearTimeout(S._smeterResetTimer);
+        S._smeterResetTimer = setTimeout(function () {
+          if (Date.now() - (S._lastSmeterTs || 0) >= 2500) {
+            S.smeterDb = DB_S0; S.smeterRx = null; drawSmeter();
+          }
+        }, 3000);
         break;
 
       case "modes":
@@ -2992,8 +3003,12 @@ function calApplyForRx() {
     return !ANALOG_IDS.test(String(mode || ""));
   }
   function primaryFor(mode) {
-    if (!isDigiLike(mode)) return mode;
-    var dm = S.allModes && S.allModes[mode];
+    if (!mode) return "usb";
+    var m = String(mode).toLowerCase();
+    if (m === "wfm") return "wfm";
+    if (m === "fm") return "nfm";
+    if (!isDigiLike(m)) return m;
+    var dm = S.allModes && S.allModes[m];
     if (dm) { var p = digiPrimary(dm); if (p) return p; }
     if (S.lastAnalog && !isDigiLike(S.lastAnalog)) return S.lastAnalog;
     return "usb";
@@ -3024,7 +3039,7 @@ function calApplyForRx() {
     else { var bd = bpFor(primary); if (bd) { p.low_cut = bd.lo; p.high_cut = bd.hi; } }
     return p;
   }
-  function dspParams(targetTo) {    /* offset_freq is where the DEMODULATOR sits inside the passband, and the
+  function dspParams(targetTo, prevMode) {    /* offset_freq is where the DEMODULATOR sits inside the passband, and the
        receiver keeps its last value if you never send one. Leave it out and the
        demod can sit off to the side: the spectrum and waterfall still show the
        signal (they are drawn around the centre frequency) while the audio is
@@ -3049,8 +3064,11 @@ function calApplyForRx() {
        waterfall to bring it back on centre. One steering signal only. */
     var p = { mod: primary, offset_freq: 0 };
     if (isDigi) p.secondary_mod = S.mode;  /* run the digital decoder on the analog base */
-    else if (RDS_MODES[S.mode]) p.secondary_mod = "rds";  /* station text stream */
-    else if (S.mode !== primary) p.secondary_mod = "";    /* clear a stale decoder */
+    /* Only clear a stale decoder when coming FROM a digimode. When switching
+       between ANALOG modes (AM <-> FM <-> WFM etc.) the server may reject the
+       whole dspcontrol if it contains secondary_mod:"", and FM/WFM would never
+       take effect — the audio stays on the old demodulator (AM). */
+    else if (prevMode && isDigiLike(prevMode)) p.secondary_mod = "";
     /* A decoder is not an ear. Each decoded mode declares the passband it needs
        (VDL2 -12.5..+12.5 kHz, ACARS -6..+6 kHz, FT8 0..3 kHz) and ADSB declares a
        2.4 MHz IF. Sending the ANALOG base's filter instead hands the decoder a
@@ -3164,7 +3182,7 @@ function calApplyForRx() {
     try { localStorage.setItem("sdr_mode", m); } catch (e) {}
     if (fromUser) {
       if (S.proto === "kiwi") { kiwiTune(); }
-      else send({ type: "dspcontrol", params: dspParams() });
+      else send({ type: "dspcontrol", params: dspParams(undefined, _oldM) });
     }
     updateStatus();
   }
@@ -3173,7 +3191,6 @@ function calApplyForRx() {
 
   function setModes(list) {
     var box = el("sdrModes");
-    if (!box) return;
     var norm = [];
     (Array.isArray(list) ? list : []).forEach(function (x) {
       if (typeof x === "string") {
@@ -3206,8 +3223,19 @@ function calApplyForRx() {
     });
 
     var prim = [], more = [], digi = [];
+    /* Mode IDs the server reports as analog but are really digital decoders
+       (digital voice runs on an analog demodulator). Treat them as digimodes
+       so they show in the DIG section alongside FT8/CW/etc. We also match on
+       the mode NAME because some servers send "DMR" / "D-Star" / etc. as the
+       name while the ID is something else. */
+    var DIGI_IDS = { dmr:1,dstar:1,nxdn:1,p25:1,m17:1,freedv:1,pocsag:1,ysf:1,
+                     ft8:1,ft4:1,jt65:1,rtty:1,psk31:1,sstv:1,aprs:1,
+                     cwskimmer:1,cwdecoder:1,rttyskimmer:1,fsq:1,olivia:1,
+                     contestia:1,dominoex:1,mfsk16:1,mfsk32:1,mfsq:1 };
+    var DIGI_NAME = /^(dmr|d.?star|nxdn|p25|m17|freedv|pocsag|ysf|ft8|ft4|jt65|rtty|psk31|sstv|aprs|cwskimmer|cwdecoder|rttyskimmer|fsq|olivia|contestia|dominoex|mfsk)/i;
     norm.forEach(function (m) {
-      if (m.type === "digimode") digi.push(m);
+      var isDigi = (m.type === "digimode") || DIGI_IDS[m.id] || DIGI_NAME.test(m.name || "");
+      if (isDigi) digi.push(m);
       else (PRIMARY_MODES.indexOf(m.id) >= 0 ? prim : more).push(m);
     });
     function ord(m) {                     /* \"|| 9\" would turn AM's 0 into 9 */
@@ -3254,27 +3282,23 @@ function calApplyForRx() {
     }
     try { dbg("modes -> buttons: " + prim.map(function (m) { return m.id; }).join(",") +
               " | dropdown: " + more.map(function (m) { return m.id; }).join(",")); } catch (e) {}
-    box.innerHTML = h;
-    box.querySelectorAll(".smode").forEach(function (b) {
+    if (box) box.innerHTML = h;
+    if (box) box.querySelectorAll(".smode").forEach(function (b) {
       b.onclick = function () { setMode(b.dataset.m, true); };
     });
-    /* the dropdown drives the modes that are not buttons. Scoped to the box so it
-       cannot depend on an id lookup. */
-    var sel = box.querySelector(".sdr-more");
-    if (sel) {
-      sel.onchange = function () {
-        /* Do NOT reset to the placeholder here: setModeSel() owns the dropdown
-           state, so a mode picked from here stays visible (and highlighted) until
-           a primary mode is chosen instead. Resetting it was why the control
-           always read "more…" no matter what you selected. */
-        if (this.value) setMode(this.value, true);
-      };
-    }
-    var dig = box.querySelector(".sdr-more.dig");
-    if (dig) {
-      dig.onchange = function () {
-        if (this.value) setMode(this.value, true);
-      };
+    if (box) {
+      var sel = box.querySelector(".sdr-more");
+      if (sel) {
+        sel.onchange = function () {
+          if (this.value) setMode(this.value, true);
+        };
+      }
+      var dig = box.querySelector(".sdr-more.dig");
+      if (dig) {
+        dig.onchange = function () {
+          if (this.value) setMode(this.value, true);
+        };
+      }
     }
     setModeSel();
   }
@@ -3592,7 +3616,8 @@ function calApplyForRx() {
     return off;
   }
   function visSpan() {
-    if (!S.bw) return 0;
+    if (!S.bw || S.bw <= 0) return 12000; /* default 12 kHz span so bandwidth
+       handles are drawable/draggable even before the receiver reports bw */
     return S.bw / (S.zoom > 1 ? S.zoom : 1);
   }
   /* Where the dial sits across the PICTURE, in display pixels. The picture is
@@ -4957,7 +4982,7 @@ function calApplyForRx() {
       "#sdrSScale i{letter-spacing:0!important;text-shadow:none!important}" +
       "#sdrView .sdr-head .sdr-menu,#sdrMenuBtn2{display:none!important}" +
       "#sdrView .sdr-freqrow{margin:0!important;min-height:0!important}" +
-      "#sdrFreq{font-size:46px!important;line-height:1.0!important;margin:1px 0 0!important;letter-spacing:.5px!important}" +
+      "#sdrFreq{font-size:46px!important;line-height:1.0!important;margin:0px 0 0!important;letter-spacing:.5px!important}" +
       "#sdrView .sdr-sub{display:none!important}" +
       "#sdrView .sdr-modes{margin:2px 0 0!important;gap:4px!important}" +
       "#sdrView .sdr-modes button{padding:3px 6px!important;font-size:11.5px!important;line-height:1.1!important}" +
@@ -6955,12 +6980,12 @@ function drawAnalogSmeter(dbm) {
       bar.style.width = pct.toFixed(1) + "%";
     }
     var v = el("sdrSmeterVal");
-    if (v) v.textContent = sLabelAt(dbm);
+    if (v) { v.textContent = sLabelAt(dbm); v.classList.toggle("off", !S.connected); }
     var mark = el("sdrSScaleMark");
     if (mark) mark.style.left = smRaw() === null ? "0%" :
       Math.max(0, Math.min(100, (dbm + 127) / 114 * 100)).toFixed(1) + "%";
     var d = el("sdrDbm");
-    if (d) d.textContent = dbm.toFixed(1) + " dBm";
+    if (d) { d.textContent = dbm.toFixed(1) + " dBm"; d.classList.toggle("off", !S.connected); }
     try { drawAnalogSmeter(dbm); } catch (e) {}
   }
 
