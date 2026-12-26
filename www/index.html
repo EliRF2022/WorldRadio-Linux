@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1615</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1616</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1335,7 +1335,7 @@
   .sdr-digbtn.on{color:#b5ff80;border-color:#b5ff80;box-shadow:inset 0 0 10px rgba(181,255,128,.12),0 0 5px rgba(181,255,128,.25);}
   .sdr-digbtn.off{color:#2a3040;border-color:#1a2030;background:linear-gradient(180deg,#020406 0%,#010204 100%);opacity:0.35;box-shadow:none;}
   .sdr-sub{font-size:.66rem;color:#8a8f98;margin-top:2px;letter-spacing:.4px;}
-  /* ---- status strip: NB / NR / mode / bandwidth, sits on top of the frequency numbers ---- */
+  /* ---- status strip: NB / NR / DNR / notch / mode / bandwidth, sits on top of the frequency numbers ---- */
   .sdr-statusbar{display:flex;gap:6px;justify-content:center;margin:2px 0 1px;flex-wrap:wrap;}
   .st-pill{flex:0 0 auto;padding:2px 6px;border:none;background:none;
     color:#3a4455;font:600 10.5px/1.2 ui-monospace,Consolas,monospace;
@@ -1831,6 +1831,8 @@
         <div class="sdr-statusbar">
           <span class="st-pill" id="stNb">NB</span>
           <span class="st-pill" id="stNr">NR</span>
+          <span class="st-pill" id="stDNR" title="Deep Noise Reduction (RNNoise)">DNR</span>
+          <span class="st-pill" id="stNt" title="Notch filter">NT</span>
           <span class="st-pill st-mode" id="stMode">AM</span>
           <span class="st-pill st-bw" id="stBw">— / — kHz</span>
         </div>
@@ -8512,7 +8514,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1615"></script>
+<script src="sdr_page.js?v=2.1616"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
