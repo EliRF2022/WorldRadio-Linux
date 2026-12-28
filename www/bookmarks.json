@@ -1,0 +1,2729 @@
+[
+    {
+        "name": "Hartsville PD Dispatch",
+        "frequency": 460200000,
+        "modulation": "nfm",
+        "category": "Hartsville",
+        "underlying": "",
+        "description": "[Hartsville] Hartsville Police Dept - dispatch. UHF, PL 192.8. Primary ops are Palmetto 800 (trunked).",
+        "scannable": true
+    },
+    {
+        "name": "Hartsville FD",
+        "frequency": 154190000,
+        "modulation": "nfm",
+        "category": "Hartsville",
+        "underlying": "",
+        "description": "[Hartsville] Hartsville Fire Dept. VHF, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Hartsville FD 152.0075",
+        "frequency": 152007500,
+        "modulation": "nfm",
+        "category": "Hartsville",
+        "underlying": "",
+        "description": "[Hartsville] Hartsville Fire Dept - narrow FM, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Hartsville Rescue",
+        "frequency": 155235000,
+        "modulation": "nfm",
+        "category": "Hartsville",
+        "underlying": "",
+        "description": "[Hartsville] Hartsville Rescue Squad, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co FD Dispatch",
+        "frequency": 154445000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County fire dispatch (county-wide), PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co FD Fireground",
+        "frequency": 154250000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County fireground / tac, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co FD Fireground 2",
+        "frequency": 154370000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County fireground / tac 2, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co EMS Dispatch",
+        "frequency": 154055000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County EMS dispatch, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co Sheriff Dispatch",
+        "frequency": 460100000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County Sheriff - dispatch. UHF, PL 192.8. Primary ops are on Palmetto 800 (trunked).",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co SD Talkaround",
+        "frequency": 460625000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington County Sheriff - talk-around (simplex).",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co Mutual Aid",
+        "frequency": 460250000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Regional law-enforcement mutual aid, PL 192.8. Also listed as the Florence regional LE mutual-aid channel.",
+        "scannable": true
+    },
+    {
+        "name": "Palmetto Rural FD",
+        "frequency": 154085000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Palmetto Rural Fire Dept - admin, PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "Lake Robinson Rescue",
+        "frequency": 155295000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Lake Robinson Rescue Squad (Darlington County).",
+        "scannable": true
+    },
+    {
+        "name": "Lamar Rescue",
+        "frequency": 155175000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Lamar Rescue Squad (Darlington County).",
+        "scannable": true
+    },
+    {
+        "name": "Darlington PD Dispatch",
+        "frequency": 460025000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington City Police - dispatch, PL 192.8.",
+        "scannable": true
+    },
+    {
+        "name": "Darlington FD",
+        "frequency": 154175000,
+        "modulation": "nfm",
+        "category": "Darlington County",
+        "underlying": "",
+        "description": "[Darlington County] Darlington City Fire, PL 118.8.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co FD Dispatch",
+        "frequency": 453325000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County fire dispatch. UHF. Primary is Palmetto 800 (trunked).",
+        "scannable": true
+    },
+    {
+        "name": "Hannah Salem FD",
+        "frequency": 154355000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Hannah Salem Friendfield FD - dispatch, DPL 546.",
+        "scannable": true
+    },
+    {
+        "name": "Hannah Salem FD Tac / VFIRE23",
+        "frequency": 154295000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Hannah Salem Friendfield FD - fire-tac. Same frequency as the national VFIRE23 interop channel.  ALSO: National fire mutual aid. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "Howe Springs FD",
+        "frequency": 155932500,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Howe Springs FD - fire-tac.",
+        "scannable": true
+    },
+    {
+        "name": "Olanta FD",
+        "frequency": 154220000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Olanta FD - dispatch, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "Olanta FD Tac",
+        "frequency": 154415000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Olanta FD - fire-tac.",
+        "scannable": true
+    },
+    {
+        "name": "South Lynches FD",
+        "frequency": 154385000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] South Lynches FD - dispatch, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "South Lynches Fireground",
+        "frequency": 154235000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] South Lynches FD - fireground, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "Windy Hill FD",
+        "frequency": 154310000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Windy Hill FD - fire-tac.",
+        "scannable": true
+    },
+    {
+        "name": "West Florence FD",
+        "frequency": 151092500,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] West Florence FD - rebroadcast of Palmetto 800 talkgroup 4755.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co EMS",
+        "frequency": 155205000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County EMS.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co EMS 2",
+        "frequency": 155280000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County EMS - second channel.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co EMS MED",
+        "frequency": 155220000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County EMS to hospital.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co HEAR / VMED28",
+        "frequency": 155340000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County EMS to hospital - HEAR. Same as national VMED28.  ALSO: National EMS / hospital (HEAR). PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co Sheriff",
+        "frequency": 460275000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County Sheriff. UHF, PL 192.8. Primary is Palmetto 800 and their talkgroups are ENCRYPTED.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co Sheriff 2",
+        "frequency": 460425000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County Sheriff - second channel, PL 192.8.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co SD Simplex",
+        "frequency": 460500000,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County Sheriff - simplex.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Co SD 868",
+        "frequency": 868462500,
+        "modulation": "nfm",
+        "category": "Florence County",
+        "underlying": "",
+        "description": "[Florence County] Florence County Sheriff - 868 MHz link/channel.",
+        "scannable": true
+    },
+    {
+        "name": "Florence FD",
+        "frequency": 460575000,
+        "modulation": "nfm",
+        "category": "Florence City",
+        "underlying": "",
+        "description": "[Florence City] Florence City Fire.",
+        "scannable": true
+    },
+    {
+        "name": "Florence FD 2",
+        "frequency": 460600000,
+        "modulation": "nfm",
+        "category": "Florence City",
+        "underlying": "",
+        "description": "[Florence City] Florence City Fire - second channel, PL 192.8.",
+        "scannable": true
+    },
+    {
+        "name": "Florence PD",
+        "frequency": 460150000,
+        "modulation": "nfm",
+        "category": "Florence City",
+        "underlying": "",
+        "description": "[Florence City] Florence City Police. UHF, PL 192.8. Primary is Palmetto 800 and PD talkgroups are ENCRYPTED.",
+        "scannable": true
+    },
+    {
+        "name": "Florence PD 2",
+        "frequency": 460550000,
+        "modulation": "nfm",
+        "category": "Florence City",
+        "underlying": "",
+        "description": "[Florence City] Florence City Police - second channel.",
+        "scannable": true
+    },
+    {
+        "name": "Florence 800 Interop",
+        "frequency": 866125000,
+        "modulation": "nfm",
+        "category": "Florence City",
+        "underlying": "",
+        "description": "[Florence City] Florence conventional 800 MHz repeater (interop).",
+        "scannable": true
+    },
+    {
+        "name": "VCALL10",
+        "frequency": 155752500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop calling, VHF. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "VTAC11",
+        "frequency": 151137500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop tactical 11. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "VFIRE21",
+        "frequency": 154280000,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National fire mutual aid. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "VFIRE22",
+        "frequency": 154265000,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National fire mutual aid. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "VLAW31",
+        "frequency": 155475000,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National law-enforcement mutual aid. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "VSAR16",
+        "frequency": 155160000,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National search and rescue. PL 127.3.",
+        "scannable": true
+    },
+    {
+        "name": "UCALL40",
+        "frequency": 453212500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop calling, UHF. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "UTAC41",
+        "frequency": 453462500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop tactical 41, UHF. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "UTAC42",
+        "frequency": 453712500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop tactical 42, UHF. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "UTAC43",
+        "frequency": 453862500,
+        "modulation": "nfm",
+        "category": "Interop - national (NIFOG)",
+        "underlying": "",
+        "description": "[Interop - national (NIFOG)] National interop tactical 43, UHF. PL 156.7.",
+        "scannable": true
+    },
+    {
+        "name": "160m CW QRP",
+        "frequency": 1810000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 160m CW QRP calling.",
+        "scannable": true
+    },
+    {
+        "name": "160m Phone",
+        "frequency": 1900000,
+        "modulation": "lsb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 160m SSB phone segment (1.843-2.000).",
+        "scannable": true
+    },
+    {
+        "name": "160m CW calling",
+        "frequency": 1838000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 160m CW calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "80m RTTY/Data DX",
+        "frequency": 3590000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 80m RTTY/data DX.",
+        "scannable": true
+    },
+    {
+        "name": "80m SSTV",
+        "frequency": 3845000,
+        "modulation": "lsb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 80m SSTV.",
+        "scannable": true
+    },
+    {
+        "name": "80m AM calling",
+        "frequency": 3885000,
+        "modulation": "am",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 80m AM calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "60m USB 1",
+        "frequency": 5330500,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 60m channel 1 - USB phone / CW / data.",
+        "scannable": true
+    },
+    {
+        "name": "60m USB 2",
+        "frequency": 5346500,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 60m channel 2 - USB phone / CW / data.",
+        "scannable": true
+    },
+    {
+        "name": "60m USB 3",
+        "frequency": 5357000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 60m channel 3 - USB phone / CW / data.",
+        "scannable": true
+    },
+    {
+        "name": "60m USB 4",
+        "frequency": 5371500,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 60m channel 4 - USB phone / CW / data.",
+        "scannable": true
+    },
+    {
+        "name": "60m USB 5",
+        "frequency": 5403500,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 60m channel 5 - USB phone / CW / data.",
+        "scannable": true
+    },
+    {
+        "name": "40m CW calling",
+        "frequency": 7030000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 40m CW calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "40m RTTY/Data DX",
+        "frequency": 7040000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 40m RTTY/data DX.",
+        "scannable": true
+    },
+    {
+        "name": "40m SSTV",
+        "frequency": 7171000,
+        "modulation": "lsb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 40m SSTV.",
+        "scannable": true
+    },
+    {
+        "name": "40m AM calling",
+        "frequency": 7290000,
+        "modulation": "am",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 40m AM calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "30m RTTY",
+        "frequency": 10130000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 30m RTTY (10.130-10.140). CW/data only band.",
+        "scannable": true
+    },
+    {
+        "name": "30m Packet",
+        "frequency": 10140000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 30m packet (10.140-10.150).",
+        "scannable": true
+    },
+    {
+        "name": "20m CW calling",
+        "frequency": 14060000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 20m CW calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "20m RTTY",
+        "frequency": 14070000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 20m RTTY (14.070-14.095).",
+        "scannable": true
+    },
+    {
+        "name": "20m Beacons",
+        "frequency": 14100000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] NCDXF international beacon network.",
+        "scannable": true
+    },
+    {
+        "name": "20m SSTV",
+        "frequency": 14230000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 20m SSTV.",
+        "scannable": true
+    },
+    {
+        "name": "20m AM calling",
+        "frequency": 14286000,
+        "modulation": "am",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 20m AM calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "20m FT8",
+        "frequency": 14074000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] Standard FT8 dial frequency on 20m (USB, decode with the FT8 digimode).",
+        "scannable": true
+    },
+    {
+        "name": "17m RTTY",
+        "frequency": 18100000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 17m RTTY (18.100-18.105). Also the FT8 watering hole.",
+        "scannable": true
+    },
+    {
+        "name": "15m CW calling",
+        "frequency": 21060000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 15m CW calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "15m RTTY/Data",
+        "frequency": 21070000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 15m RTTY/data.",
+        "scannable": true
+    },
+    {
+        "name": "15m SSTV",
+        "frequency": 21340000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 15m SSTV.",
+        "scannable": true
+    },
+    {
+        "name": "12m RTTY",
+        "frequency": 24920000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 12m RTTY.",
+        "scannable": true
+    },
+    {
+        "name": "10m CW calling",
+        "frequency": 28060000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 10m CW calling frequency (also the 10m QRP frequency).",
+        "scannable": true
+    },
+    {
+        "name": "10m Beacons",
+        "frequency": 28200000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 10m beacon sub-band (28.200-28.300).",
+        "scannable": true
+    },
+    {
+        "name": "10m SSTV",
+        "frequency": 28680000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 10m SSTV.",
+        "scannable": true
+    },
+    {
+        "name": "10m AM",
+        "frequency": 29100000,
+        "modulation": "am",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] ARRL band plan - 10m AM segment (29.000-29.200).",
+        "scannable": true
+    },
+    {
+        "name": "10m FM simplex",
+        "frequency": 29600000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 10m FM simplex calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "6m CW/beacons",
+        "frequency": 50060000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 6m CW calling / beacon sub-band.",
+        "scannable": true
+    },
+    {
+        "name": "6m SSB calling",
+        "frequency": 50125000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 6m SSB calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "6m FT8",
+        "frequency": 50313000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] Standard FT8 dial frequency on 6m.",
+        "scannable": true
+    },
+    {
+        "name": "6m Packet",
+        "frequency": 50620000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 6m digital (packet) calling.",
+        "scannable": true
+    },
+    {
+        "name": "6m FM simplex",
+        "frequency": 52525000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 6m primary FM simplex.",
+        "scannable": true
+    },
+    {
+        "name": "2m EME/weak CW",
+        "frequency": 144100000,
+        "modulation": "cw",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 2m general CW and weak-signal segment.",
+        "scannable": true
+    },
+    {
+        "name": "2m SSB calling",
+        "frequency": 144200000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 2m national SSB calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "2m Packet",
+        "frequency": 145010000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 2m packet (145.01/03/05/07/09 are widely used).",
+        "scannable": true
+    },
+    {
+        "name": "2m FM simplex",
+        "frequency": 146520000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 2m national FM simplex calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "2m Simplex 2",
+        "frequency": 147450000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 2m simplex segment (147.42-147.57).",
+        "scannable": true
+    },
+    {
+        "name": "1.25m SSB/CW calling",
+        "frequency": 222100000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 1.25m SSB and CW calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "1.25m FM simplex",
+        "frequency": 223450000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 1.25m FM simplex segment (223.40-223.52).",
+        "scannable": true
+    },
+    {
+        "name": "70cm CW/SSB calling",
+        "frequency": 432100000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 70cm calling frequency (weak signal CW/SSB).",
+        "scannable": true
+    },
+    {
+        "name": "70cm FT8",
+        "frequency": 432174000,
+        "modulation": "usb",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] Standard FT8 dial frequency on 70cm.",
+        "scannable": true
+    },
+    {
+        "name": "70cm FM simplex",
+        "frequency": 446000000,
+        "modulation": "nfm",
+        "category": "Ham - band plan (ARRL)",
+        "underlying": "",
+        "description": "[Ham - band plan (ARRL)] 70cm national FM simplex calling frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Florence ARC 2m",
+        "frequency": 146850000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Florence ARC repeater. Input 146.250, no tone.",
+        "scannable": true
+    },
+    {
+        "name": "Forestry ARC 2m",
+        "frequency": 147255000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Forestry ARC repeater. Input 147.855, tone in 162.2.",
+        "scannable": true
+    },
+    {
+        "name": "PALS Net 70cm",
+        "frequency": 442050000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] PALS net repeater. Input 447.050, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "Forestry ARC 70cm",
+        "frequency": 444800000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Forestry ARC repeater. Input 449.800, tone in 91.5.",
+        "scannable": true
+    },
+    {
+        "name": "SCHEART Florence 2m",
+        "frequency": 146685000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] SCHEART linked repeater. Input 146.085, PL 91.5.",
+        "scannable": true
+    },
+    {
+        "name": "Florence ARC 2m 2",
+        "frequency": 146970000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Florence ARC repeater. Input 146.370, tone in 167.9.",
+        "scannable": true
+    },
+    {
+        "name": "PALS Florence 2m",
+        "frequency": 147195000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] PALS Florence repeater. Input 147.795, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "SCHEART Florence 70cm",
+        "frequency": 441575000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] SCHEART linked repeater. Input 446.575, PL 91.5.",
+        "scannable": true
+    },
+    {
+        "name": "Spider ARC 70cm",
+        "frequency": 441875000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Spiderman ARC repeater. Input 446.875, PL 123.0.",
+        "scannable": true
+    },
+    {
+        "name": "Florence ARC 70cm 2",
+        "frequency": 444000000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] Florence ARC repeater. Input 449.000, no tone.",
+        "scannable": true
+    },
+    {
+        "name": "McLeod Hospital 70cm",
+        "frequency": 444850000,
+        "modulation": "nfm",
+        "category": "Ham - local repeaters",
+        "underlying": "",
+        "description": "[Ham - local repeaters] McLeod Hospital emergency communications. Input 449.850, tone in 162.2.",
+        "scannable": true
+    },
+    {
+        "name": "487.950",
+        "frequency": 487950000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting 487-489 MHz (personal notification / paging)",
+        "scannable": true
+    },
+    {
+        "name": "488.225",
+        "frequency": 488225000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "488.525",
+        "frequency": 488525000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "488.825",
+        "frequency": 488825000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "489.125",
+        "frequency": 489125000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "489.425",
+        "frequency": 489425000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "489.725",
+        "frequency": 489725000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "489.975",
+        "frequency": 489975000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "491.950",
+        "frequency": 491950000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting 491-492 MHz",
+        "scannable": true
+    },
+    {
+        "name": "492.225",
+        "frequency": 492225000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "492.525",
+        "frequency": 492525000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "492.975",
+        "frequency": 492975000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] Paging / personal alerting",
+        "scannable": true
+    },
+    {
+        "name": "929.125",
+        "frequency": 929125000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH1 (NTIA 47 CFR 90.1101(b))",
+        "scannable": true
+    },
+    {
+        "name": "929.375",
+        "frequency": 929375000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH2",
+        "scannable": true
+    },
+    {
+        "name": "929.625",
+        "frequency": 929625000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH3",
+        "scannable": true
+    },
+    {
+        "name": "929.875",
+        "frequency": 929875000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH4",
+        "scannable": true
+    },
+    {
+        "name": "931.125",
+        "frequency": 931125000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging band CH5-8",
+        "scannable": true
+    },
+    {
+        "name": "931.375",
+        "frequency": 931375000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH6-8",
+        "scannable": true
+    },
+    {
+        "name": "931.625",
+        "frequency": 931625000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH7-8",
+        "scannable": true
+    },
+    {
+        "name": "931.875",
+        "frequency": 931875000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH8",
+        "scannable": true
+    },
+    {
+        "name": "933.125",
+        "frequency": 933125000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH9-12",
+        "scannable": true
+    },
+    {
+        "name": "933.375",
+        "frequency": 933375000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH10-12",
+        "scannable": true
+    },
+    {
+        "name": "933.625",
+        "frequency": 933625000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH11-12",
+        "scannable": true
+    },
+    {
+        "name": "933.875",
+        "frequency": 933875000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH12",
+        "scannable": true
+    },
+    {
+        "name": "935.125",
+        "frequency": 935125000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH13-16",
+        "scannable": true
+    },
+    {
+        "name": "935.375",
+        "frequency": 935375000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH14-16",
+        "scannable": true
+    },
+    {
+        "name": "935.625",
+        "frequency": 935625000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH15-16",
+        "scannable": true
+    },
+    {
+        "name": "935.875",
+        "frequency": 935875000,
+        "modulation": "usb",
+        "category": "Paging",
+        "underlying": "",
+        "description": "[Paging] UHF paging CH16",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Clearance VHF",
+        "frequency": 121800000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - clearance delivery (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Approach VHF",
+        "frequency": 125400000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - approach control / departure (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Ground VHF",
+        "frequency": 126100000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - ground control (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB ATIS VHF",
+        "frequency": 132125000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - ATIS (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB GCA VHF",
+        "frequency": 134100000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - GCA (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB PTD VHF",
+        "frequency": 139600000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - PTD (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Tower UHF",
+        "frequency": 254250000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - tower, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB ATIS UHF",
+        "frequency": 270100000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - ATIS, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Ground UHF",
+        "frequency": 275800000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - ground control, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Clearance UHF",
+        "frequency": 289400000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - clearance delivery, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB GCA UHF",
+        "frequency": 294700000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - GCA, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Approach UHF",
+        "frequency": 318100000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - approach control, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB PTD UHF",
+        "frequency": 372200000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - PTD, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Command Post",
+        "frequency": 381300000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB - command post, UHF (AM).",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Fire",
+        "frequency": 165137500,
+        "modulation": "nfm",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB fire department, PL 136.5.",
+        "scannable": true
+    },
+    {
+        "name": "Shaw AFB Police",
+        "frequency": 165550000,
+        "modulation": "p25",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Shaw AFB police (P25).",
+        "scannable": false
+    },
+    {
+        "name": "McEntire JNGB Tower",
+        "frequency": 132400000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] McEntire Joint National Guard Base - tower (AM).",
+        "scannable": true
+    },
+    {
+        "name": "McEntire JNGB GCA",
+        "frequency": 148925000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] McEntire JNGB - GCA / RAPCON (AM).",
+        "scannable": true
+    },
+    {
+        "name": "CAP Florence",
+        "frequency": 148125000,
+        "modulation": "nfm",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Civil Air Patrol repeater 11, Florence. PL 123.0 (also P25 NAC 4CE).",
+        "scannable": true
+    },
+    {
+        "name": "CAP Sumter",
+        "frequency": 148150000,
+        "modulation": "nfm",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Civil Air Patrol repeater 44, Sumter. PL 114.8 (also P25 NAC 47C).",
+        "scannable": true
+    },
+    {
+        "name": "Military air VHF band",
+        "frequency": 139000000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Military air band, VHF 138-144 MHz (AM). Tune across it - do not expect a single signal.",
+        "scannable": true
+    },
+    {
+        "name": "Military air UHF band",
+        "frequency": 300000000,
+        "modulation": "am",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] Military air band, UHF 225-400 MHz (AM). Tune across it - do not expect a single signal.",
+        "scannable": true
+    },
+    {
+        "name": "USAF fire (MAJCOM)",
+        "frequency": 163487500,
+        "modulation": "nfm",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] US Air Force fire/rescue - commonly 163.4875 and 163.5125 nationwide.",
+        "scannable": true
+    },
+    {
+        "name": "USAF fire 2",
+        "frequency": 163512500,
+        "modulation": "nfm",
+        "category": "Military",
+        "underlying": "",
+        "description": "[Military] US Air Force fire/rescue - second nationwide channel.",
+        "scannable": true
+    },
+    {
+        "name": "Hartsville Water",
+        "frequency": 153980000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Hartsville city water department (public works).",
+        "scannable": true
+    },
+    {
+        "name": "Hartsville Trash",
+        "frequency": 154100000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Hartsville city trash / sanitation (public works).",
+        "scannable": true
+    },
+    {
+        "name": "Darlington Co Water/Sewer",
+        "frequency": 451150000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Darlington County water and sewer.",
+        "scannable": true
+    },
+    {
+        "name": "Pee Dee Transit",
+        "frequency": 453575000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Pee Dee Regional Transit Authority, PL 192.8.",
+        "scannable": true
+    },
+    {
+        "name": "McLeod Hospital Security",
+        "frequency": 466375000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] McLeod Hospital security channel 1, PL 67.0.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Civic Center",
+        "frequency": 453112500,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence Civic Center operations.",
+        "scannable": true
+    },
+    {
+        "name": "SC Housing Florence",
+        "frequency": 155265000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] SC Housing Authority - Florence area.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Housing",
+        "frequency": 155025000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence Housing Authority.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Parks and Rec",
+        "frequency": 158760000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence Parks and Recreation.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Parks and Rec UHF",
+        "frequency": 453675000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence Parks and Recreation, UHF.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Public Works",
+        "frequency": 155115000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence public works.",
+        "scannable": true
+    },
+    {
+        "name": "Florence Water",
+        "frequency": 153470000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Florence city water.",
+        "scannable": true
+    },
+    {
+        "name": "Business itinerant VHF 1",
+        "frequency": 151505000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Licence-free business itinerant - used by many local firms.",
+        "scannable": true
+    },
+    {
+        "name": "Business itinerant VHF 2",
+        "frequency": 151625000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Business itinerant - the most widely used VHF business channel.",
+        "scannable": true
+    },
+    {
+        "name": "Business itinerant VHF 3",
+        "frequency": 151955000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Business itinerant.",
+        "scannable": true
+    },
+    {
+        "name": "Business itinerant VHF 4",
+        "frequency": 158400000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Business itinerant.",
+        "scannable": true
+    },
+    {
+        "name": "Business itinerant VHF 5",
+        "frequency": 158407500,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] Business itinerant.",
+        "scannable": true
+    },
+    {
+        "name": "Business UHF dot 1",
+        "frequency": 464500000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] UHF business itinerant - 'brown dot'.",
+        "scannable": true
+    },
+    {
+        "name": "Business UHF dot 2",
+        "frequency": 464550000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] UHF business itinerant - 'yellow dot'.",
+        "scannable": true
+    },
+    {
+        "name": "Business UHF dot 3",
+        "frequency": 469500000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] UHF business itinerant - brown dot, second pair.",
+        "scannable": true
+    },
+    {
+        "name": "Business UHF dot 4",
+        "frequency": 469550000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] UHF business itinerant - yellow dot, second pair.",
+        "scannable": true
+    },
+    {
+        "name": "MURS 1",
+        "frequency": 151820000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] MURS - licence-free multi-use radio service.",
+        "scannable": true
+    },
+    {
+        "name": "MURS 2",
+        "frequency": 151880000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] MURS.",
+        "scannable": true
+    },
+    {
+        "name": "MURS 3",
+        "frequency": 151940000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] MURS.",
+        "scannable": true
+    },
+    {
+        "name": "MURS 4 / business",
+        "frequency": 154570000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] MURS and business itinerant shared.",
+        "scannable": true
+    },
+    {
+        "name": "MURS 5 / business",
+        "frequency": 154600000,
+        "modulation": "nfm",
+        "category": "Business",
+        "underlying": "",
+        "description": "[Business] MURS and business itinerant shared.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 5.975",
+        "frequency": 5975000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service - Ascension Island relay. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 9.410",
+        "frequency": 9410000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 11.610 / Radio France International 11.610",
+        "frequency": 11610000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.  ALSO: Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 12.095",
+        "frequency": 12095000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 15.200",
+        "frequency": 15200000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 15.280",
+        "frequency": 15280000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 17.615",
+        "frequency": 17615000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 17.790",
+        "frequency": 17790000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 19.335",
+        "frequency": 19335000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "BBC World Service 25.375",
+        "frequency": 25375000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] BBC World Service. Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 5.995",
+        "frequency": 5995000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 6.130",
+        "frequency": 6130000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 7.405",
+        "frequency": 7405000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 9.455",
+        "frequency": 9455000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 9.775",
+        "frequency": 9775000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 11.695",
+        "frequency": 11695000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 15.150",
+        "frequency": 15150000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 15.195",
+        "frequency": 15195000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 15.250",
+        "frequency": 15250000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 15.290",
+        "frequency": 15290000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 17.670",
+        "frequency": 17670000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of America 17.765",
+        "frequency": 17765000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Voice of America (VOA). Shortwave international English.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 5.855 / Radio France International 5.855",
+        "frequency": 5855000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.  ALSO: Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 7.085",
+        "frequency": 7085000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 9.595",
+        "frequency": 9595000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 11.640",
+        "frequency": 11640000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 15.595 / Radio France International 15.595 / USWB 15.595",
+        "frequency": 15595000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.  ALSO: Radio France Internationale (RFI). Shortwave, English.  ALSO: US Weather Broadcasts (USWB) - 15.595 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 19.370",
+        "frequency": 19370000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Deutsche Welle 25.035",
+        "frequency": 25035000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Deutsche Welle (DW). Shortwave German, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Sweden 5.825",
+        "frequency": 5825000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Sweden (SR). Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Sweden 6.010",
+        "frequency": 6010000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Sweden (SR). Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Sweden 9.585",
+        "frequency": 9585000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Sweden (SR). Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Sweden 11.645",
+        "frequency": 11645000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Sweden (SR). Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 5.785",
+        "frequency": 5785000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 6.020",
+        "frequency": 6020000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 11.660",
+        "frequency": 11660000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 13.605",
+        "frequency": 13605000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 15.240",
+        "frequency": 15240000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 17.795",
+        "frequency": 17795000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Australia 21.615",
+        "frequency": 21615000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Australia. Shortwave, English relays.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 5.960",
+        "frequency": 5960000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 6.175",
+        "frequency": 6175000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 9.515",
+        "frequency": 9515000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 9.590",
+        "frequency": 9590000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 11.920",
+        "frequency": 11920000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 13.650",
+        "frequency": 13650000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 15.170",
+        "frequency": 15170000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 15.305",
+        "frequency": 15305000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 15.325",
+        "frequency": 15325000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Canada International 17.695",
+        "frequency": 17695000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Canada International (RCI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio France International 6.685",
+        "frequency": 6685000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio France International 7.620",
+        "frequency": 7620000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio France International 9.520",
+        "frequency": 9520000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio France International 13.640",
+        "frequency": 13640000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio France Internationale (RFI). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "Radio Netherlands Worldwide 5.965",
+        "frequency": 5965000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Netherlands Worldwide (RNW). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "All India Radio 5.950",
+        "frequency": 5950000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] All India Radio (AIR). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "All India Radio 6.220",
+        "frequency": 6220000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] All India Radio (AIR). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "All India Radio 9.470",
+        "frequency": 9470000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] All India Radio (AIR). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "All India Radio 11.730",
+        "frequency": 11730000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] All India Radio (AIR). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "All India Radio 15.345",
+        "frequency": 15345000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] All India Radio (AIR). Shortwave, English.",
+        "scannable": true
+    },
+    {
+        "name": "WBCQ 7.415",
+        "frequency": 7415000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] WBCQ (American shortwave). Listen-on, notes vary.",
+        "scannable": true
+    },
+    {
+        "name": "WBCQ 9.335",
+        "frequency": 9335000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] WBCQ (American shortwave). Listen-on, notes vary.",
+        "scannable": true
+    },
+    {
+        "name": "Voice of Korea 15.180",
+        "frequency": 15180000,
+        "modulation": "usb",
+        "category": "HF shortwave broadcast",
+        "underlying": "",
+        "description": "[HF shortwave broadcast] Radio Pyongyang. Listen-on, notes vary.",
+        "scannable": true
+    },
+    {
+        "name": "WWV 2.500 / WWVH 2.500",
+        "frequency": 2500000,
+        "modulation": "usb",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] WWV - NIST time & frequency + weather on 2.500 MHz.  ALSO: WWVH - NOAA weather radio from Kauai, Hawaii; 2.500 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "WWV 5.000 / WWVH 5.000",
+        "frequency": 5000000,
+        "modulation": "usb",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] WWV - NIST time & frequency + weather on 5.000 MHz. Best strong-signal band at night.  ALSO: WWVH - NOAA weather radio from Kauai, Hawaii; 5.000 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "WWV 15.000 / WWVH 15.000",
+        "frequency": 15000000,
+        "modulation": "usb",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] WWV - NIST time & frequency + weather on 15.000 MHz.  ALSO: WWVH - NOAA weather radio from Kauai, Hawaii; 15.000 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "WWV 20.000",
+        "frequency": 20000000,
+        "modulation": "usb",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] WWV - NIST time & frequency + weather on 20.000 MHz. Best during daylight.",
+        "scannable": true
+    },
+    {
+        "name": "WWVH 10.000 / WWV 10.000",
+        "frequency": 10000000,
+        "modulation": "usb",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] WWVH - NOAA weather radio from Kauai, Hawaii; 10.000 MHz.  ALSO: WWV 10.000 MHz - the long-standing shortwave FAX / telemetry carrier (NIST time & frequency broadcast). Mostly digitised now, but still the classic HF fax reference.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 6.165",
+        "frequency": 6165000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - citizen weather transmitters across North America, 6.165 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 6.225",
+        "frequency": 6225000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 6.225 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 6.320",
+        "frequency": 6320000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 6.320 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 7.155",
+        "frequency": 7155000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 7.155 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 7.310",
+        "frequency": 7310000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 7.310 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 7.775",
+        "frequency": 7775000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 7.775 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 8.325",
+        "frequency": 8325000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 8.325 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 10.350",
+        "frequency": 10350000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 10.350 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 11.755",
+        "frequency": 11755000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 11.755 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 12.525",
+        "frequency": 12525000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 12.525 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 14.705",
+        "frequency": 14705000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 14.705 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 14.855",
+        "frequency": 14855000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 14.855 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 18.205",
+        "frequency": 18205000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 18.205 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 19.345",
+        "frequency": 19345000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 19.345 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 19.365",
+        "frequency": 19365000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 19.365 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 21.505",
+        "frequency": 21505000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 21.505 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "USWB 21.625",
+        "frequency": 21625000,
+        "modulation": "am",
+        "category": "Weather",
+        "underlying": "",
+        "description": "[Weather] US Weather Broadcasts (USWB) - 21.625 MHz.",
+        "scannable": true
+    },
+    {
+        "name": "WWV 12.500",
+        "frequency": 12500000,
+        "modulation": "usb",
+        "category": "Fax",
+        "underlying": "",
+        "description": "[Fax] WWV 12.500 MHz - the long-standing shortwave FAX / telemetry carrier (NIST time & frequency broadcast). Mostly digitised now, but still the classic HF fax reference.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 4.625",
+        "frequency": 4625000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 4.975",
+        "frequency": 4975000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 7.985",
+        "frequency": 7985000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 14.235",
+        "frequency": 14235000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 19.745",
+        "frequency": 19745000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 21.485",
+        "frequency": 21485000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "Numbers station 25.735",
+        "frequency": 25735000,
+        "modulation": "usb",
+        "category": "Military or war",
+        "underlying": "",
+        "description": "[Military or war] Numbers station / military security broadcast - classic monitor frequency.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 HFGCS Primary 11.175",
+        "frequency": 11175000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global (Boeing 747 VC-25 Air Force One) primary day channel - worldwide USB voice/phone patch.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 HFGCS Primary 8.992",
+        "frequency": 8992000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global primary channel - worldwide. Often the most active Air Force One / EAM freq.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 HFGCS 13.200",
+        "frequency": 13200000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global / Mainsail - secondary day channel.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Andrews 4.724",
+        "frequency": 4724000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] Andrews Air Force Base (Home of AF1) HFGCS station.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Andrews 6.712",
+        "frequency": 6712000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] Andrews AFB HFGCS station - secondary.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Andrews 11.271",
+        "frequency": 11271000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] Andrews AFB / Global secondary long-range channel.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 HFGCS 6.739",
+        "frequency": 6739000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global channel - Andrews, Elmendorf, Guam, Hickam, Offutt, Yokota relay.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Sigonella 9.007",
+        "frequency": 9007000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] Naval Air Station Sigonella HFGCS relay.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Global 15.016",
+        "frequency": 15016000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global primary - Andrews, Ascension, Offutt, Thule, Yokota.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Global 11.244",
+        "frequency": 11244000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] HFGCS Global / backup (11244 kHz USB).",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Eastern Range 10.780",
+        "frequency": 10780000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] AF Eastern Test Range relay - Cape Canaveral / Ascension backup.",
+        "scannable": true
+    },
+    {
+        "name": "AF1 Eastern Range 20.390",
+        "frequency": 20390000,
+        "modulation": "usb",
+        "category": "Air Force One",
+        "underlying": "",
+        "description": "[Air Force One] AF Eastern Test Range relay - Cape Canaveral / Ascension backup.",
+        "scannable": true
+    },
+    {
+        "name": "FSC 13312.0",
+        "frequency": 13312000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] Flight Service Station (FSC) 13312.0 kHz - HF air/ground service, per 47 CFR 87.173.",
+        "scannable": true
+    },
+    {
+        "name": "International HF 2850",
+        "frequency": 28500000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 2850.0-3025.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 3025",
+        "frequency": 30250000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 2850.0-3025.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 3400",
+        "frequency": 34000000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 3400.0-3500.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 3500",
+        "frequency": 35000000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 3400.0-3500.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 6525",
+        "frequency": 65250000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 6525.0-6685.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 6685",
+        "frequency": 66850000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 6525.0-6685.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 8815",
+        "frequency": 88150000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 8815.0-8965.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "International HF 8965",
+        "frequency": 89650000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] International HF service, 8815.0-8965.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "Alaska HF 2866",
+        "frequency": 28660000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] Domestic HF (Alaska), 2866.0 kHz (per 47 CFR 87.173).",
+        "scannable": true
+    },
+    {
+        "name": "VHF air-ground recall 118.0",
+        "frequency": 118000000,
+        "modulation": "nfm",
+        "category": "HF airports",
+        "underlying": "",
+        "description": "[HF airports] VHF air-ground recall: 118.0-136.9 MHz airport/unicom/tower, 25 kHz spacing - tune and scan this band for airport callsigns.",
+        "scannable": true
+    },
+    {
+        "name": "Palmetto 800 P25",
+        "frequency": 851950000,
+        "modulation": "p25",
+        "category": "Trunked (Palmetto 800)",
+        "underlying": "",
+        "description": "[Trunked (Palmetto 800)] Palmetto 800 trunked system, P25 Phase II. This SDR cannot follow trunked talkgroups - it only hears a voice channel keyed on this exact frequency.",
+        "scannable": false
+    }
+]

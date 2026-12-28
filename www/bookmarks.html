@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="color-scheme" content="dark"/>
+<title>Bookmarks</title>
+<link rel="stylesheet" href="leaflet.css"/>
+<style>
+  :root{
+    --bg:#05070d; --panel:rgba(10,16,28,.82); --line:rgba(120,180,255,.18);
+    --cyan:#35e0ff; --amber:#ffb020; --txt:#e8f2ff; --dim:#8ba3c0;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none;user-select:none}
+  #gl{position:fixed;inset:0;display:block;touch-action:none;width:100%;height:100%}
+  #top{position:fixed;left:0;right:0;top:0;padding:calc(var(--safe-t) + 10px) 12px 0;
+    z-index:20;pointer-events:none;
+    background:linear-gradient(rgba(5,7,13,.94),rgba(5,7,13,.66) 68%,rgba(5,7,13,0))}
+  #top>*{pointer-events:auto}
+  .toprow{display:flex;align-items:center;gap:7px;margin:0 2px 7px}
+  .brand{display:flex;align-items:center;gap:5px;font-size:13.5px;letter-spacing:.2px;
+    text-shadow:0 2px 12px #000;white-space:nowrap;flex:0 0 auto}
+  .brand b{font-weight:700}
+  .homebtn{flex:0 0 auto;width:30px;height:30px;border-radius:11px;border:1px solid var(--line);
+    background:var(--panel);color:var(--txt);font-size:13px;line-height:1;padding:0;
+    display:grid;place-items:center;backdrop-filter:blur(12px);transition:.16s}
+  .homebtn.on{color:var(--cyan);border-color:rgba(53,224,255,.5);background:rgba(53,224,255,.10);
+    box-shadow:0 0 0 1px rgba(53,224,255,.14),0 4px 18px -10px rgba(53,224,255,.85)}
+  .homebtn:active{transform:scale(.93)}
+  .bookmark-grid{position:fixed;left:0;right:0;top:108px;bottom:0;padding:8px 12px 24px;
+    display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+  .cat-tile{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:12px 14px;box-shadow:0 4px 18px -12px #000}
+  .cat-tile h2{font-size:14px;letter-spacing:.06em;color:var(--cyan);margin:0;
+    text-transform:uppercase;font-weight:700}
+  .cat-tile .sub{color:var(--dim);font-size:11.5px;min-height:1.2em}
+  .freq-list{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+  .freq-item{display:flex;flex-direction:column;gap:3px;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .freq-item .f{font-size:15px;font-weight:700;color:var(--txt);font-variant-numeric:tabular-nums}
+  .freq-item .m{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+  .freq-item .d{font-size:11px;color:var(--dim);line-height:1.25}
+  .freq-item .d b{color:var(--amber);font-weight:600}
+  .empty{color:var(--dim);font-size:12px;text-align:center;padding:24px 0}
+  .paging-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .paging-tab{flex:0 0 auto;padding:8px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel);color:var(--dim);font-size:12px;font-weight:650;cursor:pointer;transition:.15s}
+  .paging-tab.on{background:rgba(53,224,255,.14);color:var(--cyan);border-color:rgba(53,224,255,.4)}
+  .paging-tab:active{transform:scale(.94)}
+  #loadErr{color:var(--amber);font-size:12px;padding:16px 0;text-align:center}
+</style>
+</head>
+<body>
+<div id="gl">
+  <div id="top">
+    <div class="toprow">
+      <button class="homebtn" id="hdHome" title="Back">&#8250;</button>
+      <div class="brand"><b>World Radio</b> Bookmarks</div>
+    </div>
+  </div>
+  <div class="bookmark-grid" id="grid"></div>
+</div>
+<script>
+(function(){
+  var grid = document.getElementById('grid');
+  var hdHome = document.getElementById('hdHome');
+  hdHome.onclick = function(){ window.history.back(); };
+
+  var tabs = {paging:'Paging', af1:'Air Force One', 'hf-broadcast':'HF Shortwave Broadcast', military:'Military or War',
+              weather:'Weather', fax:'Fax', airports:'HF Airports'};
+  var catOrder = ['paging','af1','hf-broadcast','military','weather','fax','airports'];
+  var curTab = 'paging';
+
+  function esc(s){return (s||'').replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+
+  function renderPaging(){
+    grid.innerHTML = '<div class="cat-tile"><h2>Paging</h2><div class="sub">Personal/pager alerting bands</div>' +
+      '<div class="freq-list" id="pagingList"></div></div>';
+    fetch('bookmarks.json').then(function(r){return r.json();}).then(function(all){
+      var rows = all.filter(function(v){return v.category==='Paging';});
+      if(!rows.length){grid.innerHTML='<div class="empty">No paging bookmarks loaded.</div>';return;}
+      var html = '';
+      rows.forEach(function(v){
+        html += '<div class="freq-item"><div class="f">' + esc(v.name) + '</div>' +
+          '<div class="m">' + esc(v.modulation||'') + '</div>' +
+          '<div class="d"><b>' + esc(v.description||'') + '</b></div></div>';
+      });
+      document.getElementById('pagingList').innerHTML = html;
+    }).catch(function(e){grid.innerHTML='<div id="loadErr">Error loading bookmarks: '+esc(e.message)+'</div>';});
+  }
+
+  function renderCategory(key){
+    var name = tabs[key] || key;
+    grid.innerHTML = '<div class="cat-tile"><h2>' + esc(name) + '</h2>' +
+      '<div class="sub">' + esc(allCatDesc[key] || '') + '</div>' +
+      '<div class="freq-list" id="catList"></div></div>';
+    fetch('bookmarks.json').then(function(r){return r.json();}).then(function(all){
+      var rows = all.filter(function(v){return v.category===key;});
+      if(!rows.length){grid.innerHTML='<div class="cat-tile"><div class="sub">'+(allCatDesc[key]||'')+'</div>'+
+        '<div class="empty">No bookmarks in this category.</div></div>';return;}
+      var html='';
+      rows.forEach(function(v){
+        html += '<div class="freq-item"><div class="f">' + esc(v.name) + '</div>' +
+          '<div class="m">' + esc(v.modulation||'') + '</div>' +
+          '<div class="d"><b>' + esc(v.description||'') + '</b></div></div>';
+      });
+      document.getElementById('catList').innerHTML = html;
+    }).catch(function(e){grid.innerHTML='<div id="loadErr">Error: '+esc(e.message)+'</div>';});
+  }
+
+  var allCatDesc = {
+    paging:'Personal and paging/alerts bands (487-489 MHz and 929-935 MHz)',
+    'hf-broadcast':'Shortwave broadcast band, international and domestic',
+    military:'Military air, ground, air traffic control, fire, police, DoD',
+    weather:'NIST WWV/WWVH and US Weather Broadcasts (NOAA/Environment Canada)',
+    fax:'Shortwave FAX / telemetry carrier references (WWV 6/11/12 MHz)',
+    airports:'VHF air-ground recall 118.0-136.9 MHz, military and public safety transponders'
+  };
+
+  // Paging tab switcher
+  var pagingTabHtml = '<div class="paging-tabs" id="pagingTabs">' +
+    '<button class="paging-tab on" data-tab="paging">Paging</button>' +
+    '<button class="paging-tab" data-tab="hf-broadcast">HF Shortwave Broadcast</button>' +
+    '<button class="paging-tab" data-tab="military">Military/War</button>' +
+    '<button class="paging-tab" data-tab="weather">Weather</button>' +
+    '<button class="paging-tab" data-tab="fax">Fax</button>' +
+    '<button class="paging-tab" data-tab="airports">HF Airports</button>' +
+    '</div>';
+  grid.innerHTML = pagingTabHtml;
+  document.getElementById('pagingTabs').onclick = function(e){
+    var t = e.target.closest('.paging-tab');
+    if(!t) return;
+    document.querySelectorAll('.paging-tab').forEach(function(x){x.classList.remove('on');});
+    t.classList.add('on');
+    curTab = t.dataset.tab;
+    renderCategory(curTab);
+  };
+  renderCategory('paging');
+})();
+</script>
+</body>
+</html>
