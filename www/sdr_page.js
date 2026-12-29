@@ -5844,6 +5844,8 @@ function calApplyForRx() {
 
     S.visCenter = S.freq;      /* always track the dial, even off-throttle moves */
 
+    if (fromUser) { send({ type: "setfrequency", params: freqParams(S.freq) }); }
+
     drawFreq();
 
     drawScale();
@@ -5952,7 +5954,9 @@ function calApplyForRx() {
 
 
 
-  function nudge(dir) { setFreq(S.freq + dir * S.step, true); }
+  window.setFreq = setFreq;
+
+function nudge(dir) { setFreq(S.freq + dir * S.step, true); }
 
 
 
@@ -8989,7 +8993,10 @@ function calApplyForRx() {
         S.dragLive = true;
       }
     }
-  }
+  
+
+  window.setFreq = setFreq;
+}
 
   function nudge(dir) { setFreq(S.freq + dir * S.step, true); }
 
@@ -9587,9 +9594,43 @@ function calApplyForRx() {
     var u = el("sdrFreqUnit");
     if (u) u.textContent = "MHz";
       try { qkMark(); } catch (e) {}
+    try { sdrNearbyFavs(); } catch (e) {}
   }
 
-  function drawScale() {
+  function sdrNearbyFavs() {
+    var box = el("sdrSuggest");
+    if (!box) return;
+    var cur = S.freq || 0;
+    var l = favList();
+    if (!cur || !l.length) { box.classList.remove("show"); box.innerHTML = ""; return; }
+    var RANGE = 500000; /* +/- 500 kHz */
+    var near = [];
+    for (var i = 0; i < l.length; i++) {
+      var f = l[i];
+      if (!f || !f.hz) continue;
+      var diff = Math.abs(f.hz - cur);
+      if (diff <= RANGE) near.push({ f: f, diff: diff });
+    }
+    /* sort by distance, closest first */
+    near.sort(function (a, b) { return a.diff - b.diff; });
+    /* show at most 4 */
+    if (near.length > 4) near = near.slice(0, 4);
+    if (!near.length) { box.classList.remove("show"); box.innerHTML = ""; return; }
+    /* build clickable chips */
+    var html = '<span class="lbl">Nearby:</span>';
+    for (var i = 0; i < near.length; i++) {
+      var n = near[i].f;
+      var name = String(n.name || "").trim();
+      var freq = (n.hz / 1e6).toFixed(3);
+      var label = name ? name : freq;
+      var cls = "nf" + (near[i].diff === 0 ? " cur" : "");
+      html += '<span class="' + cls + '" data-hz="' + n.hz + '" onclick="setFreq(' + n.hz + ',true)">' + label + "</span>";
+    }
+    box.innerHTML = html;
+    box.classList.add("show");
+  }
+
+function drawScale() {
     var l = el("sdrScaleL"), r = el("sdrScaleR");
     if (!l || !r) return;
     if (!S.center || !S.bw) { l.textContent = "—"; r.textContent = "—"; return; }
@@ -16103,6 +16144,7 @@ window.sdrShareToChat = function () {
     if (u) u.textContent = "MHz";
 
       try { qkMark(); } catch (e) {}
+     try { sdrNearbyFavs(); } catch (e) {}
 
   }
 

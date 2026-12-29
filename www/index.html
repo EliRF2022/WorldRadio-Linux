@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1629</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1639</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1399,10 +1399,22 @@
     background:rgba(6,16,22,.92);color:#d6ecf5;font:12px/1.45 ui-monospace,Consolas,monospace;
     max-height:130px;overflow:auto;white-space:pre-wrap}
   /* ---- frequency suggestion bar: tells you what kind of signal lives at your dial ---- */
-  .sdr-suggest{margin:4px 0 2px;padding:6px 9px;border-radius:8px;border:1px solid rgba(120,180,255,.14);
-    background:rgba(10,16,28,.70);color:#cfdce9;font:600 11px/1.35 ui-monospace,Consolas,monospace;
-    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:none}
-  .sdr-suggest.show{display:block}
+    .sdr-suggest{margin:4px 0 2px;padding:4px 8px;border-radius:8px;border:1px solid rgba(53,224,255,.25);
+      background:linear-gradient(180deg,#0f1b26 0%,#0a141d 55%,#081018 100%);
+      color:#d6ecf5;font:600 11px/1.3 ui-monospace,Consolas,monospace;
+      max-width:100%;display:none;flex-wrap:wrap;gap:5px;align-items:center;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.45)}
+   .sdr-suggest.show{display:flex}
+   .sdr-suggest .lbl{color:#8ba3c0;font-weight:700;margin-right:2px;white-space:nowrap}
+    .sdr-suggest .nf{cursor:pointer;color:#7cc4ff;padding:2px 6px;border-radius:6px;background:rgba(53,224,255,.08);
+      border:1px solid rgba(53,224,255,.18);white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
+   .sdr-suggest .nf:hover{background:rgba(53,224,255,.22);border-color:rgba(53,224,255,.5)}
+   .sdr-suggest .nf:active{background:rgba(53,224,255,.3);transform:scale(.97)}
+   .sdr-suggest .nf.cur{background:linear-gradient(180deg,#3d3300,#2a2200);border-color:#ffd700;color:#ffd700;
+     box-shadow:0 0 16px rgba(255,215,0,.6),inset 0 1px 0 rgba(255,255,255,.15);font-weight:800;
+     text-shadow:0 0 6px rgba(255,215,0,.4)}
+   .sdr-suggest .nf.cur::before{content:"★ ";color:#ffd700}
+  
   /* ---- recorder card (front of the SDR page) ---- */
   #sdrView > #sdrRecCard{flex:0 0 auto!important}
   #sdrRecCard{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:8px 0 4px;padding:7px 9px;border-radius:12px;width:100%;max-width:100%;flex:0 0 auto;
@@ -8515,7 +8527,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1625"></script>
+<script src="sdr_page.js?v=2.1639"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>

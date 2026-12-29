@@ -1352,6 +1352,29 @@ def log(msg):
     sys.stdout.flush()
 
 
+def api_proxy(url):
+    """Server-side fetch for CORS-restricted feeds (EPG XMLTV, IPTV m3u).
+    Decompresses gzip (.gz or Content-Encoding) so large XMLTV guides parse."""
+    import urllib.request, gzip, re
+    if not re.match(r'^https?://', url or ''):
+        return ''
+    try:
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                          "(KHTML, like Gecko) Chrome/120 Safari/537.36"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            raw = r.read()
+            ce = (r.headers.get("Content-Encoding") or "").lower()
+        if raw[:2] == b'\x1f\x8b' or 'gzip' in ce:
+            try:
+                raw = gzip.decompress(raw)
+            except Exception:
+                pass
+        return raw.decode("utf-8", "replace")
+    except Exception as e:
+        return "!ERR %s: %s" % (type(e).__name__, e)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "WorldRadioPC"
 
@@ -1428,6 +1451,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(api_tles(), "text/plain")
             if path == "/api/tile":
                 return self._send(api_tile(q["u"][0]), "text/plain")
+            if path == "/api/proxy":
+                u = (q.get("u") or [""])[0]
+                return self._send(api_proxy(u), "application/octet-stream")
             if path == "/api/ping":
                 return self._send("pong", "text/plain")
         except Exception as e:
