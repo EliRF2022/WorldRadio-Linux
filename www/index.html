@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1641</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1633</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1399,21 +1399,20 @@
     background:rgba(6,16,22,.92);color:#d6ecf5;font:12px/1.45 ui-monospace,Consolas,monospace;
     max-height:130px;overflow:auto;white-space:pre-wrap}
   /* ---- frequency suggestion bar: tells you what kind of signal lives at your dial ---- */
-    .sdr-suggest{margin:4px 0 2px;padding:4px 8px;border-radius:8px;border:1px solid rgba(53,224,255,.25);
-      background:linear-gradient(180deg,#0f1b26 0%,#0a141d 55%,#081018 100%);
-      color:#d6ecf5;font:600 11px/1.3 ui-monospace,Consolas,monospace;
-      max-width:100%;display:none;flex-wrap:wrap;gap:5px;align-items:center;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.45)}
+   .sdr-suggest{margin:6px 0 4px;padding:10px 12px;border-radius:12px;border:1px solid rgba(53,224,255,.25);
+     background:linear-gradient(180deg,#0f1b26 0%,#0a141d 55%,#081018 100%);
+     color:#d6ecf5;font:600 14px/1.5 ui-monospace,Consolas,monospace;
+     max-width:100%;display:none;flex-wrap:wrap;gap:8px;align-items:center;
+     box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 14px rgba(0,0,0,.45)}
    .sdr-suggest.show{display:flex}
    .sdr-suggest .lbl{color:#8ba3c0;font-weight:700;margin-right:2px;white-space:nowrap}
-    .sdr-suggest .nf{cursor:pointer;color:#7cc4ff;padding:2px 6px;border-radius:6px;background:rgba(53,224,255,.08);
-      border:1px solid rgba(53,224,255,.18);white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
+   .sdr-suggest .nf{cursor:pointer;color:#7cc4ff;padding:4px 9px;border-radius:8px;background:rgba(53,224,255,.08);
+     border:1px solid rgba(53,224,255,.18);white-space:nowrap;transition:background .12s,border-color .12s,transform .1s}
    .sdr-suggest .nf:hover{background:rgba(53,224,255,.22);border-color:rgba(53,224,255,.5)}
    .sdr-suggest .nf:active{background:rgba(53,224,255,.3);transform:scale(.97)}
-   .sdr-suggest .nf.cur{background:linear-gradient(180deg,#3d3300,#2a2200);border-color:#ffd700;color:#ffd700;
-     box-shadow:0 0 16px rgba(255,215,0,.6),inset 0 1px 0 rgba(255,255,255,.15);font-weight:800;
-     text-shadow:0 0 6px rgba(255,215,0,.4)}
-   .sdr-suggest .nf.cur::before{content:"★ ";color:#ffd700}
+   .sdr-suggest .nf.cur{background:linear-gradient(180deg,#1a3d55,#0f2434);border-color:#35e0ff;color:#eafcff;
+     box-shadow:0 0 14px rgba(53,224,255,.5),inset 0 1px 0 rgba(255,255,255,.12);font-weight:800}
+   .sdr-suggest .nf.cur::before{content:"\u2605 ";color:#ffd700}
   
   /* ---- recorder card (front of the SDR page) ---- */
   #sdrView > #sdrRecCard{flex:0 0 auto!important}
@@ -1460,7 +1459,7 @@
   .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;}
     background:#101722;border:1px solid #2a2f3a;border-radius:10px;padding:8px 12px;}
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
-  .sdr-track{position:relative;flex:1;height:8px;background:#060a10;border-radius:4px;
+  .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
     overflow:hidden;border:1px solid #2a2f3a;}
   .smagc{display:flex;gap:5px;flex:1;justify-content:flex-end}
   .smagc button{padding:5px 9px;border-radius:8px;border:1px solid var(--line);
@@ -1822,7 +1821,7 @@
     <span id="sdrRcvName" class="ph-sub" style="margin-left:8px;"></span>
     <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin:0 auto;"></span>
     
-    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
+    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><i></i><i></i><i></i><i></i><i></i><i></i><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
   <div class="sdr-top">
@@ -1849,15 +1848,10 @@
           <span class="st-pill st-mode" id="stMode">AM</span>
           <span class="st-pill st-bw" id="stBw">— / — kHz</span>
         </div>
-        <div class="sdr-smvals">
-          <span id="sdrSmeterVal" class="sdr-sval">S0</span>
-          <span id="sdrDbm" class="sdr-dbm">— dBm</span>
-        </div>
-        <div class="sdr-meter">
-          <span class="sdr-lbl">S</span>
-          <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
-          <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
-        </div>
+      </div>
+      <div class="sdr-smvals">
+        <span id="sdrSmeterVal" class="sdr-sval">S0</span>
+        <span id="sdrDbm" class="sdr-dbm">— dBm</span>
       </div>
       <div class="sdr-sub"><span id="sdrFreqUnit">MHz</span> · <span id="sdrBand"></span> · step <span id="sdrStepLbl">1 kHz</span></div>
       <div class="sdr-modesbar">
@@ -1870,7 +1864,12 @@
         <button class="sdr-modebtn" data-mode="SAM" type="button">SAM</button>
         <div id="sdrDigBtns" class="sdr-digbtns"></div>
       </div>
-
+  <div class="sdr-meter">
+    <span class="sdr-lbl">S</span>
+    <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
+    <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
+  </div>
+    </div>
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
 
@@ -8527,7 +8526,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1639"></script>
+<script src="sdr_page.js?v=2.1633"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
