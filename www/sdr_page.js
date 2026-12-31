@@ -3565,7 +3565,11 @@ function drawFreq() {
       var f = l[i];
       if (!f || !f.hz) continue;
       var diff = Math.abs(f.hz - cur);
-      if (diff <= RANGE) near.push({ f: f, diff: diff });
+      if (diff <= RANGE) {
+      /* Deduplicate by exact frequency hz to prevent duplicate entries */
+      if (near.some(x => x.f.hz === f.hz)) continue;
+      near.push({ f: f, diff: diff });
+    }
     }
     /* sort by distance, closest first */
     near.sort(function (a, b) { return a.diff - b.diff; });
@@ -4999,7 +5003,7 @@ function drawFreq() {
       "#sdrMenuBtn .sdr-bars2 rect{fill:#eaf2ff!important}";
     st.textContent = always +
       "@media (max-height:1200px){" +
-      "#sdrView{padding:0 8px 8px!important}" +
+      "#sdrView{padding:0 8px 8px!important;overflow-x:hidden!important}" +
       "#sdrView .sdr-head{padding:55px 0 2px!important;min-height:0!important}" +
       "#sdrView .sdr-head *{line-height:1.15!important}" +
       "#sdrView .sdr-top{margin:5px 0 0!important;gap:8px!important;min-height:0!important;align-items:center!important;" +
@@ -5017,7 +5021,7 @@ function drawFreq() {
       "#sdrSScale i{letter-spacing:0!important;text-shadow:none!important}" +
       "#sdrView .sdr-head .sdr-menu,#sdrMenuBtn2{display:none!important}" +
       "#sdrView .sdr-freqrow{margin:0!important;min-height:0!important}" +
-      "#sdrFreq{font-size:46px;line-height:1.0!important;margin:1px 0 0!important;letter-spacing:.5px!important}" +
+      "#sdrFreq{font-size:clamp(0.85rem,4.5vw,1.6rem)!important;line-height:1.0!important;margin:1px 0 0!important;letter-spacing:.5px!important;overflow-x:hidden!important}" +
 "#sdrFreq .sdr-dig{font-size:65px!important}" +
       "#sdrView .sdr-sub{display:none!important}" +
       "#sdrView .sdr-modes{margin:2px 0 0!important;gap:4px!important}" +
@@ -7672,9 +7676,9 @@ function drawAnalogSmeter(dbm) {
   function buildFavStar() {
     /* the ☆ star beside the frequency - the one-tap way to save what you are listening to.
        It was removed once by mistake; the owner wants it, so it stays. */
-    var row = document.querySelector("#sdrView .sdr-quickrow");
+    var row = el("sdrZoomRow");
     if (!row || el("sdrFavStar")) return;
-    var share = document.getElementById("sdrShareBtn");
+    var zo = el("sdrZoomOut");
     var b = document.createElement("button");
     b.type = "button";
     b.id = "sdrFavStar";
@@ -7689,7 +7693,7 @@ function drawAnalogSmeter(dbm) {
       favBadge();
       favRender();
     };
-    if (share && share.parentNode) share.parentNode.insertBefore(b, share.nextSibling);
+    if (zo && zo.parentNode) zo.parentNode.insertBefore(b, zo.nextSibling);
     else row.appendChild(b);
   }
   function favStarSync() {
