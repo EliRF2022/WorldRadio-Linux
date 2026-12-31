@@ -486,10 +486,10 @@
      out of it. It is a pill now: square when it holds an icon, as wide as its text
      when it holds words. */
   .mini{background:var(--panel);border:1px solid var(--line);color:var(--txt);
-    min-width:32px;height:32px;padding:0 8px;border-radius:9px;font-size:16px;
-    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
-    white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
-  .mini.text{font-size:12.5px;font-weight:700;letter-spacing:.01em;padding:0 12px;gap:5px}
+     min-width:36px;height:40px;padding:0 10px;border-radius:9px;font-size:17px;
+     cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+     white-space:nowrap;line-height:1;box-sizing:border-box;flex:0 0 auto}
+  .mini.text{font-size:13.5px;font-weight:700;letter-spacing:.01em;padding:0 14px;gap:6px}
   .mini:active{transform:scale(.96)}
   .mini.wide{width:auto;min-width:46px;font-size:13px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
   /* °C / °F as a two-position switch, not a cycling button: both options stay
@@ -1135,7 +1135,7 @@
       <p class="ld-tag">Live radio, HF receivers, aviation and weather — worldwide.</p>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <button id="ldSettings" title="Settings · Backup &amp; Restore" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:8px 12px;font-size:16px;cursor:pointer">⚙️</button>
-        <span id="ldBuild" class="ld-ver">v2.1602</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
+        <span id="ldBuild" class="ld-ver">v2.1642</span><span class="devclock">--</span><span class="sdr-sig devsig"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sdr-batt devbatt"><span class="sdr-batt-body"><span class="sdr-batt-fill devfill"></span></span><span class="sdr-batt-pct devpct">--%</span></span>
       </div>
     </div>
 
@@ -1222,6 +1222,11 @@
         <div><b>HF Oceanic ATC + VOLMET</b>
         <i>Oceanic air-ground voice + weather broadcasts — tap a frequency to tune</i></div>
       </button>
+      <button class="ld-card wide" id="ldBbf">
+        <span class="ld-ico">📡</span>
+        <div><b>Best Band Finder</b>
+        <i>Which band has the best signal to your target country right now</i></div>
+      </button>
 </div>
 </div>
 </div>
@@ -1243,6 +1248,8 @@
     <button id="viewSdr"   class="view">SDR</button>
     <button id="viewTv" class="view">TV</button>
     <button id="viewLogs" class="view">Logs</button>
+    <button id="viewBbf" class="view">Band Finder</button>
+    <button id="viewMesh" class="view">Mesh</button>
   </div>
   <div class="chips">
     <button id="chipRadio" class="chip on">📻 Radio <i id="cRadio">0</i></button>
@@ -1288,7 +1295,7 @@
 .mysdr-empty { font-size:.76rem; opacity:.5; padding:2px 2px 6px; }
 
   /* ================= SDR page - handset-style remote ================= */
-  #sdrView{background:#0a0e14;overflow-y:auto;padding:0 10px 16px;}
+  #sdrView{background:#0a0e14;overflow-y:auto;padding:0 4px 16px;}
   #sdrView .sdr-head{padding-bottom:8px;border-bottom:1px solid var(--line);}
   #sdrView .sdr-top{display:flex;gap:8px;align-items:center;margin:18px 0 2px;}
   #sdrPick{flex:1;min-width:0;background:#131a26;color:#e8f1fa;border:1px solid #3a3f4a;
@@ -1296,15 +1303,57 @@
     -webkit-appearance:none;appearance:none;}
   .sdr-pill{background:#131a26;border:1px solid #3a3f4a;border-radius:22px;
     padding:10px 14px;color:#e8f1fa;font-size:.88rem;font-variant-numeric:tabular-nums;}
-  .sdr-round{flex:0 0 auto;width:58px;height:58px;border-radius:50%;border:1px solid #3a3f4a;
-    background:#1a2230;color:#e8f1fa;font-size:26px;line-height:1;cursor:pointer;}
+  .sdr-round{position:absolute;flex:0 0 auto;width:58px;height:58px;border-radius:50%;border:1px solid #3a3f4a;
+      background:#1a2230;color:#e8f1fa;font-size:26px;line-height:1;cursor:pointer;z-index:2;}
   .sdr-round:active{background:#243044;}
-  .sdr-freqrow{display:flex;align-items:center;gap:10px;margin:10px 0 6px;}
-  .sdr-freqbox{flex:1;min-width:0;text-align:center;}
-  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:clamp(30px,9vw,54px);
-    font-weight:700;letter-spacing:1px;color:#ffffff;line-height:1.05;cursor:pointer;
-    text-shadow:0 0 18px rgba(0,229,255,.28);}
+  #sdrDn{left:0;top:50%;transform:translateY(-50%);}
+  #sdrUp{right:0;top:50%;transform:translateY(-50%);}
+  .sdr-freqrow{position:relative;display:flex;align-items:center;gap:4px;margin:2px 0 1px;width:100%;max-width:100%;}
+  .sdr-freqbox{flex:1;min-width:0;text-align:center;max-width:100%;width:100%;padding-left:70px;padding-right:70px;}
+  #sdrFreq{font-family:ui-monospace,Consolas,monospace;font-size:46px;width:100%;min-width:0;
+    font-weight:700;letter-spacing:1px;color:#35e0ff;line-height:1.05;cursor:pointer;
+    text-shadow:0 0 12px rgba(53,224,255,.6),0 0 24px rgba(53,224,255,.3),0 0 48px rgba(53,224,255,.1);
+    background:linear-gradient(180deg,#0a1420 0%,#060c14 100%);
+    border:1px solid #1a3048;border-radius:8px;padding:8px 12px 6px;
+    box-shadow:inset 0 0 20px rgba(53,224,255,.08),0 2px 8px rgba(0,0,0,.4);}
+  .sdr-dig{font-size:65px!important;}
+  #sdrFreq.off{color:#2a3040;text-shadow:none;border-color:#1a2030;
+    background:linear-gradient(180deg,#020406 0%,#010204 100%);
+    box-shadow:inset 0 0 8px rgba(0,0,0,.5),0 1px 2px rgba(0,0,0,.5);
+    opacity:0.35;}
+  #sdrSmeterVal.off, #sdrDbm.off{color:#2a3040;text-shadow:none;opacity:0.35;}
+  #sdrView.spec-hidden .sdr-scale,
+  #sdrView.spec-hidden #sdrSpectrum,
+  #sdrView.spec-hidden #sdrWater,
+  #sdrView.spec-hidden #sdrWfRow { display: none !important; }
+  .sdr-modesbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;padding:4px 0;}
+  .sdr-modebtn{background:linear-gradient(180deg,#0c1826 0%,#060e18 100%);
+    border:1px solid #1a3048;border-radius:6px;padding:6px 12px;
+    font-size:.75rem;font-weight:800;letter-spacing:.7px;color:#6aa4d0;
+    cursor:pointer;font-family:ui-monospace,Consolas,monospace;
+    box-shadow:inset 0 0 8px rgba(53,224,255,.05),0 1px 3px rgba(0,0,0,.3);
+    transition:all .15s ease;}
+  .sdr-modebtn:hover{color:#35e0ff;border-color:#2a5070;background:linear-gradient(180deg,#102030 0%,#081420 100%);}
+  .sdr-modebtn.on{color:#fff;background:linear-gradient(180deg,#0a3860 0%,#062030 100%);
+    border-color:#35e0ff;box-shadow:inset 0 0 14px rgba(53,224,255,.25),0 0 10px rgba(53,224,255,.4),0 2px 4px rgba(0,0,0,.4);text-shadow:0 0 6px #35e0ff;}
+  .sdr-modebtn.off{color:#2a3040;border-color:#1a2030;background:linear-gradient(180deg,#020406 0%,#010204 100%);
+    box-shadow:none;text-shadow:none;opacity:0.35;}
+  .sdr-digbtns{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:4px;}
+  .sdr-digbtn{background:linear-gradient(180deg,#0a1826 0%,#040e18 100%);border:1px solid #1a3048;border-radius:5px;
+    padding:2px 7px;font-size:.6rem;font-weight:700;color:#6fa8c0;cursor:pointer;font-family:ui-monospace,Consolas,monospace;}
+  .sdr-digbtn:hover{color:#80d4ff;border-color:#2a5070;}
+  .sdr-digbtn.on{color:#b5ff80;border-color:#b5ff80;box-shadow:inset 0 0 10px rgba(181,255,128,.12),0 0 5px rgba(181,255,128,.25);}
+  .sdr-digbtn.off{color:#2a3040;border-color:#1a2030;background:linear-gradient(180deg,#020406 0%,#010204 100%);opacity:0.35;box-shadow:none;}
   .sdr-sub{font-size:.66rem;color:#8a8f98;margin-top:2px;letter-spacing:.4px;}
+  /* ---- status strip: NB / NR / DNR / notch / mode / bandwidth, sits on top of the frequency numbers ---- */
+  .sdr-statusbar{display:flex;gap:6px;justify-content:center;margin:2px 0 1px;flex-wrap:wrap;}
+  .st-pill{flex:0 0 auto;padding:2px 6px;border:none;background:none;
+    color:#3a4455;font:600 10.5px/1.2 ui-monospace,Consolas,monospace;
+    letter-spacing:.5px;opacity:0.45;cursor:default;}
+  .st-pill.on{opacity:1;color:#35e0ff;}
+  .st-pill.st-mode.on{color:#b5ff80;}
+  .st-pill.st-bw.on{color:#ffcf6b;}
+
   .sdr-modes{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 6px;}
   .sdr-dec{background:var(--panel,#0b0f16);border:1px solid var(--line,#253041);border-radius:10px;margin:4px 10px;padding:8px 10px}
   /* the decoder box must REALLY hide when unused - the app only hides .panel.hide,
@@ -1330,6 +1379,9 @@
   .smode{background:transparent;border:1px solid transparent;color:#cfd8e3;font-size:.86rem;
     font-weight:600;letter-spacing:.5px;padding:8px 13px;border-radius:18px;cursor:pointer;}
   .smode.on{background:#00e5ff;border-color:#00e5ff;color:#04121a;font-weight:800;}
+  .smode.off{color:#2a3040;opacity:0.35;}
+  .smode.na{background:#050a10;color:#101820;border-color:#0a121a;opacity:1;text-shadow:none;pointer-events:none;cursor:default;}
+  .smode.off,.sdr-more.off,.sdr-digbtn.off{opacity:0.35;pointer-events:none;cursor:default;}
 .sdr-more{background:transparent;border:1px solid rgba(207,216,227,.35);color:#cfd8e3;
     font-size:.84rem;font-weight:600;letter-spacing:.5px;padding:8px 10px;border-radius:18px;
     cursor:pointer;max-width:150px;}
@@ -1357,10 +1409,18 @@
     background:rgba(6,16,22,.92);color:#d6ecf5;font:12px/1.45 ui-monospace,Consolas,monospace;
     max-height:130px;overflow:auto;white-space:pre-wrap}
   /* ---- frequency suggestion bar: tells you what kind of signal lives at your dial ---- */
-  .sdr-suggest{margin:4px 0 2px;padding:6px 9px;border-radius:8px;border:1px solid rgba(120,180,255,.14);
-    background:rgba(10,16,28,.70);color:#cfdce9;font:600 11px/1.35 ui-monospace,Consolas,monospace;
-    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:none}
+  .sdr-suggest{margin:2px 0 1px;padding:2px 6px;border-radius:6px;border:1px solid rgba(53,224,255,.45);
+    background:linear-gradient(90deg,rgba(53,224,255,.12),rgba(255,176,32,.08));
+    color:#e8f2ff;font:700 12px/1.4 ui-monospace,Consolas,monospace;
+    max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:none;
+    box-shadow:0 0 12px rgba(53,224,255,.15),inset 0 1px 0 rgba(255,255,255,.08);
+    cursor:pointer}
   .sdr-suggest.show{display:block}
+  .sdr-suggest .nf{display:inline-block;padding:2px 7px;margin:0 3px 2px 0;border-radius:6px;
+    background:rgba(53,224,255,.18);border:1px solid rgba(53,224,255,.35);color:#35e0ff;
+    cursor:pointer;transition:.12s}
+  .sdr-suggest .nf:hover,.sdr-suggest .nf:active{background:rgba(53,224,255,.35);color:#fff}
+  .sdr-suggest .nf.cur{background:rgba(255,176,32,.25);border-color:rgba(255,176,32,.5);color:#ffb020}
   /* ---- recorder card (front of the SDR page) ---- */
   #sdrView > #sdrRecCard{flex:0 0 auto!important}
   #sdrRecCard{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:8px 0 4px;padding:7px 9px;border-radius:12px;width:100%;max-width:100%;flex:0 0 auto;
@@ -1403,7 +1463,7 @@
     background:#04070c;border:1px solid #2a2f3a;border-bottom:0;}
   .sdr-water{width:100%;height:240px;display:block;border-radius:0 0 8px 8px;
     background:#04070c;border:1px solid #2a2f3a;border-top:0;}
-  .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;
+  .sdr-meter{display:flex;align-items:center;gap:18px;margin:14px 0 12px;}
     background:#101722;border:1px solid #2a2f3a;border-radius:10px;padding:8px 12px;}
   .sdr-lbl{font-size:.7rem;color:#8a8f98;font-weight:700;}
   .sdr-track{position:relative;flex:1;height:16px;background:#060a10;border-radius:8px;
@@ -1418,6 +1478,7 @@
     font-weight:700;min-width:56px;text-align:right;}
   .sdr-dbm{font-family:ui-monospace,Consolas,monospace;font-size:.7rem;color:#8a8f98;
     min-width:78px;text-align:right;}
+  .sdr-smvals{display:flex;justify-content:center;gap:12px;margin:4px 0 0;align-items:center;}
   .sdr-status{font-size:.72rem;color:#8a8f98;padding:8px 2px 0;}
   .sdr-status.ok{color:#00ff88;} .sdr-status.bad{color:#ff7b7b;}
   .sdr-streamstats{font-size:.72rem;font-family:ui-monospace,Consolas,monospace;color:#7fc4ef;padding:5px 2px 0;letter-spacing:.1px;text-align:center;}
@@ -1504,7 +1565,17 @@
     padding:11px 16px;border-radius:10px;cursor:pointer;}
   #sdrConnBtn.on{background:rgba(53,224,255,.14);border-color:#35e0ff;color:#eafcff;box-shadow:0 0 9px rgba(53,224,255,.45);}
 #sdrDevStatus{display:inline-flex;align-items:center;gap:7px}
-.sdr-sig{display:inline-flex;align-items:flex-end;gap:1.5px;height:12px}
+.wifi-svg { display:inline-block; vertical-align:middle; }
+.wifi-svg path, .wifi-svg circle { transition: stroke .3s, fill .3s; }
+.wifi-svg.active .arc3 { stroke: #35e0ff; }
+.wifi-svg.active .arc2 { stroke: #35e0ff; }
+.wifi-svg.active .arc1 { stroke: #35e0ff; }
+.wifi-svg.active .dot { fill: #35e0ff; }
+.wifi-svg.low .arc1 { stroke: #ff9955; }
+.wifi-svg.low .dot { fill: #ff9955; }
+.wifi-svg.bad .arc1 { stroke: #ff4444; }
+.wifi-svg.bad .dot { fill: #ff4444; }
+.sdr-sig{display:flex;align-items:flex-end;gap:2px}
 .sdr-sig i{width:3px;border-radius:1px;background:#3d4a5a;display:block}
 .sdr-sig i:nth-child(1){height:3px}.sdr-sig i:nth-child(2){height:5px}.sdr-sig i:nth-child(3){height:7px}.sdr-sig i:nth-child(4){height:9px}.sdr-sig i:nth-child(5){height:11px}.sdr-sig i:nth-child(6){height:12px}
 .sdr-sig i.on{background:#35e0ff;box-shadow:0 0 4px rgba(53,224,255,.55)}
@@ -1751,13 +1822,24 @@
      <div id="logsBody" class="logs-body"></div>
      </div>
 
-     <div id="sdrView" class="panel hide">
+     <div id="meshView" class="panel hide">
+    <div class="panel-head">
+    <button class="mini" id="meshBack">&#8592;</button>
+    <span class="ph-title">&#128225; Meshtastic</span>
+    <span id="meshStat" class="ph-sub" style="margin-left:auto;"></span>
+    </div>
+    <div style="flex:1;position:relative;min-height:0">
+    <iframe id="meshFrame" src="https://meshtastic.liamcottle.net/" style="width:100%;height:100%;border:0;background:#05070d"></iframe>
+    </div>
+    </div>
+
+    <div id="sdrView" class="panel hide">
   <div class="panel-head sdr-head">
     <span class="ph-title">📻 SDR Receiver</span><span id="sdrHeadClock" class="sdr-headclock">--:--</span>
     <span id="sdrRcvName" class="ph-sub" style="margin-left:8px;"></span>
     <span id="sdrBuildTag" class="ph-sub" style="font:600 10px/1.3 monospace;color:#6d8a99;margin:0 auto;"></span>
     
-    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
+    <span id="sdrDevStatus" style="margin-left:auto;" title="device status"><span id="sdrSig" class="sdr-sig" title="network signal"><i></i><i></i><i></i><i></i><i></i><i></i></span><i></i><i></i><i></i><i></i><i></i><i></i><span id="sdrBatt" class="sdr-batt" title="battery"><span class="sdr-batt-body"><span id="sdrBattFill"></span></span><span id="sdrBattPct">--%</span></span></span><button id="sdrMenuBtn" class="mini" title="menu">☰</button>
   </div>
 
   <div class="sdr-top">
@@ -1770,21 +1852,47 @@
   <div class="sdr-quickrow">
     <button id="sdrHfBtn" class="mini">🌍 HF Airports</button>
     <button id="sdrSwBtn" class="mini">🌐 Shortwave</button>
+    <button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&&sdrShareToChat()">💬 Share</button>
   </div>
   <div class="sdr-freqrow">
     <button id="sdrDn" class="sdr-round" title="down one step">‹</button>
     <div class="sdr-freqbox">
-      <div id="sdrFreq" title="tap to type a frequency">027.065</div>
+      <div id="sdrFreq" title="tap to type a frequency">
+        <div class="sdr-statusbar">
+          <span class="st-pill" id="stNb">NB</span>
+          <span class="st-pill" id="stNr">NR</span>
+          <span class="st-pill" id="stDNR" title="Deep Noise Reduction (RNNoise)">DNR</span>
+          <span class="st-pill" id="stNt" title="Notch filter">NT</span>
+          <span class="st-pill st-mode" id="stMode">AM</span>
+          <span class="st-pill st-bw" id="stBw">— / — kHz</span>
+        </div>
+      </div>
+      <div class="sdr-smvals">
+        <span id="sdrSmeterVal" class="sdr-sval">S0</span>
+        <span id="sdrDbm" class="sdr-dbm">— dBm</span>
+      </div>
       <div class="sdr-sub"><span id="sdrFreqUnit">MHz</span> · <span id="sdrBand"></span> · step <span id="sdrStepLbl">1 kHz</span></div>
+      <div class="sdr-modesbar">
+        <button class="sdr-modebtn" data-mode="AM" type="button">AM</button>
+        <button class="sdr-modebtn" data-mode="FM" type="button">FM</button>
+        <button class="sdr-modebtn" data-mode="USB" type="button">USB</button>
+        <button class="sdr-modebtn" data-mode="LSB" type="button">LSB</button>
+        <button class="sdr-modebtn" data-mode="CW" type="button">CW</button>
+        <button class="sdr-modebtn" data-mode="WFM" type="button">WFM</button>
+        <button class="sdr-modebtn" data-mode="SAM" type="button">SAM</button>
+        <div id="sdrDigBtns" class="sdr-digbtns"></div>
+      </div>
+  <div class="sdr-meter">
+    <span class="sdr-lbl">S</span>
+    <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
+    <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
+  </div>
     </div>
     <button id="sdrUp" class="sdr-round" title="up one step">›</button>
   </div>
 
   <div id="sdrSuggest" class="sdr-suggest">—</div>
 
-  <div style="text-align:right;margin-top:2px"><button id="sdrShareBtn" class="mini text" title="Share this frequency to chat" onclick="window.sdrShareToChat&amp;&amp;sdrShareToChat()">💬 Share to chat</button></div>
-  <!-- quick access: programmable one-tap frequencies (right under the modes) -->
-  <div id="sdrQuick"></div>
 
 
 
@@ -1817,16 +1925,15 @@
     </span>
     <span id="sdrScaleR">—</span>
   </div>
+  <div id="sdrQuick"></div>
+
+
+
+  <button id="sdrHideBtn" class="mini" style="display:block;width:100%;margin:4px 0 6px;padding:6px;font-size:12px" title="hide/show spectrum & waterfall">Hide spectrum & waterfall ✓</button>
   <canvas id="sdrSpectrum" class="sdr-spec"></canvas>
   <canvas id="sdrWater" class="sdr-water"></canvas>
 
-  <div class="sdr-meter">
-    <span class="sdr-lbl">S</span>
-    <canvas id="sdrAnalog" style="flex:1;min-width:0;height:104px;display:none"></canvas>
-    <div class="sdr-track"><div id="sdrSmeterBar"></div></div>
-    <span id="sdrSmeterVal" class="sdr-sval">S0</span>
-    <span id="sdrDbm" class="sdr-dbm">— dBm</span>
-  </div>
+
 
   <!-- recorder: appended inside the audio strip (volume / squelch) at runtime -->
   <div id="sdrRecCard">
@@ -1890,7 +1997,7 @@
     </div>
   </div>
 
-  <div id="sdrSheet" class="sdr-sheet hide">
+    <div id="sdrSheet" class="sdr-sheet hide">
     <div class="sdr-keyhead">
       <span>SDR receiver settings</span>
       <button id="sdrSheetClose" class="mini">✕</button>
@@ -2254,7 +2361,7 @@ body.chatopen #bottomnav{z-index:10001}</style>
     <button id="shFt8" class="ghost hide">📡 FT8</button>
     <button id="shFav" class="ghost">☆ Save</button>
     <button id="shPlay" class="primary">▶ Play</button>
-    <button id="shStop" class="ghost">■ Stop</button>
+        <button id="shStop" class="ghost">■ Stop</button>
   </div>
 </div>
 
@@ -2575,7 +2682,7 @@ const LAYERS = {
 /* the bundled 4096px Earth is the default: it paints instantly, works
    offline, and looks like Google Earth. The live tile layers stay in
    the picker for zoomed-in detail. */
-let tileLayerName = 'satoffline';
+let tileLayerName = 'dark';
 let tilesOn = true;
 /* Only ONE bundled texture stays resident: a 2048x1024 JPEG is ~8 MB of GPU
    memory, so switching layers disposes the previous texture instead of caching.
@@ -4884,6 +4991,8 @@ function setView(v){
   $('sdrView').classList.toggle('hide', v !== 'sdr');
   if ($('logsView')) $('logsView').classList.toggle('hide', v !== 'logs');
   if ($('tvView')) $('tvView').classList.toggle('hide', v !== 'tv');
+  if ($('meshView')) $('meshView').classList.toggle('hide', v !== 'mesh');
+  if ($('bbfView')) $('bbfView').classList.toggle('hide', v !== 'bbf');
 
   if ($('swView')) $('swView').classList.toggle('hide', v !== 'sw');
   if ($('vuView')) $('vuView').classList.toggle('hide', v !== 'vu');
@@ -4892,7 +5001,7 @@ function setView(v){
   if (v !== 'atc') closeAirport();
   $('top').style.display = (isMap || isGlobe) ? '' : 'none';
   $('top').classList.toggle('bare', bare);
-  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs'].forEach(id => {
+  ['viewMap','viewNews','viewWx','viewAtc','viewSdr','viewTv','viewLogs','viewMesh'].forEach(id => {
     var el = $(id);
     if (el) el.classList.toggle('on', id === 'view' + v[0].toUpperCase() + v.slice(1));
   });
@@ -7806,10 +7915,16 @@ $('viewNews').onclick  = () => setView('news');
 $('viewWx').onclick    = () => setView('wx');
 $('viewAtc').onclick   = () => setView('atc');
 $('viewSdr').onclick   = () => setView('sdr');
+  $('viewMesh').onclick  = () => setView('mesh');
+  (function(){ var b = document.getElementById('meshBack'); if (b) b.onclick = function () { setView('home'); }; })();
 $('viewTv').onclick   = () => setView('tv');
 $('ldTvCard').onclick = () => setView('tv');
 $('ldSw').onclick = () => setView('sw');
 $('ldVu').onclick = () => setView('vu');
+$('ldBbf').onclick = () => setView('bbf');
+$('viewBbf').onclick = () => setView('bbf');
+  (function(){ var b = document.getElementById('bbfBack'); if (b) b.onclick = function () { setView('home'); }; })();
+  (function(){ var b = document.getElementById('bbfTest'); if (b) b.onclick = function () { runBbfTest(); }; })();
 $('atcBrowse').onclick  = () => openSkyBrowse();
 $('atcBack').onclick    = () => closeAirport();
 $('aptOnline').onclick  = () => openOnline();
@@ -8242,6 +8357,7 @@ try {
   else if (hash.indexOf('home') >= 0) setView('home');
   else if (hash.indexOf('tv') >= 0) setView('tv');
   else if (hash.indexOf('sdr') >= 0) setView('sdr');
+  else if (hash.indexOf('mesh') >= 0) setView('mesh');
   else if (hash.indexOf('tv') >= 0) setView('tv');
 } catch (e) {}
 requestAnimationFrame(frame);
@@ -8437,7 +8553,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
 <script src="wxmap.js?v=2.1532"></script>
 <script src="wxwind.js?v=2.1532"></script>
 <script src="update.js?v=2.1532"></script>
-<script src="sdr_page.js?v=2.1594"></script>
+<script src="sdr_page.js?v=2.1639"></script>
 <script src="sw_page.js?v=2.1478"></script>
 <script src="vu_page.js?v=2.1559"></script>
 <script src="rnnoise.js?v=2.1478"></script>
@@ -8623,6 +8739,7 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
     <button id="tvCountriesBtn" title="Browse channels by country" style="display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(53,224,255,.5);background:rgba(53,224,255,.12);color:var(--cyan);padding:8px 12px;border-radius:9px;font-weight:700;font-size:12.5px">🌍&nbsp;Countries</button>
 <button id="tvReload" title="Refresh the channel list" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:8px 12px;border-radius:9px;font-weight:700;font-size:12.5px">&#8635;</button>
 <button id="tvMenu" title="Open your favourites" style="display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,199,0,.5);background:rgba(255,199,0,.12);color:#ffc700;padding:8px 12px;border-radius:9px;font-weight:700;font-size:12.5px">★&nbsp;Favourites</button>
+    <button id="tvEpgBtn" title="Electronic Program Guide (XMLTV)" style="display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,199,0,.5);background:rgba(255,199,0,.12);color:#ffc700;padding:8px 12px;border-radius:9px;font-weight:700;font-size:12.5px">📅&nbsp;EPG</button>
   </div>
   <div id="tvSetup">
     <input id="tvSrc" placeholder="Paste Xtream (http://host:port/player_api.php?user=..&pass=..) or a .m3u URL" />
@@ -8639,6 +8756,99 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
   <div id="tvPagerTop" class="tv-pager"></div>
   <div id="tvList"></div>
   <div id="tvPagerBot" class="tv-pager"></div>
+</div>
+<style>
+  #tvEpg{display:flex;flex-direction:column}
+  #tvEpg.hide{display:none!important}
+  #epgGuideWrap{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+  #epgGuide{position:relative}
+  .epg-head{display:flex;height:30px;position:sticky;top:0;z-index:8;background:#0a0e14;border-bottom:1px solid var(--line)}
+  .epg-lefthead{flex:0 0 124px;position:sticky;left:0;z-index:9;display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:700;color:var(--dim);background:#0a0e14}
+  .epg-times{position:relative;height:100%;flex:0 0 auto}
+  .epg-tick{position:absolute;top:0;bottom:0;padding:5px 4px 0;font-size:10.5px;color:var(--dim);white-space:nowrap;border-left:1px solid var(--line)}
+  .epg-row{display:flex;height:46px;border-bottom:1px solid rgba(255,255,255,.04);position:relative}
+  .epg-name{flex:0 0 124px;position:sticky;left:0;z-index:7;display:flex;align-items:center;gap:5px;padding:0 6px;font-size:11px;color:var(--txt);background:#0a0e14;overflow:hidden;box-sizing:border-box}
+  .epg-name img{width:16px;height:16px;object-fit:cover;flex:0 0 auto;border-radius:3px}
+  .epg-name span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .epg-timeslot{position:relative;flex:0 0 auto;height:100%}
+  .epg-prog{position:absolute;top:4px;height:calc(100% - 8px);box-sizing:border-box;border-left:3px solid #2b6cff;background:rgba(43,108,255,.18);color:var(--txt);font-size:10.5px;padding:3px 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:3px}
+  .epg-prog.epg-now{background:rgba(43,108,255,.36);border-left-color:#7aa7ff}
+  .epg-nowline{position:absolute;top:0;bottom:0;width:2px;background:#ff5a5a;z-index:6;pointer-events:none}
+  .epg-empty{padding:22px;color:var(--dim);font-size:12.5px;line-height:1.5}
+
+  /* ---------- Best Band Finder ---------- */
+  #bbfView{background:#05070d;overflow-y:auto;padding:0 12px 20px;min-height:0}
+  #bbfView .panel-head{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  #bbfView h2{font-size:16px;margin:0;color:#35e0ff;font-weight:700}
+  #bbfView .sub{font-size:11px;color:#8ba3c0;margin:4px 0 10px}
+  #bbfView .row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  #bbfView input,#bbfView select{flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid #2a3a5a;background:#111827;color:#e0e8f0;font-size:13px}
+  #bbfView button{padding:8px 16px;border-radius:8px;border:none;background:#35e0ff;color:#0a0e1a;font-weight:700;font-size:13px;cursor:pointer}
+  #bbfView button:disabled{opacity:.55;cursor:not-allowed}
+  #bbfView .chart{background:#111827;border-radius:10px;padding:12px;margin-bottom:12px}
+  #bbfView .bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  #bbfView .bar-label{width:48px;font-size:12px;font-weight:600;text-align:right;color:#cfdce9}
+  #bbfView .bar-track{flex:1;height:24px;background:#1a2332;border-radius:6px;overflow:hidden;position:relative}
+  #bbfView .bar-fill{height:100%;border-radius:6px;transition:width .4s;display:flex;align-items:center;padding-left:6px;font-size:10px;font-weight:700;color:#0a0e1a}
+  #bbfView .bar-count{width:40px;font-size:11px;color:#8ba3c0;text-align:right}
+  #bbfView .rec{background:#111827;border-radius:10px;padding:12px;margin-bottom:12px;border-left:3px solid #35e0ff}
+  #bbfView .rec-title{font-size:13px;font-weight:700;color:#35e0ff;margin-bottom:4px}
+  #bbfView .rec-text{font-size:12px;color:#cfdce9;line-height:1.5}
+  #bbfView .status{font-size:11px;color:#8ba3c0;padding:8px 0;text-align:center}
+  #bbfView .log{background:#0d1117;border-radius:8px;padding:8px;font:11px monospace;color:#8ba3c0;max-height:120px;overflow:auto;margin-top:8px}
+  #bbfView .log div{margin-bottom:2px}
+</style>
+<div id="bbfView" class="panel hide">
+  <div class="panel-head">
+    <button class="mini" id="bbfBack" title="Back">←</button>
+    <h2>📡 Best Band Finder</h2>
+  </div>
+  <div class="sub">Uses PSK Reporter to find which bands have the best propagation to your target. One test per ~60s (rate limit).</div>
+  <div class="row">
+    <input id="bbfCountry" placeholder="Target country (e.g. Japan, Germany, Brazil)" value="Japan">
+    <select id="bbfDir">
+      <option value="rx">Receivers hearing FROM target</option>
+      <option value="tx">Senders in target area</option>
+    </select>
+    <button id="bbfTest">Test</button>
+  </div>
+  <div class="chart" id="bbfChart">
+    <div style="text-align:center;color:#8ba3c0;padding:20px">Enter a country and tap Test</div>
+  </div>
+  <div class="rec" id="bbfRec" style="display:none">
+    <div class="rec-title" id="bbfRecTitle"></div>
+    <div class="rec-text" id="bbfRecText"></div>
+  </div>
+  <div class="status" id="bbfStatus">Ready</div>
+  <div class="log" id="bbfLog"></div>
+</div>
+<div id="tvEpg" class="tv-menu hide">
+  <div class="tv-menu-head">
+    <button class="mini" id="epgBack" title="Back to TV">←</button>
+    <b>📅 EPG · XMLTV</b>
+    <button class="mini" id="epgClose" title="Close">✕</button>
+  </div>
+  <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:0 0 auto">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="epgUrl" placeholder="XMLTV URL (or use 📄 File / paste)" style="flex:1;min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:9px 11px;font-size:12.5px">
+      <button id="epgLoad" style="border:1px solid rgba(53,224,255,.5);background:rgba(53,224,255,.12);color:var(--cyan);padding:9px 12px;border-radius:9px;font-weight:700;font-size:12.5px">Load URL</button>
+      <button id="epgFile" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:9px 12px;border-radius:9px;font-weight:700;font-size:12.5px">📄 File</button>
+      <input id="epgFileInput" type="file" accept=".xml,.xmltv,.gz,.gzip,text/xml,text/plain" style="display:none">
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button id="epgNow" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:8px 11px;border-radius:9px;font-weight:700;font-size:12px">⏱ Now</button>
+      <button id="epgPlus1" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:8px 11px;border-radius:9px;font-weight:700;font-size:12px">+1h</button>
+      <button id="epgPlus3" style="border:1px solid var(--line);background:var(--panel);color:var(--txt);padding:8px 11px;border-radius:9px;font-weight:700;font-size:12px">+3h</button>
+      <select id="epgHrs" style="background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:8px 10px;font-size:12px">
+        <option value="3">3h</option><option value="6" selected>6h</option><option value="12">12h</option><option value="24">24h</option>
+      </select>
+      <input id="epgChSearch" placeholder="🔍 filter channels…" style="flex:1;min-width:170px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:8px 10px;font-size:12.5px">
+    </div>
+    <span id="epgMsg" style="font-size:11px;color:var(--amber);min-height:14px"></span>
+  </div>
+  <div id="epgGuideWrap">
+    <div id="epgGuide"></div>
+  </div>
 </div>
 </div>
 
@@ -9233,6 +9443,174 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
   $('tvHome').onclick = function(){ setView('home'); };
   $('tvBack').onclick = function(){ $('tvPlayerWrap').classList.add('hide'); teardown(); };
   $('tvVideo').onclick = function(){};
+
+  /* ================= EPG (XMLTV) =========================================
+     Loads an XMLTV file/URL, parses <channel>/<programme> and draws a
+     timesheet guide. Shows the XMLTV's own channels (filterable). */
+  var epgChans = [], epgProgs = [], epgViewStart = 0, epgHours = 6, epgChFilter = '';
+  var EPG_SCALE = 80; /* px per hour */
+
+  function epgParseTime(s){
+    if (!s) return null;
+    s = String(s).trim();
+    var m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?/);
+    if (m){
+      var off = 0;
+      if (m[7]){ off = (parseInt(m[7].slice(1,3),10)*60 + parseInt(m[7].slice(3,5),10)) * 60000;
+                 if (m[7][0] === '-') off = -off; }
+      return Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]) - off;
+    }
+    var d = Date.parse(s);
+    return isNaN(d) ? null : d;
+  }
+  function epgParseXml(text){
+    var doc;
+    try { doc = new DOMParser().parseFromString(String(text), 'text/xml'); }
+    catch(e){ return null; }
+    if (!doc || doc.getElementsByTagName('parsererror').length) return null;
+    var chans = [], progs = [];
+    var cn = doc.getElementsByTagName('channel');
+    for (var i=0;i<cn.length;i++){
+      var id = cn[i].getAttribute('id'); if (!id) continue;
+      var name = '', dn = cn[i].getElementsByTagName('display-name');
+      if (dn.length && dn[0].textContent) name = dn[0].textContent.trim();
+      else { var nn = cn[i].getElementsByTagName('name'); if (nn.length && nn[0].textContent) name = nn[0].textContent.trim(); }
+      var icon = '', ic = cn[i].getElementsByTagName('icon');
+      if (ic.length && ic[0].getAttribute('src')) icon = ic[0].getAttribute('src');
+      chans.push({ id:id, name:name || id, icon:icon });
+    }
+    var pn = doc.getElementsByTagName('programme');
+    for (var j=0;j<pn.length;j++){
+      var ch = pn[j].getAttribute('channel'); if (!ch) continue;
+      var st = epgParseTime(pn[j].getAttribute('start'));
+      var en = epgParseTime(pn[j].getAttribute('stop') || pn[j].getAttribute('end'));
+      if (st == null || en == null || en <= st) continue;
+      var title = '', t = pn[j].getElementsByTagName('title');
+      if (t.length && t[0].textContent) title = t[0].textContent.trim();
+      var desc = '', d2 = pn[j].getElementsByTagName('desc');
+      if (d2.length && d2[0].textContent) desc = d2[0].textContent.trim();
+      progs.push({ ch:ch, start:st, end:en, title:title, desc:desc });
+    }
+    return { channels:chans, programs:progs };
+  }
+  function epgTick(ms){
+    var d = new Date(ms), h = d.getHours(), mi = d.getMinutes();
+    return (h<10?'0':'')+h+':'+(mi<10?'0':'')+mi;
+  }
+  function epgRender(){
+    var g = $('epgGuide'); if (!g) return;
+    if (!epgChans.length || !epgProgs.length){
+      g.innerHTML = '<div class="epg-empty">No EPG loaded yet.<br>Paste an <b>XMLTV URL</b> and press <b>Load URL</b>, or choose <b>📄 File</b> and pick an .xml/.xmltv file.</div>';
+      $('epgMsg').textContent = '';
+      return;
+    }
+    var start = epgViewStart, end = start + epgHours*3600000;
+    var q = epgChFilter.toLowerCase();
+    var showCh = epgChans.filter(function(x){
+      return !q || x.name.toLowerCase().indexOf(q) >= 0 || x.id.toLowerCase().indexOf(q) >= 0;
+    });
+    var pxPerMs = EPG_SCALE / 3600000;
+    var w = epgHours * EPG_SCALE;
+    var html = '';
+    html += '<div class="epg-head"><div class="epg-lefthead">Channel</div>';
+    html += '<div class="epg-times" style="width:' + w + 'px">';
+    for (var t=0; t<=epgHours; t++){
+      html += '<div class="epg-tick" style="left:' + (t*EPG_SCALE) + 'px">' + epgTick(start + t*3600000) + '</div>';
+    }
+    html += '</div></div>';
+    for (var r=0; r<showCh.length; r++){
+      var cc = showCh[r];
+      html += '<div class="epg-row">';
+      html += '<div class="epg-name">' + (cc.icon ? '<img src="' + esc(cc.icon) + '" alt="">' : '') + '<span>' + esc(cc.name) + '</span></div>';
+      html += '<div class="epg-timeslot" style="width:' + w + 'px">';
+      for (var p=0; p<epgProgs.length; p++){
+        var pr = epgProgs[p];
+        if (pr.ch !== cc.id) continue;
+        if (pr.end <= start || pr.start >= end) continue;
+        var ps = Math.max(pr.start, start), pe = Math.min(pr.end, end);
+        var left = (ps - start) * pxPerMs, wid = (pe - ps) * pxPerMs;
+        if (wid < 4) wid = 4;
+        var now = (pr.start <= Date.now() && pr.end >= Date.now());
+        html += '<div class="epg-prog' + (now ? ' epg-now' : '') + '" style="left:' + left + 'px;width:' + wid + 'px" title="' + esc(pr.title + ' — ' + pr.desc) + '">' + (wid > 46 ? esc(pr.title) : '') + '</div>';
+      }
+      html += '</div></div>';
+    }
+    var nowMs = Date.now();
+    if (nowMs >= start && nowMs <= end){
+      html += '<div class="epg-nowline" style="left:' + (124 + (nowMs - start) * pxPerMs) + 'px"></div>';
+    }
+    g.innerHTML = html;
+    g.style.width = (124 + w) + 'px';
+    $('epgMsg').textContent = showCh.length + ' channel(s) · ' + epgProgs.length + ' programme(s)';
+  }
+  function epgOpen(){
+    $('tvEpg').classList.remove('hide');
+    epgViewStart = Math.floor(Date.now() / 3600000) * 3600000;
+    epgRender();
+  }
+  function epgClose(){ $('tvEpg').classList.add('hide'); }
+  $('tvEpgBtn').onclick = epgOpen;
+  $('epgClose').onclick = epgClose;
+  $('epgBack').onclick = epgClose;
+  function epgBufferToText(buf){
+    return new Promise(function(resolve, reject){
+      try{
+        var b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+        if (b[0]===0x1f && b[1]===0x8b){
+          if (!window.DecompressionStream){ reject(new Error('gzip not supported by this browser')); return; }
+          new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(resolve, reject);
+          return;
+        }
+        resolve(new TextDecoder().decode(buf));
+      }catch(e){ reject(e); }
+    });
+  }
+  function epgFetchText(u){
+    if (window.Bridge && typeof window.Bridge.fetchUrl === 'function') return fetchText(u); // Android: bridge, no CORS
+    function viaProxy(){
+      // Try the sidecar proxy first (port 8771 actually handles /api/proxy with gzip);
+      // fall back to relative /api/proxy for builds where the host server proxies it.
+      return fetch('http://127.0.0.1:8771/api/proxy?u='+encodeURIComponent(u), { cache:'no-store' }).then(function(r){ if(!r.ok) throw new Error('p2 '+r.status); return r.arrayBuffer(); })
+        .then(epgBufferToText)
+        .catch(function(){ var q='/api/proxy?u='+encodeURIComponent(u); return fetch(q, { cache:'no-store' }).then(function(r){ if(!r.ok) throw new Error('p'+r.status); return r.arrayBuffer(); }).then(epgBufferToText); });
+    }
+    return fetch(u, { cache:'no-store' }).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return r.arrayBuffer();
+    }).then(epgBufferToText).catch(viaProxy); // CORS -> app proxy (server-side fetch)
+  }
+  $('epgLoad').onclick = function(){
+    var u = $('epgUrl').value.trim();
+    if (!u){ $('epgMsg').textContent = 'Paste an XMLTV URL first.'; return; }
+    $('epgMsg').textContent = 'Loading…';
+    epgFetchText(u).then(function(txt){
+      var d = epgParseXml(txt);
+      if (!d || !d.channels.length){ $('epgMsg').textContent = 'Could not parse XMLTV (no channels found).'; return; }
+      epgChans = d.channels; epgProgs = d.programs;
+      $('epgMsg').textContent = 'Loaded ' + epgChans.length + ' channels, ' + epgProgs.length + ' programmes.';
+      epgRender();
+    }).catch(function(e){ $('epgMsg').textContent = 'Fetch failed: ' + e.message; });
+  };
+  $('epgFile').onclick = function(){ $('epgFileInput').click(); };
+  $('epgFileInput').onchange = function(){
+    var f = this.files && this.files[0]; if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      epgBufferToText(fr.result).then(function(txt){
+        var d = epgParseXml(txt);
+        if (!d || !d.channels.length){ $('epgMsg').textContent = 'Could not parse that file as XMLTV.'; return; }
+        epgChans = d.channels; epgProgs = d.programs;
+        $('epgMsg').textContent = 'Loaded ' + epgChans.length + ' channels, ' + epgProgs.length + ' programmes.';
+        epgRender();
+      }).catch(function(e){ $('epgMsg').textContent = 'Could not read that file: ' + e.message; });
+    };
+    fr.readAsArrayBuffer(f);
+  };
+  $('epgNow').onclick = function(){ epgViewStart = Math.floor(Date.now()/3600000)*3600000; epgRender(); };
+  $('epgPlus1').onclick = function(){ epgViewStart += 3600000; epgRender(); };
+  $('epgPlus3').onclick = function(){ epgViewStart += 3*3600000; epgRender(); };
+  $('epgHrs').onchange = function(){ epgHours = parseInt(this.value,10) || 6; epgRender(); };
+  $('epgChSearch').oninput = function(){ epgChFilter = this.value; epgRender(); };
 })();
 </script>
 
@@ -9710,5 +10088,288 @@ if ($('fsLogs')) $('fsLogs').onclick = () => setView('logs');
     if (++n >= 32) clearInterval(iv);
   }, 500);
 })();
+
+/* ---------------------------------------------------------------------------
+   Best Band Finder (BBF): ask PSK Reporter which bands have the most spots to
+   a target country. One test per 60s (API rate limit), cached 5 min per
+   country. Parses the same receptionReport XML the FT8 page uses.
+   --------------------------------------------------------------------------- */
+var bbfCache = {};          /* country -> {data, ts} */
+var bbfLast = 0;            /* ms of last successful test */
+var bbfBusy = false;
+
+/* PSK Reporter XML senderDXCC values -> lowercase match keys */
+var BBF_DXCC = {
+  'united states':'united states','alaska':'united states','hawaii':'united states','puerto rico':'united states',
+  'fed. rep. of germany':'germany','germany':'germany',
+  'england':'england','scotland':'scotland','wales':'wales','northern ireland':'northern ireland','ireland':'ireland',
+  'japan':'japan','china':'china','hong kong':'hong kong','macao':'macao','taiwan':'taiwan','south korea':'south korea',
+  'north korea':'north korea','mongolia':'mongolia','india':'india','pakistan':'pakistan',
+  'bangladesh':'bangladesh','sri lanka':'sri lanka','nepal':'nepal','bhutan':'bhutan','maldives':'maldives',
+  'thailand':'thailand','vietnam':'vietnam','indonesia':'indonesia','philippines':'philippines',
+  'myanmar':'myanmar','korea, south':'south korea','korea, north':'north korea',
+  'brazil':'brazil','argentina':'argentina','chile':'chile','peru':'peru','colombia':'colombia',
+  'venezuela':'venezuela','ecuador':'ecuador','bolivia':'bolivia','paraguay':'paraguay','uruguay':'uruguay',
+  'guyana':'guyana','suriname':'suriname','france':'france','italy':'italy','spain':'spain','portugal':'portugal',
+  'netherlands':'netherlands','belgium':'belgium','switzerland':'switzerland','austria':'austria',
+  'poland':'poland','czech republic':'czech republic','slovak republic':'slovak republic','hungary':'hungary',
+  'romania':'romania','bulgaria':'bulgaria','greece':'greece','turkey':'turkey','ukraine':'ukraine',
+  'sweden':'sweden','norway':'norway','finland':'finland','denmark':'denmark','iceland':'iceland',
+  'lucknow':'lucknow',
+};
+
+var BBF_BANDS = [
+  ['160m','1800000-2000000'], ['80m','3500000-4000000'], ['60m','5300000-5410000'],
+  ['40m','7000000-7300000'], ['30m','10100000-10150000'], ['20m','14000000-14350000'],
+  ['17m','18068000-18168000'], ['15m','21000000-21450000'], ['12m','24890000-24990000'],
+  ['10m','28000000-29700000'], ['6m','50000000-54000000'],
+];
+
+var bbfBandColors = {
+  '160m':'#8b5cf6','80m':'#22c55e','60m':'#14b8a6','40m':'#3b82f6',
+  '30m':'#06b6d4','20m':'#f59e0b','17m':'#f97316','15m':'#ef4444',
+  '12m':'#ec4899','10m':'#a855f7','6m':'#6366f1'
+};
+
+function bbfLog(msg) {
+  var l = document.getElementById('bbfLog');
+  if (!l) return;
+  var d = document.createElement('div');
+  d.textContent = new Date().toLocaleTimeString() + ' ' + msg;
+  l.prepend(d);
+}
+
+function bbfNormalizeCountry(name) {
+  if (!name) return '';
+  return String(name).toLowerCase()
+    .replace(/\./g, '')
+    .replace(/,.*$/, '')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function bbfFindDXCCKey(countryName) {
+  var key = bbfNormalizeCountry(countryName);
+  /* exact match first */
+  for (var k in BBF_DXCC) {
+    if (BBF_DXCC[k] === key) return k;
+  }
+  /* substring match */
+  for (var k2 in BBF_DXCC) {
+    if (key.indexOf(k2) >= 0 || k2.indexOf(key) >= 0) return k2;
+  }
+  return key;
+}
+
+function bbfParsePSK(xml, filterDir) {
+  /* Returns object: {band: count, total: n} for the target country
+     filterDir = 'rx' -> filter by senderDXCC (receivers hearing FROM target)
+     filterDir = 'tx' -> filter by receiverDXCC (senders IN target area) */
+  if (!xml) return null;
+  if (xml.charAt(0) === '!') return { error: xml.slice(1) };
+  var doc;
+  try { doc = new DOMParser().parseFromString(xml, 'text/xml'); }
+  catch (e) { return { error: 'unreadable reply from PSK Reporter' }; }
+
+  var rows = doc.getElementsByTagName('receptionReport');
+  var counts = {};
+  var i, r, hz, md, dxcc, grid;
+
+  for (i = 0; i < rows.length; i++) {
+    r = rows[i];
+    hz = parseInt(r.getAttribute('frequency') || '0', 10);
+    md = (r.getAttribute('mode') || '').toUpperCase();
+    if (md && md !== 'FT8' && md !== 'FT4') continue;
+
+    /* choose which DXCC to filter by */
+    if (filterDir === 'tx') {
+      dxcc = r.getAttribute('receiverDXCC') || '';
+    } else {
+      dxcc = r.getAttribute('senderDXCC') || '';
+    }
+    if (!dxcc) continue;
+
+    /* match against target country */
+    var targetKey = null;
+    for (var k in BBF_DXCC) {
+      if (dxcc.toLowerCase() === k || dxcc.toLowerCase().indexOf(k) >= 0 || k.indexOf(dxcc.toLowerCase()) >= 0) {
+        targetKey = k;
+        break;
+      }
+    }
+    if (!targetKey) continue;
+
+    /* find band */
+    var bandName = null;
+    for (var b = 0; b < BBF_BANDS.length; b++) {
+      var parts = BBF_BANDS[b][1].split('-');
+      if (hz >= parseInt(parts[0]) && hz <= parseInt(parts[1])) {
+        bandName = BBF_BANDS[b][0];
+        break;
+      }
+    }
+    if (!bandName) continue;
+    counts[bandName] = (counts[bandName] || 0) + 1;
+  }
+  return counts;
+}
+
+function bbfDrawChart(counts) {
+  var chart = document.getElementById('bbfChart');
+  if (!chart) return;
+
+  var sorted = [];
+  for (var b in counts) {
+    if (counts[b] > 0) sorted.push([b, counts[b]]);
+  }
+  sorted.sort(function (a, b2) { return b2[1] - a[1]; });
+
+  if (sorted.length === 0) {
+    chart.innerHTML = '<div style="text-align:center;color:#ff6b6b;padding:20px">No spots found for this country. Propagation may be closed or the country name may not match.</div>';
+    return;
+  }
+
+  var maxVal = sorted[0][1];
+  var html = '';
+  for (var i = 0; i < sorted.length; i++) {
+    var band = sorted[i][0];
+    var count = sorted[i][1];
+    var pct = maxVal > 0 ? (count / maxVal * 100) : 0;
+    var color = bbfBandColors[band] || '#6b7280';
+    html += '<div class="bar-row">' +
+      '<div class="bar-label">' + band + '</div>' +
+      '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + color + '">' + (count > 0 ? count : '') + '</div></div>' +
+      '<div class="bar-count">' + count + '</div>' +
+      '</div>';
+  }
+  chart.innerHTML = html;
+}
+
+function bbfShowRec(bestBand, bestCount, total, targetCountry, dirLabel) {
+  var rec = document.getElementById('bbfRec');
+  var title = document.getElementById('bbfRecTitle');
+  var text = document.getElementById('bbfRecText');
+  if (!rec || !title || !text) return;
+
+  rec.style.display = 'block';
+  if (!bestBand) {
+    title.textContent = 'No data';
+    text.textContent = 'No spots found for ' + targetCountry + ' (' + dirLabel + '). Try a different country or check back later.';
+    return;
+  }
+  if (bestCount === 0) {
+    title.textContent = 'No spots on any band';
+    text.textContent = 'No PSK Reporter spots to ' + targetCountry + ' right now — propagation is likely closed or too weak. Try a different country or check back later.';
+    return;
+  }
+  title.textContent = 'Best band: ' + bestBand + ' (' + bestCount + ' spots)';
+  text.textContent =
+    'Based on ' + total + ' PSK Reporter spots, ' + bestBand + ' has the most activity to ' +
+    targetCountry + '. Try tuning to ' + bestBand + ' for the best chance of hearing signals from that region.';
+}
+
+function runBbfTest() {
+  if (bbfBusy) return;
+
+  var countryInput = document.getElementById('bbfCountry');
+  var dirSelect = document.getElementById('bbfDir');
+  var status = document.getElementById('bbfStatus');
+  var btn = document.getElementById('bbfTest');
+
+  var country = countryInput ? countryInput.value.trim() : '';
+  var dir = dirSelect ? dirSelect.value : 'rx';
+  var dirLabel = dir === 'rx' ? 'receivers hearing FROM target' : 'senders in target area';
+
+  if (!country) {
+    if (status) status.textContent = 'Enter a country name';
+    return;
+  }
+
+  /* rate limit: 60s between tests */
+  var now = Date.now();
+  if (now - bbfLast < 60000) {
+    var wait = Math.ceil((60000 - (now - bbfLast)) / 1000);
+    if (status) status.textContent = 'Rate limited — wait ' + wait + 's';
+    bbfLog('Rate limited, ' + wait + 's remaining');
+    return;
+  }
+
+  /* check cache */
+  var norm = bbfNormalizeCountry(country);
+  if (bbfCache[norm] && (Date.now() - bbfCache[norm].ts) < 300000) {
+    if (status) status.textContent = 'Showing cached result (last test <5 min ago)';
+    var cd = bbfCache[norm].data;
+    var best = sortedBand(cd);
+    var bestN = best ? (cd[best] || 0) : 0;
+    var tot = 0;
+    for (var bb in cd) tot += (cd[bb] || 0);
+    bbfDrawChart(cd);
+    bbfShowRec(best, bestN, tot, country, dirLabel);
+    return;
+  }
+
+  bbfBusy = true;
+  if (btn) btn.disabled = true;
+  if (status) status.textContent = 'Querying PSK Reporter...';
+  bbfLog('Testing ' + country + ' (' + dirLabel + ')');
+
+  /* Query PSK Reporter for each band. We fetch all bands' spots in one call
+     per band and filter locally by country. To avoid rate limiting, fetch
+     all bands in a single PSK Reporter call (no freq filter = all HF). */
+  fetch('/api/pskspots?minutes=30', { cache: 'no-store' })
+    .then(function (r) { return r.text(); })
+    .then(function (xml) {
+      var counts = bbfParsePSK(xml, dir);
+      if (!counts) {
+        if (status) status.textContent = 'PSK Reporter did not answer — try again in a minute';
+        bbfLog('No data from PSK Reporter', 'err');
+        bbfBusy = false;
+        if (btn) btn.disabled = false;
+        return;
+      }
+      if (counts.error) {
+        if (status) status.textContent = counts.error;
+        bbfLog(counts.error, 'err');
+        bbfBusy = false;
+        if (btn) btn.disabled = false;
+        return;
+      }
+
+      /* count total spots for this country */
+      var total = 0;
+      for (var b in counts) total += counts[b];
+
+      /* store in cache */
+      bbfCache[norm] = { data: counts, ts: Date.now() };
+      bbfLast = Date.now();
+
+      /* draw */
+      var best = sortedBand(counts);
+      var bestN = best ? (counts[best] || 0) : 0;
+      bbfDrawChart(counts);
+      bbfShowRec(best, bestN, total, country, dirLabel);
+      if (status) status.textContent = 'Done — ' + total + ' spots across ' +
+        Object.keys(counts).filter(function (k) { return counts[k] > 0; }).length + ' bands';
+
+      bbfLog('Result: ' + (sortedBand(counts) || 'none') + ' best with ' + (counts[sortedBand(counts)] || 0) + ' spots', 'ok');
+      bbfBusy = false;
+      if (btn) btn.disabled = false;
+    })
+    .catch(function (e) {
+      if (status) status.textContent = 'Network error — try again';
+      bbfLog('Fetch error: ' + e.message, 'err');
+      bbfBusy = false;
+      if (btn) btn.disabled = false;
+    });
+}
+
+function sortedBand(counts) {
+  var best = null;
+  var bestN = 0;
+  for (var b in counts) {
+    if (counts[b] > bestN) { bestN = counts[b]; best = b; }
+  }
+  return best;   /* null when no band has any spots */
+}
 </script>
 </body>
