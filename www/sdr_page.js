@@ -5149,7 +5149,8 @@ function drawFreq() {
       "#sdrPick{flex:1 1 auto!important;min-width:0!important;max-width:none!important;" +
       "font-size:12.5px!important;text-overflow:ellipsis!important}" +
       /* the clock stays visible at every width - the power switch sits beside it */
-      ".sdr-favstar{flex:0 0 auto;height:28px;min-width:32px;padding:0 8px;border-radius:6px;background:#131a26;border:1px solid #3a3f4a;color:#7c8798;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;margin-left:4px}.sdr-favstar:active{transform:scale(.94)}.sdr-favstar.on{color:#ffc700;border-color:#6b5a24;background:#241f10;box-shadow:0 0 10px rgba(255,209,102,.28)} +
+      ".sdr-favstar{flex:0 0 auto;height:28px;min-width:32px;padding:0 8px;border-radius:6px;background:#131a26;border:1px solid #3a3f4a;color:#7c8798;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;margin-left:4px}.sdr-favstar:active{transform:scale(.94)}.sdr-favstar.on{color:#ffc700;border-color:#6b5a24;background:#241f10;box-shadow:0 0 10px rgba(255,209,102,.28)}" +
+      "@media(max-width:480px){.sdr-favstar{height:24px;min-width:28px;padding:0 6px;font-size:14px;margin-left:2px}}" +
       "@media (max-height:800px){#sdrLive{flex-direction:row!important;gap:6px!important;padding:3px 6px!important}" +
       ".sdr-live .lv{flex:1 1 0;min-width:0;min-height:20px}" +
       ".sdr-live label{width:auto!important;font-size:10px!important}" +
