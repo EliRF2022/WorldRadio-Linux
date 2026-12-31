@@ -3586,7 +3586,7 @@ function drawFreq() {
       var freq = (n.hz / 1e6).toFixed(3);
       var cls = "nf" + (near[i].diff === 0 ? " cur" : "");
       var star = near[i].diff === 0 ? "\u2605 " : "";
-      html += '<span class="' + cls + '" data-hz="' + n.hz + '" onclick="setFreq(' + n.hz + ',true)">' + star + name + " " + freq + "</span>";
+      html += '<span class="' + cls + '" data-hz="' + n.hz + '" onclick="setFreq(' + n.hz + ',true)">' + star + name + "</span>";
     }
     box.innerHTML = html;
     box.classList.add("show");
