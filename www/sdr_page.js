@@ -3567,8 +3567,9 @@ function drawFreq() {
       var diff = Math.abs(f.hz - cur);
       if (diff <= RANGE) {
       /* Deduplicate by exact frequency hz to prevent duplicate entries */
-      if (near.some(x => x.f.hz === f.hz)) continue;
-      near.push({ f: f, diff: diff });
+    var dkey = Math.round(f.hz);
+      if (near.some(x => x.k === dkey)) continue;
+      near.push({ f: f, k: dkey, diff: diff });
     }
     }
     /* sort by distance, closest first */
@@ -4536,7 +4537,7 @@ function drawFreq() {
         name = fmtShort(hz); changed = true;
       }
       var mode = String(f.mode || "AM").toLowerCase();
-      var key = Math.round(hz) + "|" + mode;
+      var key = Math.round(hz);
       if (seen[key]) { changed = true; continue; }                      /* duplicate */
       seen[key] = 1;
       var o = { hz: Math.round(hz), name: name, mode: mode, t: f.t || Date.now() };
@@ -5148,12 +5149,7 @@ function drawFreq() {
       "#sdrPick{flex:1 1 auto!important;min-width:0!important;max-width:none!important;" +
       "font-size:12.5px!important;text-overflow:ellipsis!important}" +
       /* the clock stays visible at every width - the power switch sits beside it */
-      ".sdr-favstar{flex:0 0 auto;width:36px;height:36px;border-radius:10px;background:#1a2230;" +
-      "border:1px solid #2a3648;color:#7c8798;font-size:20px;line-height:1;cursor:pointer;" +
-      "padding:0;display:flex;align-items:center;justify-content:center;transition:all .12s}" +
-      ".sdr-favstar:active{transform:scale(.94)}" +
-      ".sdr-favstar.on{color:#ffd166;border-color:#6b5a24;background:#241f10;" +
-      "box-shadow:0 0 10px rgba(255,209,102,.28)}" +
+      ".sdr-favstar{flex:0 0 auto;height:28px;min-width:32px;padding:0 8px;border-radius:6px;background:#131a26;border:1px solid #3a3f4a;color:#7c8798;font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .12s;margin-left:4px}.sdr-favstar:active{transform:scale(.94)}.sdr-favstar.on{color:#ffc700;border-color:#6b5a24;background:#241f10;box-shadow:0 0 10px rgba(255,209,102,.28)} +
       "@media (max-height:800px){#sdrLive{flex-direction:row!important;gap:6px!important;padding:3px 6px!important}" +
       ".sdr-live .lv{flex:1 1 0;min-width:0;min-height:20px}" +
       ".sdr-live label{width:auto!important;font-size:10px!important}" +
@@ -7693,7 +7689,7 @@ function drawAnalogSmeter(dbm) {
       favBadge();
       favRender();
     };
-    if (zo && zo.parentNode) zo.parentNode.insertBefore(b, zo.nextSibling);
+    if (zo && zo.parentNode) zo.parentNode.insertBefore(b, zo);
     else row.appendChild(b);
   }
   function favStarSync() {
