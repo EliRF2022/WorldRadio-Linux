@@ -5084,7 +5084,8 @@ function drawFreq() {
       "#sdrView .sdr-status{margin-top:4px!important;padding:0!important;font-size:11px!important}" +
       "#sdrView .sdr-bottom{margin-top:4px!important;min-height:34px!important}" +
       "#sdrConnBtn{height:28px!important;font-size:12px!important}" +
-      "#sdrSpecRuler{height:15px!important}" +
+      "#sdrSpecRuler{height:24px!important}" +
+      "@media (max-width:480px){#sdrSpecRuler{height:20px!important}}" +
       "@media (max-height:800px){#sdrLive{flex-direction:row!important;gap:6px!important;padding:3px 6px!important}" +
       ".sdr-live .lv{flex:1 1 0;min-width:0;min-height:20px}" +
       ".sdr-live label{width:auto!important;font-size:10px!important}" +
@@ -5543,96 +5544,98 @@ function drawFreq() {
   }
 
   function drawRuler(g, W, H, place) {
-    if (!g || !S.center || !S.bw) return;
-    var span = visSpan();
-    if (!span) return;
-    var step = niceStepFor(span, W < 420 ? 3 : 5);
-    var c = frameHz();                        /* ruler labels glued to the FIXED frame */
-    var lo = c - span / 2, hi = c + span / 2;
-    var first = Math.ceil(lo / step) * step;
-    var bottom = (place === "bottom");
-    var y = bottom ? H - 13 : 1;
-    var labels = [];
-    dbg.rulerTicks = [];
-    g.save();
-    /* The scale sits in its own inset panel, like the VFO window moulded into the
-       front of a real radio: a slightly blue-grey band, a shadow line where it
-       drops away from the spectrum and a soft highlight along its inside edge. */
-    var stripH = 20;
-    var stripY = bottom ? (H - stripH) : 0;
-    var grd = g.createLinearGradient(0, stripY, 0, stripY + stripH);
-    grd.addColorStop(0, "#13212e");
-    grd.addColorStop(0.55, "#0d1823");
-    grd.addColorStop(1, "#091119");
-    g.fillStyle = grd;
-    g.fillRect(0, stripY, W, stripH);
-    /* inner highlight (top) + recessed shadow (bottom) = looks cut into the panel */
-    var edgeTop = bottom ? stripY : 0;
-    var edgeBot = bottom ? stripY + stripH : stripH;
-    g.strokeStyle = "rgba(255,255,255,.10)";
-    g.lineWidth = 1;
-    g.beginPath(); g.moveTo(0, edgeTop + 0.5); g.lineTo(W, edgeTop + 0.5); g.stroke();
-    g.strokeStyle = "rgba(0,0,0,.55)";
-    g.beginPath(); g.moveTo(0, edgeBot - 0.5); g.lineTo(W, edgeBot - 0.5); g.stroke();
-    g.strokeStyle = "rgba(110,165,200,.28)";
-    g.beginPath(); g.moveTo(0, edgeBot + 0.5); g.lineTo(W, edgeBot + 0.5); g.stroke();
-    g.font = "600 12.5px ui-monospace, Menlo, Consolas, monospace";
-    g.textAlign = "center";
-    g.textBaseline = "top";
-    for (var f = first; f <= hi; f += step) {
-      var x = ((f - lo) / span) * W;
-      if (x < 12 || x > W - 12) continue;
-      dbg.rulerTicks.push({ f: f, x: Math.round(x), centre: false });
-      /* major tick under each number - was rgba(255,255,255,.14), too faint to see.
-         Now a clearly visible white bar. */
-      g.strokeStyle = bottom ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.60)";
+      if (!g || !S.center || !S.bw) return;
+      var span = visSpan();
+      if (!span) return;
+      var step = niceStepFor(span, W < 420 ? 3 : 5);
+      var c = frameHz();                        /* ruler labels glued to the FIXED frame */
+      var lo = c - span / 2, hi = c + span / 2;
+      var first = Math.ceil(lo / step) * step;
+      var bottom = (place === "bottom");
+      var mobile = (window.innerWidth <= 480);
+      var labelSize = mobile ? 13 : 15;
+      var padLR = mobile ? 4 : 6;
+      var padTop = mobile ? 2 : 3;
+      var majorTickLen = mobile ? 6 : 8;
+      var minorTickLen1 = mobile ? 4 : 5;   /* half marks (0.35 alpha) */
+      var minorTickLen2 = mobile ? 2 : 3;   /* quarter marks (0.20 alpha) */
+      var y = bottom ? (H - 13) : padTop;
+      var labels = [];
+      dbg.rulerTicks = [];
+      g.save();
+      /* The scale sits in its own inset panel: 4-stop gradient band (#1b2c3a->#14222e->
+         #0d1823->#080f16), 1px top highlight at .06, optional 4px drop shadow (desktop). */
+      var stripH = H;
+      var stripY = bottom ? (H - stripH) : 0;
+      var grd = g.createLinearGradient(0, stripY, 0, stripY + stripH);
+      grd.addColorStop(0, "#1b2c3a");
+      grd.addColorStop(0.33, "#14222e");
+      grd.addColorStop(0.67, "#0d1823");
+      grd.addColorStop(1, "#080f16");
+      g.fillStyle = grd;
+      if (!mobile) {
+        g.shadowColor = "rgba(0,0,0,.45)";
+        g.shadowBlur = 4;
+        g.shadowOffsetY = 2;
+      }
+      g.fillRect(0, stripY, W, stripH);
+      g.shadowColor = "transparent";
+      g.shadowBlur = 0;
+      g.shadowOffsetY = 0;
+      /* 1px top highlight (rgba(255,255,255,.06)) */
+      var edgeTop = bottom ? stripY : 0;
+      g.strokeStyle = "rgba(255,255,255,.06)";
+          g.lineWidth = 1;
+          g.beginPath(); g.moveTo(0, edgeTop + 0.5); g.lineTo(W, edgeTop + 0.5); g.stroke();
+          /* 1px bottom hairline rgba(0,0,0,.45) */
+          var edgeBot2 = bottom ? stripY + stripH : stripH;
+          g.strokeStyle = "rgba(0,0,0,.45)";
+          g.beginPath(); g.moveTo(0, edgeBot2 - 0.5); g.lineTo(W, edgeBot2 - 0.5); g.stroke();
+          g.font = "600 " + labelSize + "px ui-monospace, \"SF Mono\", Menlo, Consolas, monospace";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (var f = first; f <= hi; f += step) {
+        var x = ((f - lo) / span) * W;
+        if (x < padLR || x > W - padLR) continue;
+        dbg.rulerTicks.push({ f: f, x: Math.round(x), centre: false });
+        /* major tick - .60 alpha, 8px desktop / 6px mobile */
+        g.strokeStyle = "rgba(255,255,255,.60)";
+        g.lineWidth = 1;
+        g.beginPath();
+              g.moveTo(x + 0.5, bottom ? H - 13 : 2);
+              g.lineTo(x + 0.5, (bottom ? H - 13 : 2) + majorTickLen);
+              g.stroke();
+        var lbl = span < 120000 ? (f / 1000).toFixed(0) + " kHz"
+                : span < 3000000 ? (f / 1e6).toFixed(3)
+                : (f / 1e6).toFixed(2);
+        labels.push(lbl);
+        g.font = "600 " + labelSize + "px ui-monospace, \"SF Mono\", Menlo, Consolas, monospace";
+        /* label color per spec: rgba(210,228,242,.95) */
+        g.fillStyle = "rgba(210,228,242,.95)";
+        g.fillText(lbl, x, bottom ? (H - 13 - majorTickLen / 2) : (padTop + majorTickLen / 2));
+      }
+      /* Minor subdivision ticks between the labelled marks - 4 subdivisions per
+         major cell. Half marks (.35 alpha, 5px/4px desktop/mobile) and quarter
+         marks (.20 alpha, 3px/2px desktop/mobile). */
+      var mStep = step / 4;
       g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x + 0.5, bottom ? H - 13 : 0);
-      g.lineTo(x + 0.5, (bottom ? H - 13 : 0) + 5);
-      g.stroke();
-      var lbl = span < 120000 ? (f / 1000).toFixed(0) + " kHz"
-              : span < 3000000 ? (f / 1e6).toFixed(3)
-              : (f / 1e6).toFixed(2);
-      labels.push(lbl);
-      /* every grid tick is a plain, equal label - NO special bold/cyan treatment
-         for the frequency that happens to sit under the centre marker. The old
-         "centre" branch snapped that one tick to the exact middle and rounded it
-         to the dial, which made it stand out, read inaccurately and crowd the
-         ruler. The dial itself is still marked by the drawn centre line/marker. */
-      g.font = "600 12.5px ui-monospace, Menlo, Consolas, monospace";
-      /* dimmer than before - the owner said it was too bright against the panel */
-      g.fillStyle = "rgba(168,199,216,.92)";
-      g.fillText(lbl, x, y + 3);
+      for (var mf = first; mf <= hi; mf += mStep) {
+        var rem = ((mf - first) % step) / step;
+        if (rem < 0.000001 || rem > 0.999999) continue;
+        var tart = rem * (majorTickLen - 1);
+        if (tart < 0) tart = 0;
+        var mx = ((mf - lo) / span) * W;
+        if (mx < 1 || mx > W - 1) continue;
+        var isHalf = Math.abs(rem - 0.5) < 0.02;
+        g.strokeStyle = isHalf ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.20)";
+        g.beginPath();
+              g.moveTo(mx + 0.5, bottom ? H - 13 : 2);
+              g.lineTo(mx + 0.5, (bottom ? H - 13 : 2) + (isHalf ? minorTickLen1 : minorTickLen2));
+              g.stroke();
+      }
+      g.restore();
+      S.rulerLabels = labels;
     }
-    /* Minor subdivision ticks between the labelled marks - like a VFO ruler.
-       Each labelled step is split into 4 equal parts so you get a small bar at
-       25/50/75 between the major numbers, giving a real ruler feel.
-       USER REQUEST (visible): these were rgba(160,185,210,.35) - a faint grey-blue
-       no one could see. Now bright white so the quarter/three-quarter marks read
-       clearly against the dark spectrum. */
-    var mStep = step / 4;                 /* 4 subdivisions per major cell */
-    var majorH = 5;                       /* length of a major tick on the top strip */
-    g.lineWidth = 1;
-    for (var mf = first; mf <= hi; mf += mStep) {
-      var rem = ((mf - first) % step) / step;      /* 0..1 within a major cell */
-      if (rem < 0.000001 || rem > 0.999999) continue;  /* that IS the major tick */
-      var tart = rem * (majorH - 1);               /* longer toward the major mark */
-      if (tart < 0) tart = 0;
-      var mx = ((mf - lo) / span) * W;
-      if (mx < 1 || mx > W - 1) continue;
-      /* 25/50/75 marks: white and clearly visible; the half (rem~0.5) ticks slightly
-         longer for a bit of hierarchy, the quarters a touch shorter */
-      var isHalf = Math.abs(rem - 0.5) < 0.02;
-      g.strokeStyle = isHalf ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.72)";
-      g.beginPath();
-      g.moveTo(mx + 0.5, 0);
-      g.lineTo(mx + 0.5, (isHalf ? 1.0 : 0.6) + tart);
-      g.stroke();
-    }
-    g.restore();
-    S.rulerLabels = labels;
-  }
 
   /* ============================================== station text (RDS)
      WFM carries RDS: station name (PS), programme type, "now playing" from RadioText
@@ -6668,7 +6671,8 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     if (!sp || !sp.parentNode) return null;
     cv = document.createElement("canvas");
     cv.id = "sdrSpecRuler";
-    cv.setAttribute("style", "display:block;width:100%;height:17px;box-sizing:border-box");
+    var _rulerH = (window.innerWidth <= 480) ? 20 : 24;
+    cv.setAttribute("style", "display:block;width:100%;height:" + _rulerH + "px;box-sizing:border-box");
     /* keep it ABOVE the spectrum box, i.e. before the wrapper if there is one */
     var wrap = el("sdrSpecWrap");
     var before = (wrap && wrap.parentNode === sp.parentNode) ? wrap : sp;
@@ -6682,8 +6686,9 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     var W = Math.max(120, sp.width || sp.clientWidth || 0);
     if (!W) return;
     if (cv.width !== W) cv.width = W;
-    var H = 17;
+    var H = (window.innerWidth <= 480) ? 20 : 24;
     if (cv.height !== H) cv.height = H;
+    cv.style.height = H + "px";
     var g = cv.getContext("2d");
     g.clearRect(0, 0, W, H);
     g.fillStyle = "#04070c";
@@ -6761,11 +6766,13 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
   function drawVfoRuler() {
     var cv = el("sdrVfoRuler");
     if (!cv) return;
+    var mobile = (window.innerWidth <= 480);
+    var H = mobile ? 30 : 36;
     var W = Math.max(100, cv.clientWidth || cv.width || 0);
     if (!W) return;
-    var H = 32;
     if (cv.width !== W) cv.width = W;
     if (cv.height !== H) cv.height = H;
+    cv.style.height = H + "px";
     var g = cv.getContext("2d");
     g.clearRect(0, 0, W, H);
     var centre = visCenterHz() || (S.freq || 0);
@@ -6774,50 +6781,74 @@ var spanHz = visSpan() || (S.bw || 1) || 1;
     var spanStart = Math.floor(centre / span) * span;
     var nx = Math.round((centre - spanStart) / span * W);   /* needle position */
     nx = Math.max(1, Math.min(W - 1, nx));
-    /* subtle vertical gradient background */
-    var grad = g.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#0d1624");
-    grad.addColorStop(1, "#05090f");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
-    /* outer border */
-    g.strokeStyle = "#2a4a7a";
+    var labelSize = mobile ? 13 : 15;
+    var padLR = mobile ? 4 : 6;
+    var padTop = mobile ? 2 : 3;
+    var majorTickLen = mobile ? 6 : 8;
+    var halfTickLen = mobile ? 5 : 6;
+    var quarterTickLen = mobile ? 3 : 4;
+    var stripH = H;
+    var stripY = 0;
+    /* 4-stop gradient background per spec */
+    var grd = g.createLinearGradient(0, stripY, 0, stripY + stripH);
+    grd.addColorStop(0, "#1b2c3a");
+    grd.addColorStop(0.33, "#14222e");
+    grd.addColorStop(0.67, "#0d1823");
+    grd.addColorStop(1, "#080f16");
+    g.fillStyle = grd;
+    if (!mobile) {
+      g.shadowColor = "rgba(0,0,0,.45)";
+      g.shadowBlur = 4;
+      g.shadowOffsetY = 2;
+    }
+    g.fillRect(0, stripY, W, stripH);
+    g.shadowColor = "transparent";
+    g.shadowBlur = 0;
+    g.shadowOffsetY = 0;
+    /* 1px top highlight (rgba(255,255,255,.06)) */
+    g.strokeStyle = "rgba(255,255,255,.06)";
     g.lineWidth = 1;
-    g.strokeRect(0.5, 0.5, W - 1, H - 1);
-    /* mid-line grid */
-    g.strokeStyle = "rgba(60,100,160,0.18)";
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(0, H / 2);
-    g.lineTo(W, H / 2);
-    g.stroke();
-    /* ticks every 50 kHz, labels every 100 kHz (actual frequencies) */
+    g.beginPath(); g.moveTo(0, 0.5); g.lineTo(W, 0.5); g.stroke();
+    /* 1px bottom hairline rgba(0,0,0,.45) */
+    g.strokeStyle = "rgba(0,0,0,.45)";
+    g.beginPath(); g.moveTo(0, stripH - 0.5); g.lineTo(W, stripH - 0.5); g.stroke();
+    /* ticks and labels */
     g.textAlign = "center";
-    g.textBaseline = "alphabetic";
+    g.textBaseline = "middle";
+    g.font = "600 " + labelSize + "px ui-monospace, \"SF Mono\", Menlo, Consolas, monospace";
     var i;
-    for (i = 0; i <= 10; i++) {   /* 10 * 50 kHz = 500 kHz */
-      var f = spanStart + i * 50000;
-      var x = Math.round(i / 10 * W);
+    for (i = 0; i <= 20; i++) {   /* 20 * 25 kHz = 500 kHz */
+      var f = spanStart + i * 25000;
+      var x = Math.round(i / 20 * W);
       if (x < 0 || x > W) continue;
-      /* minor tick (50 kHz) */
-      g.strokeStyle = "#3a5a8a";
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x, H - 10);
-      g.lineTo(x, H - 1);
-      g.stroke();
-      /* major tick + label (100 kHz) */
-      if (i % 2 === 0) {
-        g.strokeStyle = "#5a8ac0";
-        g.lineWidth = 1.5;
+      if (i % 4 === 0) {
+        /* MAJOR tick (100 kHz) - .60 alpha, 8px/6px + label */
+        g.strokeStyle = "rgba(255,255,255,.60)";
+        g.lineWidth = 1;
         g.beginPath();
-        g.moveTo(x, H - 14);
-        g.lineTo(x, H - 1);
+        g.moveTo(x + 0.5, 2);
+        g.lineTo(x + 0.5, 2 + majorTickLen);
         g.stroke();
         var lab = (f / 1e6).toFixed(3);
-        g.fillStyle = "#c8e0ff";
-        g.font = "bold 11px monospace";
-        g.fillText(lab, x, H - 17);
+        g.fillStyle = "rgba(210,228,242,.95)";
+        g.font = "600 " + labelSize + "px ui-monospace, \"SF Mono\", Menlo, Consolas, monospace";
+        g.fillText(lab, x, mobile ? 18 : 22);
+      } else if (i % 2 === 0) {
+        /* HALF tick (50 kHz) - .60 alpha, 6px/5px, top-anchored y=2 */
+        g.strokeStyle = "rgba(255,255,255,.60)";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x + 0.5, 2);
+        g.lineTo(x + 0.5, 2 + halfTickLen);
+        g.stroke();
+      } else {
+        /* QUARTER tick (25 kHz) - .45 alpha, 4px/3px, top-anchored y=2 */
+        g.strokeStyle = "rgba(255,255,255,.45)";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(x + 0.5, 2);
+        g.lineTo(x + 0.5, 2 + quarterTickLen);
+        g.stroke();
       }
     }
     /* centre needle (red, thick) */
